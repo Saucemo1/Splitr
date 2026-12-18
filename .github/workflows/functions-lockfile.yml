@@ -1,0 +1,42 @@
+# TEMPORARY: resolves the backend's npm dependencies on a fast runner and
+# uploads package.json + package-lock.json. Removed once they are committed.
+name: Functions lockfile (temporary)
+
+on:
+  push:
+    branches: [feat/scan-backend]
+    paths: [.github/workflows/functions-lockfile.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve dependencies
+        run: |
+          npm install --save firebase-admin@latest firebase-functions@latest @google/genai@latest
+          npm install --save-dev @firebase/rules-unit-testing@latest
+          FIREBASE_RANGE="$(npm view @firebase/rules-unit-testing@latest peerDependencies.firebase)"
+          npm install --save-dev "firebase@${FIREBASE_RANGE}" firebase-tools@latest typescript@^5.9 @types/node@22
+          npm ls --depth=0
+      - name: Type-check and test
+        run: |
+          npx tsc -p tsconfig.test.json
+          npm run build
+          npm test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: functions-lock
+          path: |
+            functions/package.json
+            functions/package-lock.json
