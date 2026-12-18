@@ -1,10 +1,11 @@
 # CI/CD
 
-Two GitHub Actions workflows live in `.github/workflows/`.
+These GitHub Actions workflows live in `.github/workflows/`.
 
 | Workflow | Runs when | What it does |
 |---|---|---|
-| `ci.yml` | Every push to `main`, every pull request, or by hand | `flutter analyze` (fails on errors only), `flutter test`, then an unsigned iOS release build |
+| `ci.yml` | Every push to `main`, every pull request, or by hand | `flutter analyze` (fails on errors only), `flutter test`, then an unsigned iOS release build; also builds and tests the backend with the Firestore emulator |
+| `deploy-backend.yml` | Backend files change on `main`, or by hand | Deploys the Cloud Function and Firestore rules. Idle until set up: [backend.md](backend.md#automatic-deploys) |
 | `release-ios.yml` | You push a tag like `v1.0.1`, or start it by hand in the Actions tab | Runs tests, builds a signed release with fastlane and uploads it to **TestFlight** (it does not submit to App Review) |
 
 Both workflows pin **Flutter 3.50.3** in `FLUTTER_VERSION`. Upgrade Flutter on purpose, in its own PR, and change the pin in both workflows together.

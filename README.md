@@ -59,10 +59,16 @@ lib/
   screens/                     main screen; its sections in screens/bill_splitter/
   widgets/, ui/, theme/        UI components and styling
 test/                          tests
+functions/                     backend: scanReceipt Cloud Function (TypeScript)
+firestore.rules                who can read and write backend data
 ios/fastlane/                  release lane used by CI
 docs/                          release, testing and App Store guides
 design/app-icons/              source app icon exports
 ```
+
+## Backend
+
+Receipt scanning is moving behind a Firebase Cloud Function so no API key ships in the app. Setup, local emulators and deploys: [docs/backend.md](docs/backend.md).
 
 ## Releasing
 
