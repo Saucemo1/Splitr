@@ -27,7 +27,6 @@ class GeminiService {
 
   static void cleanup() {
     _model = null;
-    print('GeminiService: Model instance cleared');
   }
 
   static Future<ParsedBill> extractBillDetails(String imageBase64) async {

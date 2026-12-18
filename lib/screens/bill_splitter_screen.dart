@@ -44,12 +44,12 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   
   List<SplitCalculation> _splitCalculations = [];
   List<String> _selectedForSumming = [];
-  Set<String> _expandedSplitCards = {}; // Track which split cards are expanded
+  final Set<String> _expandedSplitCards = {}; // Track which split cards are expanded
   double? _cachedSummedTotal; // Cache the summed total
   
   // Edit/Delete functionality
-  Map<String, BillItem> _editedItems = {}; // Track edited items
-  Set<String> _deletedItems = {}; // Track deleted items
+  final Map<String, BillItem> _editedItems = {}; // Track edited items
+  final Set<String> _deletedItems = {}; // Track deleted items
   List<BillItem> _originalScannedItems = []; // Store original scanned items (never modified)
   
   
@@ -73,7 +73,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final length = description.length;
     
     // Base font size from theme
-    final baseFontSize = 22.0; // Use fixed base font size to avoid context issues
+    const baseFontSize = 22.0; // Use fixed base font size to avoid context issues
     
     // Adjust font size based on character count
     if (length <= 30) {
@@ -138,7 +138,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       
       final billDetails = await GeminiService.extractBillDetails(base64Image);
       
-      if (mounted) setState(() {
+      if (mounted) {
+        setState(() {
         _parsedBill = billDetails;
         _uploadState = UploadState.ready;
         
@@ -153,6 +154,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         
         _itemAssignments = initialAssignments;
       });
+      }
     } catch (error) {
       setState(() {
         _error = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
@@ -207,32 +209,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         });
       }
     }
-  }
-
-  Future<bool> _checkCameraPermission() async {
-    final status = await Permission.camera.status;
-    
-    if (status.isGranted) {
-      return true;
-    }
-    
-    if (status.isDenied) {
-      // Request permission
-      final result = await Permission.camera.request();
-      if (result.isGranted) {
-        return true;
-      } else {
-        _showCameraPermissionDeniedDialog();
-        return false;
-      }
-    }
-    
-    if (status.isPermanentlyDenied) {
-      _showCameraPermissionDeniedDialog();
-      return false;
-    }
-    
-    return false;
   }
 
   void _showCameraPermissionDeniedDialog() {
@@ -359,32 +335,25 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _handlePersonChipTap(String itemId, String personId) {
     // Use effective items to get the current item (including edits)
     final effectiveItems = _getEffectiveItems();
-    final item = effectiveItems.firstWhere((i) => i.id == itemId);
+    final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
     if (item == null) return;
 
-    print('DEBUG: Person chip tapped - itemId: $itemId, personId: $personId');
-    print('DEBUG: Item unit mode: ${_itemUnitModes[itemId]}');
-    print('DEBUG: Current unit assignments: ${_unitAssignments[itemId]}');
 
     // If item is in Unit Mode, handle unit assignment clearing
     if (_itemUnitModes[itemId] == true) {
       final currentUnits = _unitAssignments[itemId]?[personId] ?? 0;
-      print('DEBUG: Person $personId has $currentUnits units assigned');
       
       // If person has units assigned, clear their assignment
       if (currentUnits > 0) {
-        print('DEBUG: Clearing units for person $personId');
         setState(() {
           _unitAssignments[itemId]!.remove(personId);
           
           // If no one has units assigned, exit unit mode
           if (_getTotalAssignedUnits(itemId) == 0) {
             _itemUnitModes[itemId] = false;
-            print('DEBUG: Exiting unit mode - no units assigned');
           }
         });
         _updateSplitCalculations();
-        print('DEBUG: After clearing - unit assignments: ${_unitAssignments[itemId]}');
       } else {
         // If person has no units, check if they should get auto-assigned remaining units
         final totalQuantity = item.quantity;
@@ -396,18 +365,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           (_unitAssignments[itemId]?[person.id] ?? 0) == 0
         ).toList();
         
-        print('DEBUG: Remaining units: $remainingUnits');
-        print('DEBUG: Unassigned people: ${unassignedPeople.map((p) => p.name).toList()}');
         
         // If this person is the only one left unassigned and there are remaining units, auto-assign
         if (unassignedPeople.length == 1 && remainingUnits > 0) {
-          print('DEBUG: Auto-assigning $remainingUnits units to last unassigned person: $personId');
           setState(() {
             _unitAssignments[itemId]![personId] = remainingUnits;
           });
           _updateSplitCalculations();
         } else {
-          print('DEBUG: Opening unit selector for person $personId');
           // Otherwise, open unit selector
           _showUnitSelector(itemId, personId);
         }
@@ -415,7 +380,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       return;
     }
 
-    print('DEBUG: Not in unit mode, handling cost split assignment');
     // Otherwise, handle cost split assignment
     setState(() {
       final currentAssignment = (_itemAssignments[itemId] as List<String>?) ?? <String>[];
@@ -436,7 +400,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _handlePersonChipLongPress(String itemId, String personId) {
     // Use effective items to get the current quantity (including edits)
     final effectiveItems = _getEffectiveItems();
-    final item = effectiveItems.firstWhere((i) => i.id == itemId);
+    final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
     if (item == null || item.quantity <= 1) return;
 
     _showUnitSelector(itemId, personId);
@@ -445,7 +409,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _showUnitSelector(String itemId, String personId) {
     // Use effective items to get the current quantity (including edits)
     final effectiveItems = _getEffectiveItems();
-    final item = effectiveItems.firstWhere((i) => i.id == itemId);
+    final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
     if (item == null) return;
 
     final initialUnits = _unitAssignments[itemId]?[personId] ?? 0;
@@ -467,9 +431,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   Widget _buildUnitSelector(String itemId, String personId, int initialUnits, int maxUnits) {
     // Use effective items to get the current item (including edits)
     final effectiveItems = _getEffectiveItems();
-    final item = effectiveItems.firstWhere((i) => i.id == itemId);
-    final person = _people.firstWhere((p) => p.id == personId);
-    if (item == null) return const SizedBox.shrink();
+    final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
+    final person = _people.where((p) => p.id == personId).firstOrNull;
+    if (item == null || person == null) return const SizedBox.shrink();
 
     return _UnitSelectorModal(
       item: item,
@@ -524,7 +488,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _autoAssignRemainingUnits(String itemId, String currentPersonId) {
     // Get effective items to use current quantity (including edits)
     final effectiveItems = _getEffectiveItems();
-    final item = effectiveItems.firstWhere((i) => i.id == itemId);
+    final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
     if (item == null) return;
 
     final totalQuantity = item.quantity;
@@ -532,13 +496,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final totalAssigned = _getTotalAssignedUnits(itemId);
     final remainingUnits = totalQuantity - totalAssigned;
 
-    print('DEBUG: Auto-assign for item $itemId');
-    print('DEBUG: Current person: $currentPersonId');
-    print('DEBUG: Total quantity: $totalQuantity');
-    print('DEBUG: Total assigned: $totalAssigned');
-    print('DEBUG: Remaining units: $remainingUnits');
-    print('DEBUG: Current assignments: $currentAssignments');
-    print('DEBUG: People count: ${_people.length}');
 
     // Only auto-assign if there are remaining units and we have people
     if (remainingUnits > 0 && _people.isNotEmpty) {
@@ -547,20 +504,16 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         (currentAssignments[person.id] ?? 0) == 0
       ).toList();
       
-      print('DEBUG: Unassigned people: ${unassignedPeople.map((p) => p.name).toList()}');
 
       // Only auto-assign if exactly 1 person is left unassigned
       if (unassignedPeople.length == 1) {
         final lastUnassignedPersonId = unassignedPeople.first.id;
-        print('DEBUG: Auto-assigning $remainingUnits units to last unassigned person: $lastUnassignedPersonId');
         
         // Assign remaining units to the last unassigned person
         _unitAssignments[itemId]![lastUnassignedPersonId] = remainingUnits;
       } else {
-        print('DEBUG: No auto-assignment - ${unassignedPeople.length} people still unassigned');
       }
     } else {
-      print('DEBUG: No auto-assignment needed - remaining: $remainingUnits, people: ${_people.length}');
     }
   }
 
@@ -1307,33 +1260,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  Widget _buildLongPressTip() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.info_outline,
-            size: 16,
-            color: Theme.of(context).colorScheme.onPrimaryContainer,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'Long press to assign units.',
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildEditedBadge() {
     return Container(
@@ -1813,54 +1739,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  List<String> _getPeopleSharingItem(String itemDescription) {
-    print('🔍 _getPeopleSharingItem DEBUG:');
-    print('  Input description: "$itemDescription"');
-    
-    // Since we now have SharedItemContribution objects, we need to find people
-    // who have this specific shared contribution in their breakdown
-    final sharingPeople = <String>[];
-    
-    // Get all current split calculations using effective items
-    final effectiveItems = _getEffectiveItems();
-    final effectiveTotals = _calculateEffectiveBillTotals();
-    final effectiveBill = ParsedBill(
-      items: effectiveItems,
-      currency: _parsedBill!.currency,
-      subtotal: _parsedBill!.subtotal,
-      discounts: _parsedBill!.discounts,
-      taxes: _parsedBill!.taxes,
-      serviceCharges: _parsedBill!.serviceCharges,
-      otherCharges: _parsedBill!.otherCharges,
-      grandTotal: effectiveTotals['grandTotal'],
-    );
-    
-    // Combine cost assignments and unit assignments for split calculations
-    final combinedAssignments = Map<String, dynamic>.from(_itemAssignments);
-    
-    // Add unit assignments to the combined assignments
-    for (final itemId in _unitAssignments.keys) {
-      if (_itemUnitModes[itemId] == true) {
-        combinedAssignments[itemId] = _unitAssignments[itemId]!;
-      }
-    }
-    
-    final splits = BillProcessor.calculateSplits(effectiveBill, _people, combinedAssignments);
-    
-    for (final split in splits) {
-      // Check if this person has a shared contribution with the same description
-      final hasSharedContribution = split.breakdown.sharedItemContributions.any(
-        (contribution) => contribution.description == itemDescription
-      );
-      
-      if (hasSharedContribution) {
-        sharingPeople.add(split.personName);
-      }
-    }
-    
-    print('  Found sharing people: $sharingPeople');
-    return sharingPeople;
-  }
 
 
   Widget _buildSplitSummary(SplitCalculation split) {
@@ -2713,7 +2591,7 @@ class _EditItemModalState extends State<_EditItemModal> {
                         hintText: 'Enter unit price',
                         border: OutlineInputBorder(),
                       ),
-                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       textInputAction: TextInputAction.done,
                       onChanged: (_) {
                         // Use a small delay to ensure the text controllers are updated

@@ -73,7 +73,7 @@ class BillProcessor {
                 ...personResult.breakdown.items,
                 BillItem(
                   id: item.id,
-                  description: '${item.description}', 
+                  description: item.description, 
                   quantity: item.quantity,
                   unitPrice: item.unitPrice,
                   totalPrice: pricePerAssignee,
