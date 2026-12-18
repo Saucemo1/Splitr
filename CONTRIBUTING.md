@@ -37,5 +37,5 @@ chore: bump dependencies
 - **Tests for logic.** Calculation code in `lib/services/` is pure Dart: cover new behavior and every bug fix in `test/`.
 - **No secrets in the repo.** API keys go through `--dart-define`; signing files never get committed. See [SECURITY.md](SECURITY.md).
 - **No `print`.** Use `debugPrint` only when the output is useful, and remove debugging output before merging.
-- **Flutter version.** Use Flutter 3.35.3 until an upgrade is done deliberately in its own PR (it raises the minimum iOS version).
+- **Flutter version.** Use the version pinned in `.github/workflows/ci.yml` (currently 3.50.3). Upgrade Flutter deliberately, in its own PR.
 - **Record user-facing changes** in [CHANGELOG.md](CHANGELOG.md) under "Unreleased".

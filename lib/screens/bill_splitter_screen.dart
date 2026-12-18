@@ -1980,13 +1980,16 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           // Share button
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _shareSplitDetails(split),
-              icon: const Icon(Icons.share),
-              label: const Text('Share Details'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            child: Builder(
+              // Own context so the iPad share popover anchors to this button.
+              builder: (buttonContext) => ElevatedButton.icon(
+                onPressed: () => _shareSplitDetails(split, buttonContext),
+                icon: const Icon(Icons.share),
+                label: const Text('Share Details'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                ),
               ),
             ),
           ),
@@ -2024,17 +2027,26 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  void _shareSplitDetails(SplitCalculation split) {
+  void _shareSplitDetails(SplitCalculation split, BuildContext buttonContext) {
     final breakdown = split.breakdown;
     final currency = _parsedBill!.currency;
 
     // Build the share text
     final shareText = _buildShareText(split, breakdown, currency);
 
-    // Share the text
-    Share.share(
-      shareText,
-      subject: 'Bill Split Details - ${split.personName}',
+    // iPad shows the share sheet as a popover and needs an anchor rect;
+    // without one the share call fails on iPad.
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+
+    SharePlus.instance.share(
+      ShareParams(
+        text: shareText,
+        subject: 'Bill Split Details - ${split.personName}',
+        sharePositionOrigin: origin,
+      ),
     );
   }
 

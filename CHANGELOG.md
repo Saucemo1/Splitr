@@ -13,6 +13,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Clearer error messages when scanning fails.
 
 ### Changed
+- Requires iOS 15 or later (was iOS 13), following the upgrade to Flutter 3.50.3.
+- Sharing a split now works on iPad (the share sheet needs an anchor there).
 - The Gemini API key is no longer stored in the source code.
 
 ### Added
