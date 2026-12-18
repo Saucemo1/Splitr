@@ -10,13 +10,13 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.2
-  http: ^1.1.0
-  image_picker: ^1.0.4
-  shared_preferences: ^2.2.2
+  http: ^1.7.0
+  image_picker: ^1.2.4
+  shared_preferences: ^2.5.6
   path_provider: ^2.1.1
   permission_handler: ^11.0.1
-  google_generative_ai: ^0.2.1
-  intl: ^0.19.0
+  google_generative_ai: ^0.4.7
+  intl: ^0.20.3
   haptic_feedback: ^0.4.0
   share_plus: ^7.2.1
 
