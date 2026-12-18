@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 enum AppChipVariant { filled, tonal, outlined, utility }
 
 // Helper function to create a darker, more saturated version of a color
-Color _darkenAndSaturate(Color color, {double darkenFactor = 0.2, double saturateFactor = 0.1}) {
+Color _darkenAndSaturate(Color color,
+    {double darkenFactor = 0.2, double saturateFactor = 0.1}) {
   final hsl = HSLColor.fromColor(color);
   return hsl
       .withLightness((hsl.lightness - darkenFactor).clamp(0.0, 1.0))
@@ -57,32 +58,35 @@ class AppChip extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    
+
     // Determine colors based on variant
     Color bgColor;
     Color textColor;
     Color borderColor;
     List<BoxShadow>? boxShadows;
-    
+
     if (enhancedSelection && variant == AppChipVariant.tonal) {
       // Enhanced styling for person chips
-      final baseBgColor = backgroundColor ?? colorScheme.surfaceContainerHighest;
-      final baseSelectedBgColor = selectedBackgroundColor ?? colorScheme.primaryContainer;
-      
-      bgColor = isSelected 
+      final baseBgColor =
+          backgroundColor ?? colorScheme.surfaceContainerHighest;
+      final baseSelectedBgColor =
+          selectedBackgroundColor ?? colorScheme.primaryContainer;
+
+      bgColor = isSelected
           ? _darkenColor(baseSelectedBgColor, 0.1) // Darken by 10%
           : baseBgColor;
-      
+
       textColor = isDisabled
           ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-          : (isSelected 
+          : (isSelected
               ? colorScheme.onPrimaryContainer
               : colorScheme.onSurfaceVariant);
-      
-      borderColor = isSelected 
-          ? _darkenAndSaturate(baseSelectedBgColor) // Stronger, saturated version
+
+      borderColor = isSelected
+          ? _darkenAndSaturate(
+              baseSelectedBgColor) // Stronger, saturated version
           : colorScheme.outline;
-      
+
       // Add soft shadow for selected state
       if (isSelected && !isDisabled) {
         boxShadows = [
@@ -97,56 +101,52 @@ class AppChip extends StatelessWidget {
       // Standard styling
       switch (variant) {
         case AppChipVariant.filled:
-          bgColor = isSelected 
+          bgColor = isSelected
               ? (selectedBackgroundColor ?? colorScheme.primary)
               : (backgroundColor ?? colorScheme.surfaceContainerHighest);
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-              : (isSelected 
+              : (isSelected
                   ? colorScheme.onPrimary
                   : colorScheme.onSurfaceVariant);
-          borderColor = isSelected 
-              ? Colors.transparent
-              : colorScheme.outline;
+          borderColor = isSelected ? Colors.transparent : colorScheme.outline;
           break;
         case AppChipVariant.tonal:
-          bgColor = isSelected 
+          bgColor = isSelected
               ? (selectedBackgroundColor ?? colorScheme.primaryContainer)
               : (backgroundColor ?? colorScheme.surfaceContainerHighest);
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-              : (isSelected 
+              : (isSelected
                   ? colorScheme.onPrimaryContainer
                   : colorScheme.onSurfaceVariant);
-          borderColor = isSelected 
-              ? (ringColor ?? Colors.transparent) // Use ringColor if provided, otherwise transparent
+          borderColor = isSelected
+              ? (ringColor ??
+                  Colors
+                      .transparent) // Use ringColor if provided, otherwise transparent
               : colorScheme.outline;
           break;
         case AppChipVariant.outlined:
-          bgColor = isSelected 
+          bgColor = isSelected
               ? (selectedBackgroundColor ?? colorScheme.primaryContainer)
               : (backgroundColor ?? Colors.transparent);
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-              : (isSelected 
+              : (isSelected
                   ? colorScheme.onPrimaryContainer
                   : colorScheme.onSurfaceVariant);
-          borderColor = isSelected 
+          borderColor = isSelected
               ? (ringColor ?? colorScheme.primary) // Use ringColor if provided
               : colorScheme.outline;
           break;
         case AppChipVariant.utility:
-          bgColor = isSelected 
+          bgColor = isSelected
               ? (selectedBackgroundColor ?? colorScheme.secondary)
               : (backgroundColor ?? colorScheme.surface);
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
-              : (isSelected 
-                  ? colorScheme.onSecondary
-                  : colorScheme.onSurface);
-          borderColor = isSelected 
-              ? Colors.transparent
-              : colorScheme.outline;
+              : (isSelected ? colorScheme.onSecondary : colorScheme.onSurface);
+          borderColor = isSelected ? Colors.transparent : colorScheme.outline;
           break;
       }
     }
@@ -184,25 +184,30 @@ class AppChip extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
-          constraints: const BoxConstraints(minHeight: 40), // height only; width is intrinsic
+          constraints: const BoxConstraints(
+              minHeight: 40), // height only; width is intrinsic
           decoration: BoxDecoration(
-            color: isDisabled ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.5) : bgColor,
+            color: isDisabled
+                ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
+                : bgColor,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: isDisabled 
-                  ? colorScheme.outline.withValues(alpha: 0.5)
-                  : borderColor, 
-              width: variant == AppChipVariant.filled && isSelected ? 0 : 1.2
-            ),
-            boxShadow: boxShadows ?? (isSelected && !isDisabled && variant != AppChipVariant.utility
-                ? [
-                    BoxShadow(
-                      color: (ringColor ?? colorScheme.primary).withValues(alpha: 0.2),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null),
+                color: isDisabled
+                    ? colorScheme.outline.withValues(alpha: 0.5)
+                    : borderColor,
+                width:
+                    variant == AppChipVariant.filled && isSelected ? 0 : 1.2),
+            boxShadow: boxShadows ??
+                (isSelected && !isDisabled && variant != AppChipVariant.utility
+                    ? [
+                        BoxShadow(
+                          color: (ringColor ?? colorScheme.primary)
+                              .withValues(alpha: 0.2),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null),
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -210,27 +215,30 @@ class AppChip extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
               splashColor: textColor.withValues(alpha: 0.1),
               highlightColor: Colors.transparent,
-              onTap: isDisabled ? null : () {
-                // Trigger haptic feedback if this is a selection change to selected state
-                if (onSelectionChanged != null && !isSelected) {
-                  HapticFeedback.lightImpact();
-                }
-                onTap?.call();
-              },
+              onTap: isDisabled
+                  ? null
+                  : () {
+                      // Trigger haptic feedback if this is a selection change to selected state
+                      if (onSelectionChanged != null && !isSelected) {
+                        HapticFeedback.lightImpact();
+                      }
+                      onTap?.call();
+                    },
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: leading != null && label.isEmpty ? 8 : 14, // Minimal padding for icon-only
-                  vertical: 8
-                ),
+                    horizontal: leading != null && label.isEmpty
+                        ? 8
+                        : 14, // Minimal padding for icon-only
+                    vertical: 8),
                 child: Row(
                   mainAxisSize: MainAxisSize.min, // intrinsic width
                   children: [
                     if (leading != null) ...[
-                      if (label.isNotEmpty) // Only add right padding if there's text
+                      if (label
+                          .isNotEmpty) // Only add right padding if there's text
                         Padding(
-                          padding: const EdgeInsets.only(right: 8), 
-                          child: leading!
-                        )
+                            padding: const EdgeInsets.only(right: 8),
+                            child: leading!)
                       else
                         leading!, // No padding for icon-only chips
                     ],
@@ -241,7 +249,8 @@ class AppChip extends StatelessWidget {
                           label,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
-                          textDirection: Directionality.of(context), // RTL-friendly
+                          textDirection:
+                              Directionality.of(context), // RTL-friendly
                           textHeightBehavior: const TextHeightBehavior(
                             applyHeightToFirstAscent: false,
                             applyHeightToLastDescent: false,

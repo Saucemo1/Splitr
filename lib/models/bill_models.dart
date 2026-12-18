@@ -4,7 +4,8 @@ class BillItem {
   final int quantity;
   final double? unitPrice;
   final double totalPrice;
-  final int? assignedQuantity; // Quantity assigned to a specific person for this item
+  final int?
+      assignedQuantity; // Quantity assigned to a specific person for this item
 
   BillItem({
     required this.id,
@@ -107,7 +108,8 @@ class ParsedBill {
       'subtotal': subtotal,
       'discounts': discounts.map((discount) => discount.toJson()).toList(),
       'taxes': taxes.map((tax) => tax.toJson()).toList(),
-      'serviceCharges': serviceCharges.map((charge) => charge.toJson()).toList(),
+      'serviceCharges':
+          serviceCharges.map((charge) => charge.toJson()).toList(),
       'otherCharges': otherCharges.map((charge) => charge.toJson()).toList(),
       'grandTotal': grandTotal,
       'currency': currency,
@@ -197,7 +199,8 @@ class SplitCalculation {
   final String personId;
   final String personName;
   final double itemsValue; // Sum of their items + share of shared items
-  final double sharedCostsAndDiscounts; // Their proportional share of (taxes + service + other - discounts)
+  final double
+      sharedCostsAndDiscounts; // Their proportional share of (taxes + service + other - discounts)
   final double totalOwed;
   final SplitBreakdown breakdown;
 
@@ -226,21 +229,25 @@ class SplitCalculation {
       personId: json['personId'] as String,
       personName: json['personName'] as String,
       itemsValue: (json['itemsValue'] as num).toDouble(),
-      sharedCostsAndDiscounts: (json['sharedCostsAndDiscounts'] as num).toDouble(),
+      sharedCostsAndDiscounts:
+          (json['sharedCostsAndDiscounts'] as num).toDouble(),
       totalOwed: (json['totalOwed'] as num).toDouble(),
-      breakdown: SplitBreakdown.fromJson(json['breakdown'] as Map<String, dynamic>),
+      breakdown:
+          SplitBreakdown.fromJson(json['breakdown'] as Map<String, dynamic>),
     );
   }
 }
 
 class SplitBreakdown {
-  final List<BillItem> items; // These items will reflect the person's share of the price if split
+  final List<BillItem>
+      items; // These items will reflect the person's share of the price if split
   final List<SharedItemContribution> sharedItemContributions;
   final double taxShare;
   final double serviceChargeShare;
   final double otherChargesShare;
   final double discountShare;
-  final double proportion; // The person's share of the total assigned value (0 to 1)
+  final double
+      proportion; // The person's share of the total assigned value (0 to 1)
 
   SplitBreakdown({
     required this.items,
@@ -255,7 +262,9 @@ class SplitBreakdown {
   Map<String, dynamic> toJson() {
     return {
       'items': items.map((item) => item.toJson()).toList(),
-      'sharedItemContributions': sharedItemContributions.map((contribution) => contribution.toJson()).toList(),
+      'sharedItemContributions': sharedItemContributions
+          .map((contribution) => contribution.toJson())
+          .toList(),
       'taxShare': taxShare,
       'serviceChargeShare': serviceChargeShare,
       'otherChargesShare': otherChargesShare,
@@ -270,7 +279,8 @@ class SplitBreakdown {
           .map((item) => BillItem.fromJson(item as Map<String, dynamic>))
           .toList(),
       sharedItemContributions: (json['sharedItemContributions'] as List)
-          .map((contribution) => SharedItemContribution.fromJson(contribution as Map<String, dynamic>))
+          .map((contribution) => SharedItemContribution.fromJson(
+              contribution as Map<String, dynamic>))
           .toList(),
       taxShare: (json['taxShare'] as num).toDouble(),
       serviceChargeShare: (json['serviceChargeShare'] as num).toDouble(),
@@ -389,7 +399,8 @@ class GeminiParsedBill {
       'subtotal': subtotal,
       'discounts': discounts.map((discount) => discount.toJson()).toList(),
       'taxes': taxes.map((tax) => tax.toJson()).toList(),
-      'serviceCharges': serviceCharges.map((charge) => charge.toJson()).toList(),
+      'serviceCharges':
+          serviceCharges.map((charge) => charge.toJson()).toList(),
       'otherCharges': otherCharges.map((charge) => charge.toJson()).toList(),
       'grandTotal': grandTotal,
       'currency': currency,
@@ -403,16 +414,19 @@ class GeminiParsedBill {
           .toList(),
       subtotal: (json['subtotal'] as num?)?.toDouble(),
       discounts: (json['discounts'] as List? ?? [])
-          .map((discount) => GeminiCharge.fromJson(discount as Map<String, dynamic>))
+          .map((discount) =>
+              GeminiCharge.fromJson(discount as Map<String, dynamic>))
           .toList(),
       taxes: (json['taxes'] as List? ?? [])
           .map((tax) => GeminiCharge.fromJson(tax as Map<String, dynamic>))
           .toList(),
       serviceCharges: (json['serviceCharges'] as List? ?? [])
-          .map((charge) => GeminiCharge.fromJson(charge as Map<String, dynamic>))
+          .map(
+              (charge) => GeminiCharge.fromJson(charge as Map<String, dynamic>))
           .toList(),
       otherCharges: (json['otherCharges'] as List? ?? [])
-          .map((charge) => GeminiCharge.fromJson(charge as Map<String, dynamic>))
+          .map(
+              (charge) => GeminiCharge.fromJson(charge as Map<String, dynamic>))
           .toList(),
       grandTotal: (json['grandTotal'] as num?)?.toDouble(),
       currency: json['currency']?.toString() ?? 'USD',
