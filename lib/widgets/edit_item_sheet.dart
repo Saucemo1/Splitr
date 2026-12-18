@@ -1,0 +1,284 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/bill_models.dart';
+import '../services/bill_processor.dart';
+
+/// Bottom sheet for correcting an item's description, quantity or price.
+class EditItemSheet extends StatefulWidget {
+  final BillItem item;
+  final BillItem originalItem; // Original item before any edits
+  final String currency;
+  final ValueChanged<BillItem> onSave;
+  final ValueChanged<BillItem>? onPreview; // New callback for real-time updates
+
+  const EditItemSheet({
+    super.key,
+    required this.item,
+    required this.originalItem,
+    required this.currency,
+    required this.onSave,
+    this.onPreview,
+  });
+
+  @override
+  State<EditItemSheet> createState() => _EditItemSheetState();
+}
+
+class _EditItemSheetState extends State<EditItemSheet> {
+  late TextEditingController _descriptionController;
+  late TextEditingController _quantityController;
+  late TextEditingController _unitPriceController;
+
+  @override
+  void initState() {
+    super.initState();
+    _descriptionController = TextEditingController(
+      text: widget.originalItem.description,
+    );
+    _quantityController = TextEditingController(
+      text: widget.originalItem.quantity.toString(),
+    );
+    _unitPriceController = TextEditingController(
+      text:
+          (widget.originalItem.unitPrice ??
+                  (widget.originalItem.totalPrice /
+                      widget.originalItem.quantity))
+              .toStringAsFixed(2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _descriptionController.dispose();
+    _quantityController.dispose();
+    _unitPriceController.dispose();
+    super.dispose();
+  }
+
+  void _previewChanges() {
+    if (widget.onPreview != null) {
+      final description = _descriptionController.text.trim();
+      final quantity = int.tryParse(_quantityController.text) ?? 0;
+      final unitPrice = double.tryParse(_unitPriceController.text) ?? 0.0;
+      final totalPrice = quantity * unitPrice; // Calculate total automatically
+
+      // Be more lenient - allow updates even with partial data
+      if (description.isNotEmpty && quantity > 0) {
+        final previewItem = BillItem(
+          id: widget.item.id,
+          description: description,
+          quantity: quantity,
+          unitPrice: unitPrice,
+          totalPrice: totalPrice,
+          assignedQuantity: widget.item.assignedQuantity,
+        );
+        widget.onPreview!(previewItem);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        // Dismiss keyboard when tapping outside text fields
+        FocusScope.of(context).unfocus();
+      },
+      child: Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header with close button
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const SizedBox(width: 48), // Spacer to center the title
+                  Text(
+                    'Edit Item',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      foregroundColor: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // Form fields
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Description
+                  Text(
+                    'Item Description',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _descriptionController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter item description',
+                      border: OutlineInputBorder(),
+                    ),
+                    maxLines: 2,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => _previewChanges(),
+                    onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Quantity
+                  Text(
+                    'Quantity',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _quantityController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter quantity',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      // Use a small delay to ensure the text controllers are updated
+                      Future.delayed(const Duration(milliseconds: 10), () {
+                        _previewChanges();
+                      });
+                    },
+                    onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  ),
+                  const SizedBox(height: 8),
+                  // Original Quantity
+                  Text(
+                    'Original Quantity: ${widget.originalItem.quantity}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Unit Price
+                  Text(
+                    'Unit Price (${widget.currency})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _unitPriceController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter unit price',
+                      border: OutlineInputBorder(),
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      // Use a small delay to ensure the text controllers are updated
+                      Future.delayed(const Duration(milliseconds: 10), () {
+                        _previewChanges();
+                      });
+                    },
+                    onSubmitted: (_) {
+                      FocusScope.of(context).unfocus();
+                      _saveChanges();
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  // Original Unit Price
+                  Text(
+                    'Original Unit Price: ${BillProcessor.formatCurrency(widget.originalItem.unitPrice ?? (widget.originalItem.totalPrice / widget.originalItem.quantity), widget.currency)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+
+              // Save button (full width)
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _saveChanges,
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text('Save Changes'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _saveChanges() {
+    final description = _descriptionController.text.trim();
+    final quantity = int.tryParse(_quantityController.text) ?? 0;
+    final unitPrice = double.tryParse(_unitPriceController.text) ?? 0.0;
+    final totalPrice = quantity * unitPrice; // Calculate total automatically
+
+    if (description.isEmpty || quantity <= 0 || unitPrice <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fill in all fields with valid values'),
+        ),
+      );
+      return;
+    }
+
+    final updatedItem = BillItem(
+      id: widget.item.id,
+      description: description,
+      quantity: quantity,
+      unitPrice: unitPrice,
+      totalPrice: totalPrice,
+      assignedQuantity: widget.item.assignedQuantity,
+    );
+
+    widget.onSave(updatedItem);
+    Navigator.pop(context);
+  }
+}

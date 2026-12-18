@@ -53,9 +53,10 @@ lib/
   main.dart                    app entry, error screen
   config/api_config.dart       reads GEMINI_API_KEY from --dart-define
   models/                      bill, item, person and split data types
+  controllers/                 bill state and rules (BillSplitController, unit tested)
   services/bill_processor.dart split calculation (pure Dart, unit tested)
   services/gemini_service.dart receipt scanning
-  screens/                     main screen
+  screens/                     main screen; its sections in screens/bill_splitter/
   widgets/, ui/, theme/        UI components and styling
 test/                          tests
 functions/                     backend: scanReceipt Cloud Function (TypeScript)

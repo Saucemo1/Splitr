@@ -11,6 +11,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Splits now add up exactly to the cent.
 - Deleting or editing an item now updates the split results immediately.
 - Clearer error messages when scanning fails.
+- The combined-total picker now ticks people as you tap them.
+- Scanning a new bill now resets everyone's totals straight away.
 
 ### Changed
 - Requires iOS 15 or later (was iOS 13), following the upgrade to Flutter 3.50.3.
