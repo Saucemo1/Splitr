@@ -6,13 +6,14 @@ import '../config/api_config.dart';
 
 class GeminiService {
   static String get _apiKey => ApiConfig.apiKey;
-  
+
   static GenerativeModel? _model;
-  
+
   static GenerativeModel get model {
     if (_model == null) {
       if (_apiKey.isEmpty || _apiKey == 'YOUR_GEMINI_API_KEY_HERE') {
-        throw Exception('Gemini API Key is not configured. Run with --dart-define=GEMINI_API_KEY=your_key.');
+        throw Exception(
+            'Gemini API Key is not configured. Run with --dart-define=GEMINI_API_KEY=your_key.');
       }
       _model = GenerativeModel(
         model: geminiModelName,
@@ -37,7 +38,7 @@ class GeminiService {
       }
       // print('🔍 Starting Gemini API call...');
       // print('🔑 API Key configured: ${_apiKey.isNotEmpty ? "Yes (${_apiKey.substring(0, 10)}...)" : "No"}');
-      
+
       final imagePart = DataPart('image/jpeg', base64Decode(imageBase64));
       final textPart = TextPart(geminiOcrPrompt);
 
@@ -58,7 +59,7 @@ class GeminiService {
 
       String jsonString = responseText.trim();
       // print('📄 Full response: $jsonString');
-      
+
       // Try to extract JSON from the response if it's wrapped in markdown or other text
       if (jsonString.contains('```json')) {
         final startIndex = jsonString.indexOf('```json') + 7;
@@ -75,7 +76,7 @@ class GeminiService {
           // print('📄 Extracted JSON from code block: $jsonString');
         }
       }
-      
+
       Map<String, dynamic> parsedJson;
       try {
         parsedJson = jsonDecode(jsonString) as Map<String, dynamic>;
@@ -85,9 +86,9 @@ class GeminiService {
         // print('📄 Attempted to parse: $jsonString');
         throw Exception('Invalid JSON response from bill scanner: $e');
       }
-      
+
       // print('📋 Parsed JSON keys: ${parsedJson.keys.toList()}');
-      
+
       GeminiParsedBill geminiBill;
       try {
         geminiBill = GeminiParsedBill.fromJson(parsedJson);
@@ -115,37 +116,53 @@ class GeminiService {
         );
       }).toList();
 
-      final discounts = geminiBill.discounts.map((d) => Charge(
-        description: d.description,
-        amount: d.amount,
-      )).toList();
+      final discounts = geminiBill.discounts
+          .map((d) => Charge(
+                description: d.description,
+                amount: d.amount,
+              ))
+          .toList();
 
-      final taxes = geminiBill.taxes.map((t) => Charge(
-        description: t.description,
-        amount: t.amount,
-      )).toList();
+      final taxes = geminiBill.taxes
+          .map((t) => Charge(
+                description: t.description,
+                amount: t.amount,
+              ))
+          .toList();
 
-      final serviceCharges = geminiBill.serviceCharges.map((sc) => Charge(
-        description: sc.description,
-        amount: sc.amount,
-      )).toList();
+      final serviceCharges = geminiBill.serviceCharges
+          .map((sc) => Charge(
+                description: sc.description,
+                amount: sc.amount,
+              ))
+          .toList();
 
-      final otherCharges = geminiBill.otherCharges.map((oc) => Charge(
-        description: oc.description,
-        amount: oc.amount,
-      )).toList();
+      final otherCharges = geminiBill.otherCharges
+          .map((oc) => Charge(
+                description: oc.description,
+                amount: oc.amount,
+              ))
+          .toList();
 
       // Calculate subtotal if null
-      double? subtotal = geminiBill.subtotal ?? items.fold<double>(0.0, (sum, item) => sum + item.totalPrice);
+      double? subtotal = geminiBill.subtotal ??
+          items.fold<double>(0.0, (sum, item) => sum + item.totalPrice);
 
       // Calculate grandTotal if null
       double? grandTotal = geminiBill.grandTotal;
       if (grandTotal == null) {
-        final totalDiscounts = discounts.fold<double>(0.0, (sum, d) => sum + d.amount);
+        final totalDiscounts =
+            discounts.fold<double>(0.0, (sum, d) => sum + d.amount);
         final totalTaxes = taxes.fold<double>(0.0, (sum, t) => sum + t.amount);
-        final totalServiceCharges = serviceCharges.fold<double>(0.0, (sum, sc) => sum + sc.amount);
-        final totalOtherCharges = otherCharges.fold<double>(0.0, (sum, oc) => sum + oc.amount);
-        grandTotal = subtotal - totalDiscounts + totalTaxes + totalServiceCharges + totalOtherCharges;
+        final totalServiceCharges =
+            serviceCharges.fold<double>(0.0, (sum, sc) => sum + sc.amount);
+        final totalOtherCharges =
+            otherCharges.fold<double>(0.0, (sum, oc) => sum + oc.amount);
+        grandTotal = subtotal -
+            totalDiscounts +
+            totalTaxes +
+            totalServiceCharges +
+            totalOtherCharges;
       }
 
       return ParsedBill(
@@ -161,23 +178,34 @@ class GeminiService {
     } catch (error) {
       // print('❌ Error calling Gemini API: $error');
       // print('❌ Error type: ${error.runtimeType}');
-      
-      String userFriendlyMessage = 'An unexpected error occurred while processing the bill. Please try again.';
+
+      String userFriendlyMessage =
+          'An unexpected error occurred while processing the bill. Please try again.';
 
       if (error.toString().contains('API Key is not configured')) {
-        userFriendlyMessage = 'Bill scanning is temporarily unavailable. Please try again later.';
-      } else if (error.toString().contains('overloaded') || error.toString().contains('UNAVAILABLE')) {
-        userFriendlyMessage = 'The bill scanning service is currently busy. Please wait a moment and try again.';
-      } else if (error.toString().contains('API key not valid') || error.toString().contains('API_KEY_INVALID')) {
-        userFriendlyMessage = 'The bill scanning service is not configured correctly (Invalid API Key).';
+        userFriendlyMessage =
+            'Bill scanning is temporarily unavailable. Please try again later.';
+      } else if (error.toString().contains('overloaded') ||
+          error.toString().contains('UNAVAILABLE')) {
+        userFriendlyMessage =
+            'The bill scanning service is currently busy. Please wait a moment and try again.';
+      } else if (error.toString().contains('API key not valid') ||
+          error.toString().contains('API_KEY_INVALID')) {
+        userFriendlyMessage =
+            'The bill scanning service is not configured correctly (Invalid API Key).';
       } else if (error.toString().contains('Billing account not found')) {
-        userFriendlyMessage = 'The bill scanning service is not configured correctly (Billing issue).';
-      } else if (error.toString().contains('permission_denied') || error.toString().contains('PERMISSION_DENIED')) {
-        userFriendlyMessage = 'Access to the bill scanning service was denied. Please check configuration.';
+        userFriendlyMessage =
+            'The bill scanning service is not configured correctly (Billing issue).';
+      } else if (error.toString().contains('permission_denied') ||
+          error.toString().contains('PERMISSION_DENIED')) {
+        userFriendlyMessage =
+            'Access to the bill scanning service was denied. Please check configuration.';
       } else if (error.toString().contains('Failed to fetch')) {
-        userFriendlyMessage = 'Network error. Please check your internet connection and try again.';
+        userFriendlyMessage =
+            'Network error. Please check your internet connection and try again.';
       } else if (error is FormatException) {
-        userFriendlyMessage = 'The bill scanner returned an invalid format. This may be a temporary issue, please try again.';
+        userFriendlyMessage =
+            'The bill scanner returned an invalid format. This may be a temporary issue, please try again.';
       }
 
       throw Exception(userFriendlyMessage);

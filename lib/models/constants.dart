@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 const String geminiModelName = "gemini-2.5-flash";
 
-const String geminiOcrPrompt = """You are an expert bill parsing assistant. Analyze the provided bill image.
+const String geminiOcrPrompt =
+    """You are an expert bill parsing assistant. Analyze the provided bill image.
 Your goal is to extract all relevant financial information and structure it as a VALID JSON object that conforms to the provided schema.
 Pay EXTREME attention to the data types and structure defined in the schema.
 

@@ -27,32 +27,34 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   late final ImagePicker _imagePicker;
   final TextEditingController _personNameController = TextEditingController();
   final FocusNode _personNameFocusNode = FocusNode();
-  
+
   File? _imageFile;
   String? _error;
-  
+
   ParsedBill? _parsedBill;
   List<Person> _people = [];
   String? _addPersonError;
-  
+
   ItemAssignments _itemAssignments = {};
-  
+
   // New interaction model state
   Map<String, bool> _itemUnitModes = {}; // Track which items are in Unit Mode
-  Map<String, Map<String, int>> _unitAssignments = {}; // personId -> unit count per item
+  Map<String, Map<String, int>> _unitAssignments =
+      {}; // personId -> unit count per item
   bool _hasShownLongPressTip = false;
-  
+
   List<SplitCalculation> _splitCalculations = [];
   List<String> _selectedForSumming = [];
-  final Set<String> _expandedSplitCards = {}; // Track which split cards are expanded
+  final Set<String> _expandedSplitCards =
+      {}; // Track which split cards are expanded
   double? _cachedSummedTotal; // Cache the summed total
-  
+
   // Edit/Delete functionality
   final Map<String, BillItem> _editedItems = {}; // Track edited items
   final Set<String> _deletedItems = {}; // Track deleted items
-  List<BillItem> _originalScannedItems = []; // Store original scanned items (never modified)
-  
-  
+  List<BillItem> _originalScannedItems =
+      []; // Store original scanned items (never modified)
+
   UploadState _uploadState = UploadState.idle;
 
   String _generateId() {
@@ -71,10 +73,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   /// Calculate dynamic font size for item descriptions based on character count
   double _calculateDescriptionFontSize(String description) {
     final length = description.length;
-    
+
     // Base font size from theme
-    const baseFontSize = 22.0; // Use fixed base font size to avoid context issues
-    
+    const baseFontSize =
+        22.0; // Use fixed base font size to avoid context issues
+
     // Adjust font size based on character count
     if (length <= 30) {
       return baseFontSize; // Keep original size for short descriptions
@@ -135,25 +138,25 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     try {
       final bytes = await file.readAsBytes();
       final base64Image = base64Encode(bytes);
-      
+
       final billDetails = await GeminiService.extractBillDetails(base64Image);
-      
+
       if (mounted) {
         setState(() {
-        _parsedBill = billDetails;
-        _uploadState = UploadState.ready;
-        
-        // Store original scanned items (never modified)
-        _originalScannedItems = List<BillItem>.from(billDetails.items);
-        
-        final initialAssignments = <String, dynamic>{};
-        
-        for (final item in billDetails.items) {
-          initialAssignments[item.id] = <String>[];
-        }
-        
-        _itemAssignments = initialAssignments;
-      });
+          _parsedBill = billDetails;
+          _uploadState = UploadState.ready;
+
+          // Store original scanned items (never modified)
+          _originalScannedItems = List<BillItem>.from(billDetails.items);
+
+          final initialAssignments = <String, dynamic>{};
+
+          for (final item in billDetails.items) {
+            initialAssignments[item.id] = <String>[];
+          }
+
+          _itemAssignments = initialAssignments;
+        });
       }
     } catch (error) {
       setState(() {
@@ -186,7 +189,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         maxHeight: 1080,
         imageQuality: 85,
       );
-      
+
       if (image != null) {
         final file = File(image.path);
         setState(() {
@@ -196,12 +199,13 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           _selectedForSumming = [];
           _uploadState = UploadState.idle;
         });
-        
+
         await _handleScanBill(file);
       }
     } catch (error) {
       // Handle permission errors specifically
-      if (error.toString().contains('camera') || error.toString().contains('permission')) {
+      if (error.toString().contains('camera') ||
+          error.toString().contains('permission')) {
         _showCameraPermissionDeniedDialog();
       } else {
         setState(() {
@@ -252,7 +256,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
   void _handleAddPerson() {
     final name = _personNameController.text.trim();
-    
+
     if (name.isEmpty) {
       // "Done" on an empty field means the user is finished adding people.
       _personNameFocusNode.unfocus();
@@ -263,24 +267,26 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       }
       return;
     }
-    
+
     if (_people.any((p) => p.name.toLowerCase() == name.toLowerCase())) {
       setState(() {
         _addPersonError = "A person with this name already exists.";
       });
       return;
     }
-    
+
     final usedColors = _people.map((p) => p.color).toList();
-    final availableColors = PersonColors.colorNames.where((c) => !usedColors.contains(c)).toList();
-    
+    final availableColors =
+        PersonColors.colorNames.where((c) => !usedColors.contains(c)).toList();
+
     String selectedColor;
     if (availableColors.isNotEmpty) {
       selectedColor = availableColors[Random().nextInt(availableColors.length)];
     } else {
-      selectedColor = PersonColors.colorNames[Random().nextInt(PersonColors.colorNames.length)];
+      selectedColor = PersonColors
+          .colorNames[Random().nextInt(PersonColors.colorNames.length)];
     }
-    
+
     setState(() {
       _people.add(Person(
         id: _generateId(),
@@ -293,7 +299,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _personNameController.clear();
     });
-    
+
     _updateSplitCalculations();
   }
 
@@ -301,7 +307,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     setState(() {
       _people.removeWhere((p) => p.id == personId);
       _selectedForSumming.removeWhere((id) => id == personId);
-      
+
       final updatedAssignments = <String, dynamic>{};
       for (final entry in _itemAssignments.entries) {
         final assignment = entry.value;
@@ -310,7 +316,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               .where((id) => id != personId)
               .toList();
         } else if (assignment is Map) {
-          final newAssignment = Map<String, int>.from(assignment as Map<String, int>);
+          final newAssignment =
+              Map<String, int>.from(assignment as Map<String, int>);
           newAssignment.remove(personId);
           updatedAssignments[entry.key] = newAssignment;
         }
@@ -338,16 +345,15 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
     if (item == null) return;
 
-
     // If item is in Unit Mode, handle unit assignment clearing
     if (_itemUnitModes[itemId] == true) {
       final currentUnits = _unitAssignments[itemId]?[personId] ?? 0;
-      
+
       // If person has units assigned, clear their assignment
       if (currentUnits > 0) {
         setState(() {
           _unitAssignments[itemId]!.remove(personId);
-          
+
           // If no one has units assigned, exit unit mode
           if (_getTotalAssignedUnits(itemId) == 0) {
             _itemUnitModes[itemId] = false;
@@ -359,13 +365,12 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         final totalQuantity = item.quantity;
         final totalAssigned = _getTotalAssignedUnits(itemId);
         final remainingUnits = totalQuantity - totalAssigned;
-        
+
         // Find people who have NOT been assigned any units yet
-        final unassignedPeople = _people.where((person) => 
-          (_unitAssignments[itemId]?[person.id] ?? 0) == 0
-        ).toList();
-        
-        
+        final unassignedPeople = _people
+            .where((person) => (_unitAssignments[itemId]?[person.id] ?? 0) == 0)
+            .toList();
+
         // If this person is the only one left unassigned and there are remaining units, auto-assign
         if (unassignedPeople.length == 1 && remainingUnits > 0) {
           setState(() {
@@ -382,18 +387,19 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
     // Otherwise, handle cost split assignment
     setState(() {
-      final currentAssignment = (_itemAssignments[itemId] as List<String>?) ?? <String>[];
+      final currentAssignment =
+          (_itemAssignments[itemId] as List<String>?) ?? <String>[];
       final newSelectionArray = List<String>.from(currentAssignment);
-      
+
       if (newSelectionArray.contains(personId)) {
         newSelectionArray.remove(personId);
       } else {
         newSelectionArray.add(personId);
       }
-      
+
       _itemAssignments[itemId] = newSelectionArray;
     });
-    
+
     _updateSplitCalculations();
   }
 
@@ -424,11 +430,13 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         duration: const Duration(milliseconds: 200),
         vsync: Navigator.of(context),
       ),
-      builder: (context) => _buildUnitSelector(itemId, personId, initialUnits, maxUnits),
+      builder: (context) =>
+          _buildUnitSelector(itemId, personId, initialUnits, maxUnits),
     );
   }
 
-  Widget _buildUnitSelector(String itemId, String personId, int initialUnits, int maxUnits) {
+  Widget _buildUnitSelector(
+      String itemId, String personId, int initialUnits, int maxUnits) {
     // Use effective items to get the current item (including edits)
     final effectiveItems = _getEffectiveItems();
     final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
@@ -454,20 +462,21 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     setState(() {
       // Initialize unit assignments if needed
       _unitAssignments[itemId] ??= {};
-      
+
       final currentUnits = _unitAssignments[itemId]![personId] ?? 0;
       final totalAssigned = _getTotalAssignedUnits(itemId);
-      final newUnits = (currentUnits + delta).clamp(0, item.quantity - totalAssigned + currentUnits);
-      
+      final newUnits = (currentUnits + delta)
+          .clamp(0, item.quantity - totalAssigned + currentUnits);
+
       if (newUnits <= 0) {
         _unitAssignments[itemId]!.remove(personId);
       } else {
         _unitAssignments[itemId]![personId] = newUnits;
       }
-      
+
       // Auto-assign remaining units to the last person
       _autoAssignRemainingUnits(itemId, personId);
-      
+
       // Activate Unit Mode if any units are assigned
       if (_getTotalAssignedUnits(itemId) > 0) {
         _itemUnitModes[itemId] = true;
@@ -475,7 +484,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         _itemUnitModes[itemId] = false;
       }
     });
-    
+
     _updateSplitCalculations();
   }
 
@@ -496,25 +505,21 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final totalAssigned = _getTotalAssignedUnits(itemId);
     final remainingUnits = totalQuantity - totalAssigned;
 
-
     // Only auto-assign if there are remaining units and we have people
     if (remainingUnits > 0 && _people.isNotEmpty) {
       // Find people who have NOT been assigned any units yet
-      final unassignedPeople = _people.where((person) => 
-        (currentAssignments[person.id] ?? 0) == 0
-      ).toList();
-      
+      final unassignedPeople = _people
+          .where((person) => (currentAssignments[person.id] ?? 0) == 0)
+          .toList();
 
       // Only auto-assign if exactly 1 person is left unassigned
       if (unassignedPeople.length == 1) {
         final lastUnassignedPersonId = unassignedPeople.first.id;
-        
+
         // Assign remaining units to the last unassigned person
         _unitAssignments[itemId]![lastUnassignedPersonId] = remainingUnits;
-      } else {
-      }
-    } else {
-    }
+      } else {}
+    } else {}
   }
 
   void _handleSelectAll(String itemId) {
@@ -533,7 +538,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         _itemAssignments[itemId] = _people.map((p) => p.id).toList();
       });
     }
-    
+
     _updateSplitCalculations();
   }
 
@@ -542,11 +547,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       _itemAssignments[itemId] = <String>[];
       _unitAssignments[itemId] = {};
       _itemUnitModes[itemId] = false;
-      
+
       // Don't auto-assign when clearing - let user manually assign
       // This prevents hidden assignments that aren't visible in the UI
     });
-    
+
     _updateSplitCalculations();
   }
 
@@ -554,18 +559,18 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     if (_parsedBill != null) {
       // Combine cost assignments and unit assignments for split calculations
       final combinedAssignments = Map<String, dynamic>.from(_itemAssignments);
-      
+
       // Add unit assignments to the combined assignments
       for (final itemId in _unitAssignments.keys) {
         if (_itemUnitModes[itemId] == true) {
           combinedAssignments[itemId] = _unitAssignments[itemId]!;
         }
       }
-      
+
       // Create effective bill with edited items for split calculations
       final effectiveItems = _getEffectiveItems();
       final effectiveTotals = _calculateEffectiveBillTotals();
-      
+
       final effectiveBill = ParsedBill(
         items: effectiveItems,
         currency: _parsedBill!.currency,
@@ -576,9 +581,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         otherCharges: _parsedBill!.otherCharges,
         grandTotal: effectiveTotals['grandTotal'],
       );
-      
-      final splits = BillProcessor.calculateSplits(effectiveBill, _people, combinedAssignments);
-      
+
+      final splits = BillProcessor.calculateSplits(
+          effectiveBill, _people, combinedAssignments);
+
       setState(() {
         _splitCalculations = splits;
         _updateSummedTotal();
@@ -652,7 +658,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: PersonColors.getColorTheme(person.color)['unselected'],
+                    color:
+                        PersonColors.getColorTheme(person.color)['unselected'],
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Center(
@@ -716,69 +723,70 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     return _cachedSummedTotal;
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AppBar(
-          title: Text(
-            'Splitr',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          centerTitle: true,
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
+      appBar: AppBar(
+        title: Text(
+          'Splitr',
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
-        body: SafeArea(
-          child: GestureDetector(
-            onTap: () {
-              // Dismiss keyboard when tapping outside text fields
-              FocusScope.of(context).unfocus();
-            },
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_error != null)
-                AlertMessage(
-                  message: _error!,
-                  type: AlertType.error,
-                  onDismiss: () => setState(() => _error = null),
-                  onRetry: _imageFile != null ? _retryScan : null,
-                ),
-              
-              // Section 1: Add Bill
-              _buildAddBillSection(),
-              
-              const SizedBox(height: 12),
-              
-              if (_parsedBill != null) ...[
-                // Section 2: Add People
-                _buildAddPeopleSection(),
-                
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
+      body: SafeArea(
+        child: GestureDetector(
+          onTap: () {
+            // Dismiss keyboard when tapping outside text fields
+            FocusScope.of(context).unfocus();
+          },
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_error != null)
+                  AlertMessage(
+                    message: _error!,
+                    type: AlertType.error,
+                    onDismiss: () => setState(() => _error = null),
+                    onRetry: _imageFile != null ? _retryScan : null,
+                  ),
+
+                // Section 1: Add Bill
+                _buildAddBillSection(),
+
                 const SizedBox(height: 12),
-                
-                // Section 3: Assign Items
-                _buildAssignItemsSection(),
-                
-                const SizedBox(height: 12),
-                
-                // Section 4: Split Results
-                if (_splitCalculations.isNotEmpty) _buildSplitResultsSection(),
-                
-                const SizedBox(height: 12),
-                
-                // Reset Button
-                _buildResetButton(),
+
+                if (_parsedBill != null) ...[
+                  // Section 2: Add People
+                  _buildAddPeopleSection(),
+
+                  const SizedBox(height: 12),
+
+                  // Section 3: Assign Items
+                  _buildAssignItemsSection(),
+
+                  const SizedBox(height: 12),
+
+                  // Section 4: Split Results
+                  if (_splitCalculations.isNotEmpty)
+                    _buildSplitResultsSection(),
+
+                  const SizedBox(height: 12),
+
+                  // Reset Button
+                  _buildResetButton(),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-          ),
-        ),
+      ),
     );
   }
 
@@ -821,8 +829,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   Text(
                     'Add Bill',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+                          color:
+                              Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
                   ),
                 ],
               ),
@@ -868,7 +877,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   }) {
     const buttonSize = 70.0;
     const iconSize = 32.0;
-    
+
     return Column(
       children: [
         Container(
@@ -887,14 +896,15 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             child: InkWell(
               onTap: _uploadState == UploadState.loading ? null : onPressed,
               borderRadius: BorderRadius.circular(20),
-              splashColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              splashColor:
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
               highlightColor: Colors.transparent,
               child: Icon(
-                icon, 
-                size: iconSize, 
-                color: _uploadState == UploadState.loading 
-                  ? Theme.of(context).colorScheme.onSurfaceVariant
-                  : Theme.of(context).colorScheme.primary,
+                icon,
+                size: iconSize,
+                color: _uploadState == UploadState.loading
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -903,10 +913,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         Text(
           label,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: _uploadState == UploadState.loading 
-              ? Theme.of(context).colorScheme.onSurfaceVariant
-              : Theme.of(context).colorScheme.onSurface,
-          ),
+                color: _uploadState == UploadState.loading
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
         ),
       ],
     );
@@ -947,8 +957,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               Text(
                 'Add People',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
               ),
             ],
           ),
@@ -1049,8 +1059,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               Text(
                 'Assign Items',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
               ),
             ],
           ),
@@ -1060,19 +1070,21 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           Center(
             child: Text(
               'Add people to start assigning items.',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           )
         else if (_parsedBill!.items.isEmpty)
           Center(
             child: Text(
               'No items were found in the bill.',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           )
         else
           ..._getEffectiveItems().map((item) => _buildItemCard(item)),
-        
+
         // Bill Summary
         if (_parsedBill != null) _buildBillSummary(),
       ],
@@ -1082,7 +1094,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   Widget _buildItemCard(BillItem item) {
     final isMultiQuantity = item.quantity > 1;
     final isInUnitMode = _itemUnitModes[item.id] == true;
-    final costAssignment = (_itemAssignments[item.id] as List<String>?) ?? <String>[];
+    final costAssignment =
+        (_itemAssignments[item.id] as List<String>?) ?? <String>[];
     final unitAssignment = _unitAssignments[item.id] ?? <String, int>{};
     final isEdited = _editedItems.containsKey(item.id);
     final isDeleted = _deletedItems.contains(item.id);
@@ -1148,42 +1161,59 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                       children: [
                         Text(
                           item.description,
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontSize: _calculateDescriptionFontSize(item.description),
-                            color: _isDescriptionEdited(item) ? Colors.orange : null,
-                          ),
+                          style:
+                              Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontSize: _calculateDescriptionFontSize(
+                                        item.description),
+                                    color: _isDescriptionEdited(item)
+                                        ? Colors.orange
+                                        : null,
+                                  ),
                         ),
                         Text(
                           '${item.quantity} x ${BillProcessor.formatCurrency(item.totalPrice / item.quantity, _parsedBill!.currency)}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: _isUnitPriceEdited(item) ? Colors.orange : Theme.of(context).colorScheme.onSurfaceVariant,
+                            color: _isUnitPriceEdited(item)
+                                ? Colors.orange
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
                   ),
                   Text(
-                    BillProcessor.formatCurrency(item.totalPrice, _parsedBill!.currency),
+                    BillProcessor.formatCurrency(
+                        item.totalPrice, _parsedBill!.currency),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
-                      color: _isQuantityOrUnitEdited(item) ? Colors.orange : Theme.of(context).colorScheme.primary,
+                      color: _isQuantityOrUnitEdited(item)
+                          ? Colors.orange
+                          : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              
+
               // Person chips
-              _buildPersonChips(item, isInUnitMode, costAssignment, unitAssignment),
-              
+              _buildPersonChips(
+                  item, isInUnitMode, costAssignment, unitAssignment),
+
               // First-time tip for long press and EDITED badge
-              if (isMultiQuantity && !isInUnitMode && !_hasShownLongPressTip) ...[
+              if (isMultiQuantity &&
+                  !isInUnitMode &&
+                  !_hasShownLongPressTip) ...[
                 const SizedBox(height: 12),
                 _buildLongPressTipWithEditedBadge(isEdited),
               ],
-              if (isEdited && (!isMultiQuantity || isInUnitMode || _hasShownLongPressTip)) ...[
+              if (isEdited &&
+                  (!isMultiQuantity ||
+                      isInUnitMode ||
+                      _hasShownLongPressTip)) ...[
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -1199,13 +1229,13 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  Widget _buildPersonChips(BillItem item, bool isInUnitMode, List<String> costAssignment, Map<String, int> unitAssignment) {
-    final isAllSelected = _people.isNotEmpty && (
-      isInUnitMode 
-        ? _getTotalAssignedUnits(item.id) == item.quantity
-        : costAssignment.length == _people.length
-    );
-    
+  Widget _buildPersonChips(BillItem item, bool isInUnitMode,
+      List<String> costAssignment, Map<String, int> unitAssignment) {
+    final isAllSelected = _people.isNotEmpty &&
+        (isInUnitMode
+            ? _getTotalAssignedUnits(item.id) == item.quantity
+            : costAssignment.length == _people.length);
+
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -1227,39 +1257,40 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   : Theme.of(context).colorScheme.onSurface,
             ),
             onTap: () => isAllSelected
-                ? _handleClearAssignment(item.id)   // None
-                : _handleSelectAll(item.id),        // All
+                ? _handleClearAssignment(item.id) // None
+                : _handleSelectAll(item.id), // All
           ),
         ),
-        
+
         // Person chips
         ..._people.map((person) {
-          final isPersonSelected = isInUnitMode 
+          final isPersonSelected = isInUnitMode
               ? (unitAssignment[person.id] ?? 0) > 0
               : costAssignment.contains(person.id);
           final colorTheme = PersonColors.getColorTheme(person.color);
           final unitCount = unitAssignment[person.id] ?? 0;
-          
+
           return GestureDetector(
             onLongPress: () => _handlePersonChipLongPress(item.id, person.id),
             child: AppChip(
-              label: isInUnitMode && unitCount > 0 
+              label: isInUnitMode && unitCount > 0
                   ? '${person.name} • $unitCount'
                   : person.name,
               isSelected: isPersonSelected,
-              variant: AppChipVariant.tonal, // Use tonal variant with ringColor support
+              variant: AppChipVariant
+                  .tonal, // Use tonal variant with ringColor support
               backgroundColor: colorTheme['unselected'],
               selectedBackgroundColor: colorTheme['selected'],
               ringColor: colorTheme['ring'],
               onTap: () => _handlePersonChipTap(item.id, person.id),
-              onSelectionChanged: () => _handlePersonChipTap(item.id, person.id),
+              onSelectionChanged: () =>
+                  _handlePersonChipTap(item.id, person.id),
             ),
           );
         }),
       ],
     );
   }
-
 
   Widget _buildEditedBadge() {
     return Container(
@@ -1286,7 +1317,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+              color: Theme.of(context)
+                  .colorScheme
+                  .primaryContainer
+                  .withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -1326,16 +1360,18 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   bool _isQuantityOrUnitEdited(BillItem item) {
     if (!_editedItems.containsKey(item.id)) return false;
     final editedItem = _editedItems[item.id]!;
-    return editedItem.quantity != item.quantity || 
-           (editedItem.unitPrice ?? (editedItem.totalPrice / editedItem.quantity)) != 
-           (item.unitPrice ?? (item.totalPrice / item.quantity));
+    return editedItem.quantity != item.quantity ||
+        (editedItem.unitPrice ??
+                (editedItem.totalPrice / editedItem.quantity)) !=
+            (item.unitPrice ?? (item.totalPrice / item.quantity));
   }
 
   bool _isUnitPriceEdited(BillItem item) {
     if (!_editedItems.containsKey(item.id)) return false;
     final editedItem = _editedItems[item.id]!;
-    return (editedItem.unitPrice ?? (editedItem.totalPrice / editedItem.quantity)) != 
-           (item.unitPrice ?? (item.totalPrice / item.quantity));
+    return (editedItem.unitPrice ??
+            (editedItem.totalPrice / editedItem.quantity)) !=
+        (item.unitPrice ?? (item.totalPrice / item.quantity));
   }
 
   bool _hasAnyEditedItems() {
@@ -1345,46 +1381,50 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   Map<String, dynamic> _calculateEffectiveBillTotals() {
     final effectiveItems = _getEffectiveItems();
     final bill = _parsedBill!;
-    
+
     // Calculate effective subtotal from edited items
-    final effectiveSubtotal = effectiveItems.fold<double>(0.0, (sum, item) => sum + item.totalPrice);
-    
+    final effectiveSubtotal =
+        effectiveItems.fold<double>(0.0, (sum, item) => sum + item.totalPrice);
+
     // Calculate effective grand total
     final effectiveGrandTotal = effectiveSubtotal +
         bill.taxes.fold<double>(0.0, (s, t) => s + t.amount) +
         bill.serviceCharges.fold<double>(0.0, (s, t) => s + t.amount) +
         bill.otherCharges.fold<double>(0.0, (s, t) => s + t.amount) -
         bill.discounts.fold<double>(0.0, (s, t) => s + t.amount);
-    
+
     return {
       'subtotal': effectiveSubtotal,
       'grandTotal': effectiveGrandTotal,
-      'itemsTotal': effectiveItems.fold<double>(0.0, (s, i) => s + i.totalPrice),
+      'itemsTotal':
+          effectiveItems.fold<double>(0.0, (s, i) => s + i.totalPrice),
     };
   }
 
   Future<bool> _showDeleteConfirmation(BillItem item) async {
     return await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Item'),
-        content: Text('Are you sure you want to delete "${item.description}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Delete Item'),
+            content:
+                Text('Are you sure you want to delete "${item.description}"?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop(true);
+                  _deleteItem(item);
+                },
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('Delete'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(true);
-              _deleteItem(item);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    ) ?? false;
+        ) ??
+        false;
   }
 
   void _deleteItem(BillItem item) {
@@ -1403,19 +1443,20 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final isEdited = _editedItems.containsKey(item.id);
     final editedItem = isEdited ? _editedItems[item.id]! : item;
     final originalScannedItem = _getOriginalScannedItem(item.id) ?? item;
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _EditItemModal(
         item: editedItem,
-        originalItem: originalScannedItem, // Pass the truly original scanned item
+        originalItem:
+            originalScannedItem, // Pass the truly original scanned item
         currency: _parsedBill!.currency,
         onSave: (updatedItem) {
           setState(() {
             _editedItems[item.id] = updatedItem;
-            
+
             // Clear unit assignments if new quantity is less than total assigned units
             final totalAssignedUnits = _getTotalAssignedUnits(item.id);
             if (updatedItem.quantity < totalAssignedUnits) {
@@ -1430,7 +1471,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         onPreview: (previewItem) {
           setState(() {
             _editedItems[item.id] = previewItem;
-            
+
             // Clear unit assignments if new quantity is less than total assigned units
             final totalAssignedUnits = _getTotalAssignedUnits(item.id);
             if (previewItem.quantity < totalAssignedUnits) {
@@ -1451,7 +1492,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   /// Get the effective items list considering edits and deletions
   List<BillItem> _getEffectiveItems() {
     if (_parsedBill == null) return [];
-    
+
     return _parsedBill!.items
         .where((item) => !_deletedItems.contains(item.id))
         .map((item) => _editedItems[item.id] ?? item)
@@ -1476,60 +1517,97 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           Text(
             'Bill Summary',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-            ),
+                  color: Theme.of(context).colorScheme.primary,
+                ),
           ),
           const SizedBox(height: 16),
           // Show original subtotal if it exists, otherwise show effective subtotal
           if (bill.subtotal != null) ...[
-            _buildSummaryRow('Original Subtotal:', BillProcessor.formatCurrency(bill.subtotal, bill.currency)),
-            _buildSummaryRow('Effective Subtotal:', BillProcessor.formatCurrency(effectiveTotals['subtotal'], bill.currency), isOrange: hasEdits),
+            _buildSummaryRow('Original Subtotal:',
+                BillProcessor.formatCurrency(bill.subtotal, bill.currency)),
+            _buildSummaryRow(
+                'Effective Subtotal:',
+                BillProcessor.formatCurrency(
+                    effectiveTotals['subtotal'], bill.currency),
+                isOrange: hasEdits),
           ] else ...[
-            _buildSummaryRow('Subtotal:', BillProcessor.formatCurrency(effectiveTotals['subtotal'], bill.currency), isOrange: hasEdits),
+            _buildSummaryRow(
+                'Subtotal:',
+                BillProcessor.formatCurrency(
+                    effectiveTotals['subtotal'], bill.currency),
+                isOrange: hasEdits),
           ],
           // Additional Charges Section
-          if (bill.discounts.isNotEmpty || bill.taxes.isNotEmpty || bill.serviceCharges.isNotEmpty || bill.otherCharges.isNotEmpty) ...[
+          if (bill.discounts.isNotEmpty ||
+              bill.taxes.isNotEmpty ||
+              bill.serviceCharges.isNotEmpty ||
+              bill.otherCharges.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
               'Additional Charges',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w600,
-              ),
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
             const SizedBox(height: 8),
           ],
           // Discounts
           if (bill.discounts.isNotEmpty) ...[
-            ...bill.discounts.map((d) => _buildSummaryRow('${d.description}:', '- ${BillProcessor.formatCurrency(d.amount, bill.currency)}', isDiscount: true)),
+            ...bill.discounts.map((d) => _buildSummaryRow('${d.description}:',
+                '- ${BillProcessor.formatCurrency(d.amount, bill.currency)}',
+                isDiscount: true)),
           ],
           // Taxes
           if (bill.taxes.isNotEmpty) ...[
-            ...bill.taxes.map((t) => _buildSummaryRow('${t.description}:', BillProcessor.formatCurrency(t.amount, bill.currency))),
+            ...bill.taxes.map((t) => _buildSummaryRow('${t.description}:',
+                BillProcessor.formatCurrency(t.amount, bill.currency))),
           ],
           // Service Charges
           if (bill.serviceCharges.isNotEmpty) ...[
-            ...bill.serviceCharges.map((sc) => _buildSummaryRow('${sc.description}:', BillProcessor.formatCurrency(sc.amount, bill.currency))),
+            ...bill.serviceCharges.map((sc) => _buildSummaryRow(
+                '${sc.description}:',
+                BillProcessor.formatCurrency(sc.amount, bill.currency))),
           ],
           // Other Charges
           if (bill.otherCharges.isNotEmpty) ...[
-            ...bill.otherCharges.map((oc) => _buildSummaryRow('${oc.description}:', BillProcessor.formatCurrency(oc.amount, bill.currency))),
+            ...bill.otherCharges.map((oc) => _buildSummaryRow(
+                '${oc.description}:',
+                BillProcessor.formatCurrency(oc.amount, bill.currency))),
           ],
           // Show message if no additional charges
-          if (bill.discounts.isEmpty && bill.taxes.isEmpty && bill.serviceCharges.isEmpty && bill.otherCharges.isEmpty) ...[
+          if (bill.discounts.isEmpty &&
+              bill.taxes.isEmpty &&
+              bill.serviceCharges.isEmpty &&
+              bill.otherCharges.isEmpty) ...[
             _buildSummaryRow('Additional Charges:', 'None', isLight: true),
           ],
           const Divider(),
           // Show original grand total and effective grand total
-          _buildSummaryRow('Original Grand Total:', BillProcessor.formatCurrency(bill.grandTotal, bill.currency)),
-          _buildSummaryRow('Effective Grand Total:', BillProcessor.formatCurrency(effectiveTotals['grandTotal'], bill.currency), isTotal: true, isOrange: hasEdits),
-          _buildSummaryRow('Calculated Items Total:', BillProcessor.formatCurrency(effectiveTotals['itemsTotal'], bill.currency), isLight: true, isOrange: hasEdits),
+          _buildSummaryRow('Original Grand Total:',
+              BillProcessor.formatCurrency(bill.grandTotal, bill.currency)),
+          _buildSummaryRow(
+              'Effective Grand Total:',
+              BillProcessor.formatCurrency(
+                  effectiveTotals['grandTotal'], bill.currency),
+              isTotal: true,
+              isOrange: hasEdits),
+          _buildSummaryRow(
+              'Calculated Items Total:',
+              BillProcessor.formatCurrency(
+                  effectiveTotals['itemsTotal'], bill.currency),
+              isLight: true,
+              isOrange: hasEdits),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryRow(String label, String value, {bool isTotal = false, bool isDiscount = false, bool isLight = false, bool isOrange = false}) {
+  Widget _buildSummaryRow(String label, String value,
+      {bool isTotal = false,
+      bool isDiscount = false,
+      bool isLight = false,
+      bool isOrange = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1539,7 +1617,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             label,
             style: TextStyle(
               fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
-              color: isLight 
+              color: isLight
                   ? Theme.of(context).colorScheme.onSurfaceVariant
                   : Theme.of(context).colorScheme.onSurface,
             ),
@@ -1550,9 +1628,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
               color: isOrange
                   ? Colors.orange
-                  : isDiscount 
+                  : isDiscount
                       ? Colors.green
-                      : isTotal 
+                      : isTotal
                           ? Theme.of(context).colorScheme.primary
                           : Theme.of(context).colorScheme.onSurface,
             ),
@@ -1597,15 +1675,15 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               Text(
                 'Split Results',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 24),
         ..._splitCalculations.map((split) => _buildSplitCard(split)),
-        
+
         // Combined total section - one-line row
         if (_splitCalculations.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -1629,7 +1707,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final person = _people.firstWhere((p) => p.id == split.personId);
     final isSelected = _selectedForSumming.contains(split.personId);
     final isExpanded = _expandedSplitCards.contains(split.personId);
-    
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -1645,7 +1723,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: PersonColors.getColorTheme(person.color)['unselected'],
+                      color: PersonColors.getColorTheme(
+                          person.color)['unselected'],
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Center(
@@ -1653,7 +1732,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                         person.name[0].toUpperCase(),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: PersonColors.getColorTheme(person.color)['text'],
+                          color:
+                              PersonColors.getColorTheme(person.color)['text'],
                         ),
                       ),
                     ),
@@ -1669,20 +1749,29 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                             Expanded(
                               child: Text(
                                 person.name,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                    ),
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 1,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              BillProcessor.formatCurrency(split.totalOwed, _parsedBill!.currency),
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
+                              BillProcessor.formatCurrency(
+                                  split.totalOwed, _parsedBill!.currency),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
                             ),
                           ],
                         ),
@@ -1691,8 +1780,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   ),
                   const SizedBox(width: 8),
                   Icon(
-                    isSelected ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: isSelected 
+                    isSelected
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    color: isSelected
                         ? Theme.of(context).colorScheme.primary
                         : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -1700,7 +1791,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               ),
             ),
           ),
-          
+
           // View Summary button - centered at bottom with tight padding
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
@@ -1731,7 +1822,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               ),
             ),
           ),
-          
+
           // Expandable summary section
           if (isExpanded) _buildSplitSummary(split),
         ],
@@ -1739,12 +1830,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-
-
   Widget _buildSplitSummary(SplitCalculation split) {
     final breakdown = split.breakdown;
     final currency = _parsedBill!.currency;
-    
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1762,9 +1851,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             Text(
               'Assigned Items',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             const SizedBox(height: 8),
             ...breakdown.items.map((item) {
@@ -1796,24 +1885,30 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             }),
             const SizedBox(height: 16),
           ],
-          
+
           // When no items are assigned, show automatic assignment explanation
           if (breakdown.items.isEmpty) ...[
             Text(
               'Automatic Assignment',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primaryContainer
+                    .withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                  color: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.2),
                   width: 1,
                 ),
               ),
@@ -1854,28 +1949,34 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             ),
             const SizedBox(height: 16),
           ],
-          
+
           // Fees & Charges Section
-          if (breakdown.taxShare > 0 || breakdown.serviceChargeShare > 0 || breakdown.otherChargesShare > 0 || breakdown.discountShare > 0) ...[
+          if (breakdown.taxShare > 0 ||
+              breakdown.serviceChargeShare > 0 ||
+              breakdown.otherChargesShare > 0 ||
+              breakdown.discountShare > 0) ...[
             Text(
               'Fees & Charges',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.bold,
-              ),
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             const SizedBox(height: 8),
             if (breakdown.taxShare > 0)
               _buildFeeRow('Tax', breakdown.taxShare, currency),
             if (breakdown.serviceChargeShare > 0)
-              _buildFeeRow('Service Fee', breakdown.serviceChargeShare, currency),
+              _buildFeeRow(
+                  'Service Fee', breakdown.serviceChargeShare, currency),
             if (breakdown.otherChargesShare > 0)
-              _buildFeeRow('Other Charges', breakdown.otherChargesShare, currency),
+              _buildFeeRow(
+                  'Other Charges', breakdown.otherChargesShare, currency),
             if (breakdown.discountShare > 0)
-              _buildFeeRow('Discount', -breakdown.discountShare, currency, isDiscount: true),
+              _buildFeeRow('Discount', -breakdown.discountShare, currency,
+                  isDiscount: true),
             const SizedBox(height: 16),
           ],
-          
+
           // Share button
           SizedBox(
             width: double.infinity,
@@ -1893,7 +1994,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       ),
     );
   }
-  Widget _buildFeeRow(String label, double amount, String currency, {bool isDiscount = false}) {
+
+  Widget _buildFeeRow(String label, double amount, String currency,
+      {bool isDiscount = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
@@ -1910,7 +2013,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             '${isDiscount ? '-' : ''}${BillProcessor.formatCurrency(amount.abs(), currency)}',
             style: TextStyle(
               fontSize: 12,
-              color: isDiscount 
+              color: isDiscount
                   ? Theme.of(context).colorScheme.error
                   : Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
@@ -1924,10 +2027,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _shareSplitDetails(SplitCalculation split) {
     final breakdown = split.breakdown;
     final currency = _parsedBill!.currency;
-    
+
     // Build the share text
     final shareText = _buildShareText(split, breakdown, currency);
-    
+
     // Share the text
     Share.share(
       shareText,
@@ -1935,64 +2038,78 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  String _buildShareText(SplitCalculation split, SplitBreakdown breakdown, String currency) {
+  String _buildShareText(
+      SplitCalculation split, SplitBreakdown breakdown, String currency) {
     final buffer = StringBuffer();
-    
+
     // Header
     buffer.writeln('💰 Bill Split Details for ${split.personName}');
     buffer.writeln('=' * 40);
     buffer.writeln();
-    
+
     // Total amount
-    buffer.writeln('💵 Total Amount: ${BillProcessor.formatCurrency(split.totalOwed, currency)}');
+    buffer.writeln(
+        '💵 Total Amount: ${BillProcessor.formatCurrency(split.totalOwed, currency)}');
     buffer.writeln();
-    
+
     // Assigned Items
     if (breakdown.items.isNotEmpty) {
       buffer.writeln('📋 Assigned Items:');
       for (final item in breakdown.items) {
-        buffer.writeln('• ${item.description} (${item.quantity}x) - ${BillProcessor.formatCurrency(item.totalPrice, currency)}');
+        buffer.writeln(
+            '• ${item.description} (${item.quantity}x) - ${BillProcessor.formatCurrency(item.totalPrice, currency)}');
       }
       buffer.writeln();
     }
-    
+
     // Shared Items
     if (breakdown.sharedItemContributions.isNotEmpty) {
       buffer.writeln('🤝 Shared Items:');
       for (final contribution in breakdown.sharedItemContributions) {
-        buffer.writeln('• ${contribution.description} - ${BillProcessor.formatCurrency(contribution.amount, currency)}');
+        buffer.writeln(
+            '• ${contribution.description} - ${BillProcessor.formatCurrency(contribution.amount, currency)}');
       }
       buffer.writeln();
     }
-    
+
     // Fees & Charges
-    if (breakdown.taxShare > 0 || breakdown.serviceChargeShare > 0 || breakdown.otherChargesShare > 0 || breakdown.discountShare > 0) {
+    if (breakdown.taxShare > 0 ||
+        breakdown.serviceChargeShare > 0 ||
+        breakdown.otherChargesShare > 0 ||
+        breakdown.discountShare > 0) {
       buffer.writeln('💸 Fees & Charges:');
       if (breakdown.taxShare > 0) {
-        buffer.writeln('• Tax: ${BillProcessor.formatCurrency(breakdown.taxShare, currency)}');
+        buffer.writeln(
+            '• Tax: ${BillProcessor.formatCurrency(breakdown.taxShare, currency)}');
       }
       if (breakdown.serviceChargeShare > 0) {
-        buffer.writeln('• Service Fee: ${BillProcessor.formatCurrency(breakdown.serviceChargeShare, currency)}');
+        buffer.writeln(
+            '• Service Fee: ${BillProcessor.formatCurrency(breakdown.serviceChargeShare, currency)}');
       }
       if (breakdown.otherChargesShare > 0) {
-        buffer.writeln('• Other Charges: ${BillProcessor.formatCurrency(breakdown.otherChargesShare, currency)}');
+        buffer.writeln(
+            '• Other Charges: ${BillProcessor.formatCurrency(breakdown.otherChargesShare, currency)}');
       }
       if (breakdown.discountShare > 0) {
-        buffer.writeln('• Discount: -${BillProcessor.formatCurrency(breakdown.discountShare, currency)}');
+        buffer.writeln(
+            '• Discount: -${BillProcessor.formatCurrency(breakdown.discountShare, currency)}');
       }
       buffer.writeln();
     }
-    
+
     // Breakdown summary
     buffer.writeln('📊 Breakdown:');
-    buffer.writeln('• Items Value: ${BillProcessor.formatCurrency(split.itemsValue, currency)}');
-    buffer.writeln('• Shared Costs: ${BillProcessor.formatCurrency(split.sharedCostsAndDiscounts, currency)}');
-    buffer.writeln('• Total: ${BillProcessor.formatCurrency(split.totalOwed, currency)}');
+    buffer.writeln(
+        '• Items Value: ${BillProcessor.formatCurrency(split.itemsValue, currency)}');
+    buffer.writeln(
+        '• Shared Costs: ${BillProcessor.formatCurrency(split.sharedCostsAndDiscounts, currency)}');
+    buffer.writeln(
+        '• Total: ${BillProcessor.formatCurrency(split.totalOwed, currency)}');
     buffer.writeln();
-    
+
     // Footer
     buffer.writeln('Generated by Splitr 📱');
-    
+
     return buffer.toString();
   }
 
@@ -2009,6 +2126,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 }
+
 class _UnitSelectorModal extends StatefulWidget {
   final BillItem item;
   final Person person;
@@ -2062,21 +2180,21 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
     _holdTimer?.cancel();
     _holdDuration = 0;
     _isAccelerating = false;
-    
+
     // Initial update
     updateUnits(delta);
-    
+
     // Start with slow updates, then accelerate
     _scheduleNextHoldUpdate(delta);
   }
 
   void _scheduleNextHoldUpdate(int delta) {
     if (_holdTimer?.isActive == true) return;
-    
+
     // Calculate delay and units based on hold duration - 3 speeds only
     Duration delay;
     int unitsToUpdate;
-    
+
     if (_holdDuration < 3) {
       // Slow phase: 500ms delay, 1 unit (500ms-1.5s)
       delay = const Duration(milliseconds: 500);
@@ -2090,27 +2208,27 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
       delay = const Duration(milliseconds: 50);
       unitsToUpdate = 5;
     }
-    
+
     _holdTimer = Timer(delay, () {
       _holdDuration++;
-      
+
       // Update acceleration state
       if (_holdDuration >= 5 && !_isAccelerating) {
         setState(() {
           _isAccelerating = true;
         });
       }
-      
+
       // Update units
       for (int i = 0; i < unitsToUpdate; i++) {
         updateUnits(delta);
       }
-      
+
       // Provide haptic feedback during acceleration
       if (_isAccelerating && _holdDuration % 5 == 0) {
         HapticFeedback.lightImpact();
       }
-      
+
       // Schedule next update
       _scheduleNextHoldUpdate(delta);
     });
@@ -2132,7 +2250,10 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
 
   @override
   Widget build(BuildContext context) {
-    final remainingUnits = widget.item.quantity - widget.totalAssigned + widget.initialUnits - localUnits;
+    final remainingUnits = widget.item.quantity -
+        widget.totalAssigned +
+        widget.initialUnits -
+        localUnits;
 
     return Container(
       margin: const EdgeInsets.all(16),
@@ -2159,16 +2280,18 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
               Text(
                 'Assign Units',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold,
-                ),
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
                 style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surfaceContainerHighest,
+                  foregroundColor:
+                      Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -2203,22 +2326,26 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
             ),
           ],
           const SizedBox(height: 24),
-          
+
           // Person chip (matching main UI styling)
           Center(
             child: AppChip(
               label: widget.person.name,
-              isSelected: true, // Always selected in modal to show it's the active person
+              isSelected:
+                  true, // Always selected in modal to show it's the active person
               variant: AppChipVariant.tonal,
-              backgroundColor: PersonColors.getColorTheme(widget.person.color)['unselected'],
-              selectedBackgroundColor: PersonColors.getColorTheme(widget.person.color)['selected'],
-              ringColor: PersonColors.getColorTheme(widget.person.color)['ring'],
+              backgroundColor:
+                  PersonColors.getColorTheme(widget.person.color)['unselected'],
+              selectedBackgroundColor:
+                  PersonColors.getColorTheme(widget.person.color)['selected'],
+              ringColor:
+                  PersonColors.getColorTheme(widget.person.color)['ring'],
               onTap: () {}, // No action needed in modal
               onSelectionChanged: () {}, // No action needed in modal
             ),
           ),
           const SizedBox(height: 32),
-          
+
           // Unit counter with enhanced design
           Container(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
@@ -2226,25 +2353,32 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
+                color: Theme.of(context)
+                    .colorScheme
+                    .outline
+                    .withValues(alpha: 0.2),
                 width: 1,
               ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Flexible(child: _HoldableIconButton(
+                Flexible(
+                    child: _HoldableIconButton(
                   onPressed: localUnits > 0 ? () => updateUnits(-1) : null,
                   onHoldStart: localUnits > 0 ? () => _startHold(-1) : null,
                   onHoldEnd: _stopHold,
                   icon: const Icon(Icons.remove, size: 20),
                   style: IconButton.styleFrom(
-                    backgroundColor: localUnits > 0 
+                    backgroundColor: localUnits > 0
                         ? Theme.of(context).colorScheme.errorContainer
                         : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    foregroundColor: localUnits > 0 
+                    foregroundColor: localUnits > 0
                         ? Theme.of(context).colorScheme.onErrorContainer
-                        : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.38),
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.38),
                     minimumSize: const Size(44, 44),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -2253,36 +2387,48 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
                 )),
                 const SizedBox(width: 16),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.3),
                       width: 2,
                     ),
                   ),
                   child: Text(
                     localUnits.toString(),
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+                          fontWeight: FontWeight.bold,
+                          color:
+                              Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
                   ),
                 ),
                 const SizedBox(width: 16),
-                Flexible(child: _HoldableIconButton(
-                  onPressed: localUnits < widget.maxUnits ? () => updateUnits(1) : null,
-                  onHoldStart: localUnits < widget.maxUnits ? () => _startHold(1) : null,
+                Flexible(
+                    child: _HoldableIconButton(
+                  onPressed: localUnits < widget.maxUnits
+                      ? () => updateUnits(1)
+                      : null,
+                  onHoldStart:
+                      localUnits < widget.maxUnits ? () => _startHold(1) : null,
                   onHoldEnd: _stopHold,
                   icon: const Icon(Icons.add, size: 20),
                   style: IconButton.styleFrom(
-                    backgroundColor: localUnits < widget.maxUnits 
+                    backgroundColor: localUnits < widget.maxUnits
                         ? Theme.of(context).colorScheme.primary
                         : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    foregroundColor: localUnits < widget.maxUnits 
+                    foregroundColor: localUnits < widget.maxUnits
                         ? Theme.of(context).colorScheme.onPrimary
-                        : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.38),
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant
+                            .withValues(alpha: 0.38),
                     minimumSize: const Size(44, 44),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -2293,7 +2439,7 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
             ),
           ),
           const SizedBox(height: 24),
-          
+
           // Assign button (full width)
           SizedBox(
             width: double.infinity,
@@ -2349,7 +2495,7 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
       setState(() {
         _isPressed = true;
       });
-      
+
       // Start hold timer after 500ms
       _holdTimer = Timer(const Duration(milliseconds: 500), () {
         if (_isPressed && widget.onHoldStart != null) {
@@ -2369,16 +2515,16 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
 
   void _onTapEnd() {
     _holdTimer?.cancel();
-    
+
     if (_isPressed) {
       setState(() {
         _isPressed = false;
       });
-      
+
       if (widget.onHoldEnd != null) {
         widget.onHoldEnd!();
       }
-      
+
       // If we didn't hold long enough, trigger the tap
       if (widget.onPressed != null) {
         widget.onPressed!();
@@ -2394,7 +2540,9 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
       onTapCancel: _onTapCancel,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
-        transform: Matrix4.identity()..scaleByDouble(_isPressed ? 0.95 : 1.0, _isPressed ? 0.95 : 1.0, _isPressed ? 0.95 : 1.0, 1.0),
+        transform: Matrix4.identity()
+          ..scaleByDouble(_isPressed ? 0.95 : 1.0, _isPressed ? 0.95 : 1.0,
+              _isPressed ? 0.95 : 1.0, 1.0),
         child: IconButton(
           onPressed: null, // Handled by GestureDetector
           icon: widget.icon,
@@ -2432,10 +2580,14 @@ class _EditItemModalState extends State<_EditItemModal> {
   @override
   void initState() {
     super.initState();
-    _descriptionController = TextEditingController(text: widget.originalItem.description);
-    _quantityController = TextEditingController(text: widget.originalItem.quantity.toString());
+    _descriptionController =
+        TextEditingController(text: widget.originalItem.description);
+    _quantityController =
+        TextEditingController(text: widget.originalItem.quantity.toString());
     _unitPriceController = TextEditingController(
-      text: (widget.originalItem.unitPrice ?? (widget.originalItem.totalPrice / widget.originalItem.quantity)).toStringAsFixed(2),
+      text: (widget.originalItem.unitPrice ??
+              (widget.originalItem.totalPrice / widget.originalItem.quantity))
+          .toStringAsFixed(2),
     );
   }
 
@@ -2446,7 +2598,6 @@ class _EditItemModalState extends State<_EditItemModal> {
     _unitPriceController.dispose();
     super.dispose();
   }
-
 
   void _previewChanges() {
     if (widget.onPreview != null) {
@@ -2499,51 +2650,53 @@ class _EditItemModalState extends State<_EditItemModal> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            // Header with close button
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-                const SizedBox(width: 48), // Spacer to center the title
-                Text(
-                  'Edit Item',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Colors.black,
-                    fontWeight: FontWeight.bold,
+              // Header with close button
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const SizedBox(width: 48), // Spacer to center the title
+                  Text(
+                    'Edit Item',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                    style: IconButton.styleFrom(
+                      backgroundColor:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      foregroundColor:
+                          Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
+                ],
+              ),
+              const SizedBox(height: 24),
 
-            // Form fields
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              // Form fields
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   // Description
                   Text(
                     'Item Description',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                                      TextField(
-                      controller: _descriptionController,
-                      decoration: const InputDecoration(
-                        hintText: 'Enter item description',
-                        border: OutlineInputBorder(),
-                      ),
-                      maxLines: 2,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) => _previewChanges(),
-                      onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  TextField(
+                    controller: _descriptionController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter item description',
+                      border: OutlineInputBorder(),
                     ),
+                    maxLines: 2,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => _previewChanges(),
+                    onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  ),
                   const SizedBox(height: 20),
 
                   // Quantity
@@ -2552,30 +2705,30 @@ class _EditItemModalState extends State<_EditItemModal> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                                      TextField(
-                      controller: _quantityController,
-                      decoration: const InputDecoration(
-                        hintText: 'Enter quantity',
-                        border: OutlineInputBorder(),
-                      ),
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) {
-                        // Use a small delay to ensure the text controllers are updated
-                        Future.delayed(const Duration(milliseconds: 10), () {
-                          _previewChanges();
-                        });
-                      },
-                      onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  TextField(
+                    controller: _quantityController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter quantity',
+                      border: OutlineInputBorder(),
                     ),
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      // Use a small delay to ensure the text controllers are updated
+                      Future.delayed(const Duration(milliseconds: 10), () {
+                        _previewChanges();
+                      });
+                    },
+                    onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                  ),
                   const SizedBox(height: 8),
                   // Original Quantity
                   Text(
                     'Original Quantity: ${widget.originalItem.quantity}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
                   ),
                   const SizedBox(height: 20),
 
@@ -2585,56 +2738,57 @@ class _EditItemModalState extends State<_EditItemModal> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                                      TextField(
-                      controller: _unitPriceController,
-                      decoration: const InputDecoration(
-                        hintText: 'Enter unit price',
-                        border: OutlineInputBorder(),
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) {
-                        // Use a small delay to ensure the text controllers are updated
-                        Future.delayed(const Duration(milliseconds: 10), () {
-                          _previewChanges();
-                        });
-                      },
-                      onSubmitted: (_) {
-                        FocusScope.of(context).unfocus();
-                        _saveChanges();
-                      },
+                  TextField(
+                    controller: _unitPriceController,
+                    decoration: const InputDecoration(
+                      hintText: 'Enter unit price',
+                      border: OutlineInputBorder(),
                     ),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      // Use a small delay to ensure the text controllers are updated
+                      Future.delayed(const Duration(milliseconds: 10), () {
+                        _previewChanges();
+                      });
+                    },
+                    onSubmitted: (_) {
+                      FocusScope.of(context).unfocus();
+                      _saveChanges();
+                    },
+                  ),
                   const SizedBox(height: 8),
                   // Original Unit Price
                   Text(
                     'Original Unit Price: ${BillProcessor.formatCurrency(widget.originalItem.unitPrice ?? (widget.originalItem.totalPrice / widget.originalItem.quantity), widget.currency)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
                   ),
                 ],
               ),
 
-            // Save button (full width)
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _saveChanges,
-                icon: const Icon(Icons.check, size: 18),
-                label: const Text('Save Changes'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              // Save button (full width)
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _saveChanges,
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text('Save Changes'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
           ),
         ),
       ),
@@ -2649,7 +2803,8 @@ class _EditItemModalState extends State<_EditItemModal> {
 
     if (description.isEmpty || quantity <= 0 || unitPrice <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all fields with valid values')),
+        const SnackBar(
+            content: Text('Please fill in all fields with valid values')),
       );
       return;
     }
@@ -2667,4 +2822,3 @@ class _EditItemModalState extends State<_EditItemModal> {
     Navigator.pop(context);
   }
 }
-

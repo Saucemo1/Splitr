@@ -17,7 +17,7 @@ class RoundedSegmentedButton<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Semantics(
       label: semanticsLabel,
       child: Container(
@@ -46,7 +46,7 @@ class RoundedSegmentedButton<T> extends StatelessWidget {
                     duration: const Duration(milliseconds: 140),
                     height: 40,
                     decoration: BoxDecoration(
-                      color: isSelected 
+                      color: isSelected
                           ? theme.colorScheme.primaryContainer
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(24),
@@ -54,11 +54,12 @@ class RoundedSegmentedButton<T> extends StatelessWidget {
                     child: Center(
                       child: DefaultTextStyle(
                         style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: isSelected 
-                              ? theme.colorScheme.onPrimaryContainer
-                              : theme.colorScheme.onSurfaceVariant,
-                        ) ?? const TextStyle(),
+                              fontWeight: FontWeight.w700,
+                              color: isSelected
+                                  ? theme.colorScheme.onPrimaryContainer
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ) ??
+                            const TextStyle(),
                         child: segment.label ?? const SizedBox.shrink(),
                       ),
                     ),

@@ -11,22 +11,24 @@ class BillProcessor {
       return [];
     }
 
-    final results = people.map((person) => SplitCalculation(
-      personId: person.id,
-      personName: person.name,
-      itemsValue: 0.0,
-      sharedCostsAndDiscounts: 0.0,
-      totalOwed: 0.0,
-      breakdown: SplitBreakdown(
-        items: [],
-        sharedItemContributions: [],
-        taxShare: 0.0,
-        serviceChargeShare: 0.0,
-        otherChargesShare: 0.0,
-        discountShare: 0.0,
-        proportion: 0.0,
-      ),
-    )).toList();
+    final results = people
+        .map((person) => SplitCalculation(
+              personId: person.id,
+              personName: person.name,
+              itemsValue: 0.0,
+              sharedCostsAndDiscounts: 0.0,
+              totalOwed: 0.0,
+              breakdown: SplitBreakdown(
+                items: [],
+                sharedItemContributions: [],
+                taxShare: 0.0,
+                serviceChargeShare: 0.0,
+                otherChargesShare: 0.0,
+                discountShare: 0.0,
+                proportion: 0.0,
+              ),
+            ))
+        .toList();
 
     // 1. Assign item costs based on assignment type (simple or quantity-based)
     for (final item in bill.items) {
@@ -40,15 +42,15 @@ class BillProcessor {
             .length;
         if (numAssignees == 0) continue;
         final pricePerAssignee = item.totalPrice / numAssignees;
-        
+
         // Create shared item contribution if multiple people are sharing
-        final sharedContribution = numAssignees > 1 
+        final sharedContribution = numAssignees > 1
             ? SharedItemContribution(
                 description: item.description,
                 amount: pricePerAssignee,
               )
             : null;
-        
+
         for (final personId in simpleAssignment) {
           // Ignore stale assignments for people who were removed.
           if (!results.any((p) => p.personId == personId)) continue;
@@ -56,12 +58,15 @@ class BillProcessor {
             (p) => p.personId == personId,
             orElse: () => throw Exception('Person not found: $personId'),
           );
-          
+
           // Add shared contribution to the person's breakdown
           final updatedSharedContributions = sharedContribution != null
-              ? [...personResult.breakdown.sharedItemContributions, sharedContribution]
+              ? [
+                  ...personResult.breakdown.sharedItemContributions,
+                  sharedContribution
+                ]
               : personResult.breakdown.sharedItemContributions;
-          
+
           final newPersonResult = SplitCalculation(
             personId: personResult.personId,
             personName: personResult.personName,
@@ -73,7 +78,7 @@ class BillProcessor {
                 ...personResult.breakdown.items,
                 BillItem(
                   id: item.id,
-                  description: item.description, 
+                  description: item.description,
                   quantity: item.quantity,
                   unitPrice: item.unitPrice,
                   totalPrice: pricePerAssignee,
@@ -93,12 +98,13 @@ class BillProcessor {
       } else if (owner is Map && owner.isNotEmpty) {
         // Quantity assignment
         final quantityAssignment = owner.cast<String, int>();
-        final unitPrice = item.quantity > 0 ? item.totalPrice / item.quantity : 0.0;
+        final unitPrice =
+            item.quantity > 0 ? item.totalPrice / item.quantity : 0.0;
 
         for (final entry in quantityAssignment.entries) {
           final personId = entry.key;
           final quantity = entry.value;
-          
+
           if (quantity > 0 && results.any((p) => p.personId == personId)) {
             final personResult = results.firstWhere(
               (p) => p.personId == personId,
@@ -123,7 +129,8 @@ class BillProcessor {
                     assignedQuantity: quantity,
                   ),
                 ],
-                sharedItemContributions: personResult.breakdown.sharedItemContributions,
+                sharedItemContributions:
+                    personResult.breakdown.sharedItemContributions,
                 taxShare: personResult.breakdown.taxShare,
                 serviceChargeShare: personResult.breakdown.serviceChargeShare,
                 otherChargesShare: personResult.breakdown.otherChargesShare,
@@ -137,17 +144,22 @@ class BillProcessor {
         }
       }
     }
-    
+
     // 2. Totals. Shared charges are split in proportion to each person's
     //    share of the WHOLE bill's items, so charges belonging to items nobody
     //    has claimed yet stay unassigned instead of landing on whoever has items.
-    final totalAssignedValue = results.fold<double>(0.0, (sum, p) => sum + p.itemsValue);
-    final totalItemsValue = bill.items.fold<double>(0.0, (sum, i) => sum + i.totalPrice);
+    final totalAssignedValue =
+        results.fold<double>(0.0, (sum, p) => sum + p.itemsValue);
+    final totalItemsValue =
+        bill.items.fold<double>(0.0, (sum, i) => sum + i.totalPrice);
 
-    final totalDiscounts = bill.discounts.fold<double>(0.0, (sum, d) => sum + d.amount);
+    final totalDiscounts =
+        bill.discounts.fold<double>(0.0, (sum, d) => sum + d.amount);
     final totalTaxes = bill.taxes.fold<double>(0.0, (sum, t) => sum + t.amount);
-    final totalServiceCharges = bill.serviceCharges.fold<double>(0.0, (sum, sc) => sum + sc.amount);
-    final totalOtherCharges = bill.otherCharges.fold<double>(0.0, (sum, oc) => sum + oc.amount);
+    final totalServiceCharges =
+        bill.serviceCharges.fold<double>(0.0, (sum, sc) => sum + sc.amount);
+    final totalOtherCharges =
+        bill.otherCharges.fold<double>(0.0, (sum, oc) => sum + oc.amount);
 
     final everythingAssigned = totalItemsValue > 0 &&
         (totalAssignedValue - totalItemsValue).abs() < 0.005;
@@ -155,9 +167,8 @@ class BillProcessor {
     // 3. Distribute discounts, taxes, service and other charges.
     for (int i = 0; i < results.length; i++) {
       final personResult = results[i];
-      final proportion = totalItemsValue > 0
-          ? personResult.itemsValue / totalItemsValue
-          : 0.0;
+      final proportion =
+          totalItemsValue > 0 ? personResult.itemsValue / totalItemsValue : 0.0;
 
       final taxShare = totalTaxes * proportion;
       final serviceChargeShare = totalServiceCharges * proportion;
@@ -175,7 +186,8 @@ class BillProcessor {
         totalOwed: personResult.itemsValue + sharedCostsAndDiscounts,
         breakdown: SplitBreakdown(
           items: personResult.breakdown.items,
-          sharedItemContributions: personResult.breakdown.sharedItemContributions,
+          sharedItemContributions:
+              personResult.breakdown.sharedItemContributions,
           taxShare: taxShare,
           serviceChargeShare: serviceChargeShare,
           otherChargesShare: otherChargesShare,
@@ -208,7 +220,8 @@ class BillProcessor {
         .map((r) => rawSum.abs() > 1e-9 ? r.totalOwed * scale * 100 : 0.0)
         .toList();
     final cents = exact.map((c) => c.floor()).toList();
-    var remaining = (target * 100).round() - cents.fold<int>(0, (s, c) => s + c);
+    var remaining =
+        (target * 100).round() - cents.fold<int>(0, (s, c) => s + c);
     final order = List<int>.generate(results.length, (i) => i)
       ..sort((a, b) => (exact[b] - cents[b]).compareTo(exact[a] - cents[a]));
     for (var k = 0; remaining > 0 && k < order.length; k++, remaining--) {
@@ -229,9 +242,10 @@ class BillProcessor {
 
   static String formatCurrency(double? amount, String currency) {
     if (amount == null) return 'N/A';
-    
+
     try {
-      final formatter = NumberFormat.currency(symbol: _getCurrencySymbol(currency));
+      final formatter =
+          NumberFormat.currency(symbol: _getCurrencySymbol(currency));
       return formatter.format(amount);
     } catch (error) {
       // print('Invalid currency code \'$currency\' provided. Using fallback formatting.');

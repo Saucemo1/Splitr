@@ -5,14 +5,14 @@ import 'theme/app_theme.dart';
 void main() async {
   // Ensure Flutter is initialized
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Add comprehensive error handling to prevent crashes
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
     debugPrint('Flutter Error: ${details.exception}');
     debugPrint('Stack trace: ${details.stack}');
   };
-  
+
   // Catch any errors during app initialization
   try {
     runApp(const BillSplitterApp());
@@ -53,7 +53,8 @@ class BillSplitterApp extends StatefulWidget {
   State<BillSplitterApp> createState() => _BillSplitterAppState();
 }
 
-class _BillSplitterAppState extends State<BillSplitterApp> with WidgetsBindingObserver {
+class _BillSplitterAppState extends State<BillSplitterApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -70,7 +71,7 @@ class _BillSplitterAppState extends State<BillSplitterApp> with WidgetsBindingOb
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     debugPrint('App lifecycle state changed: $state');
-    
+
     switch (state) {
       case AppLifecycleState.paused:
         debugPrint('App paused - cleaning up resources...');
@@ -115,9 +116,10 @@ class _BillSplitterAppState extends State<BillSplitterApp> with WidgetsBindingOb
                     onPressed: () {
                       // Start over with a fresh screen and fresh state
                       appNavigatorKey.currentState?.pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (context) => const BillSplitterScreen()),
-                          (route) => false,
-                        );
+                        MaterialPageRoute(
+                            builder: (context) => const BillSplitterScreen()),
+                        (route) => false,
+                      );
                     },
                     child: const Text('Restart'),
                   ),

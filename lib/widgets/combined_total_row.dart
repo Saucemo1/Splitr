@@ -19,19 +19,19 @@ class CombinedTotalRow extends StatelessWidget {
     this.isEnabled = true,
   });
 
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     // Mobile-optimized layout
     const isCompactMode = true;
     const isVeryCompactMode = false;
 
     return Semantics(
       label: 'Combined total',
-      value: '${BillProcessor.formatCurrency(amount, currency)}, $selectedCount of $totalCount people selected',
+      value:
+          '${BillProcessor.formatCurrency(amount, currency)}, $selectedCount of $totalCount people selected',
       button: true,
       enabled: isEnabled,
       child: Card(
@@ -49,18 +49,18 @@ class CombinedTotalRow extends StatelessWidget {
                 Icon(
                   Icons.calculate_outlined,
                   size: 24,
-                  color: isEnabled 
-                    ? colorScheme.primary 
-                    : colorScheme.onSurface.withValues(alpha: 0.38),
+                  color: isEnabled
+                      ? colorScheme.primary
+                      : colorScheme.onSurface.withValues(alpha: 0.38),
                 ),
                 const SizedBox(width: 12),
-                
+
                 // People count with icon - right-aligned with padding
                 _buildPeopleCount(context, isCompactMode, isVeryCompactMode),
-                
+
                 // Flexible spacer
                 const Expanded(child: SizedBox()),
-                
+
                 // Amount - right-aligned, monospaced
                 _buildAmount(context, isEnabled),
               ],
@@ -71,10 +71,11 @@ class CombinedTotalRow extends StatelessWidget {
     );
   }
 
-  Widget _buildPeopleCount(BuildContext context, bool isCompactMode, bool isVeryCompactMode) {
+  Widget _buildPeopleCount(
+      BuildContext context, bool isCompactMode, bool isVeryCompactMode) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    
+
     return Container(
       padding: const EdgeInsets.only(right: 16),
       child: Row(
@@ -84,13 +85,14 @@ class CombinedTotalRow extends StatelessWidget {
           Text(
             '$selectedCount of $totalCount',
             style: TextStyle(
-              color: isEnabled 
-                ? colorScheme.onSurface 
-                : colorScheme.onSurface.withValues(alpha: 0.38),
+              color: isEnabled
+                  ? colorScheme.onSurface
+                  : colorScheme.onSurface.withValues(alpha: 0.38),
               fontSize: 16,
               fontWeight: FontWeight.w600,
               fontFeatures: const [
-                FontFeature.tabularFigures(), // Monospaced numbers for alignment
+                FontFeature
+                    .tabularFigures(), // Monospaced numbers for alignment
               ],
             ),
           ),
@@ -99,9 +101,9 @@ class CombinedTotalRow extends StatelessWidget {
           Icon(
             Icons.people_outline,
             size: 20,
-            color: isEnabled 
-              ? colorScheme.primary 
-              : colorScheme.onSurface.withValues(alpha: 0.38),
+            color: isEnabled
+                ? colorScheme.primary
+                : colorScheme.onSurface.withValues(alpha: 0.38),
           ),
         ],
       ),
@@ -112,13 +114,13 @@ class CombinedTotalRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    
+
     return Text(
       BillProcessor.formatCurrency(amount, currency),
       style: textTheme.titleLarge?.copyWith(
-        color: isEnabled 
-          ? colorScheme.primary 
-          : colorScheme.onSurface.withValues(alpha: 0.38),
+        color: isEnabled
+            ? colorScheme.primary
+            : colorScheme.onSurface.withValues(alpha: 0.38),
         fontWeight: FontWeight.bold,
         fontFeatures: const [
           FontFeature.tabularFigures(), // Monospaced/tabular lining numerals
