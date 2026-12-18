@@ -21,9 +21,9 @@ Or manually:
 ### 3. Get Gemini API Key
 1. Go to https://makersuite.google.com/app/apikey
 2. Create a new API key
-3. Set it as environment variable:
+3. Pass the key at run time (never commit it):
 ```bash
-export GEMINI_API_KEY="your_api_key_here"
+flutter run --dart-define=GEMINI_API_KEY=your_api_key_here
 ```
 
 ## iPhone Setup

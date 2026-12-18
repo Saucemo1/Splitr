@@ -93,3 +93,8 @@ coverage/
 **/secrets/
 **/*_key.txt
 **/*_secret.txt
+
+# Secrets (pass with --dart-define-from-file=secrets.json)
+secrets.json
+*.env
+.env

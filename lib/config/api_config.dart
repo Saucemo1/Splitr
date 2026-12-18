@@ -1,15 +1,8 @@
 class ApiConfig {
-  // Replace this with your actual Gemini API key
-  // You can get it from: https://makersuite.google.com/app/apikey
-  static const String geminiApiKey = ''; // Your actual API key
-  
-  // Alternative: You can also set it via environment variable
-  // Run: flutter run -d macos --dart-define=GEMINI_API_KEY=your_actual_key_here
-  static String get apiKey {
-    const envKey = String.fromEnvironment('GEMINI_API_KEY');
-    if (envKey.isNotEmpty) {
-      return envKey;
-    }
-    return geminiApiKey;
-  }
+  // The Gemini API key is never stored in source code.
+  // Supply it at build/run time only:
+  //   flutter run --dart-define=GEMINI_API_KEY=your_key
+  // Note: any key compiled into an app binary can be extracted by users,
+  // so production builds should call Gemini through a backend instead.
+  static const String apiKey = String.fromEnvironment('GEMINI_API_KEY');
 }

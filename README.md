@@ -35,10 +35,10 @@ brew install --cask flutter
 ### 2. Configure Gemini API Key
 
 1. Get a Gemini API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
-2. Set the API key as an environment variable:
+2. Pass the key at run time (never commit it):
 
 ```bash
-export GEMINI_API_KEY="your_api_key_here"
+flutter run --dart-define=GEMINI_API_KEY=your_api_key_here
 ```
 
 ### 3. Install Dependencies

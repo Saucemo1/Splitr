@@ -12,7 +12,7 @@ class GeminiService {
   static GenerativeModel get model {
     if (_model == null) {
       if (_apiKey.isEmpty || _apiKey == 'YOUR_GEMINI_API_KEY_HERE') {
-        throw Exception('Gemini API Key is not configured. Please update lib/config/api_config.dart with your API key or set GEMINI_API_KEY environment variable.');
+        throw Exception('Gemini API Key is not configured. Run with --dart-define=GEMINI_API_KEY=your_key.');
       }
       _model = GenerativeModel(
         model: geminiModelName,
