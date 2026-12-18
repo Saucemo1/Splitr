@@ -29,11 +29,22 @@ jobs:
 
       - run: flutter pub get
 
-      # Fails on errors only for now; tighten to plain `flutter analyze`
-      # once the existing warnings are cleaned up.
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
 
-      - run: flutter test
+      - name: Analyze (fails on any issue)
+        run: flutter analyze
+
+      - name: Test with coverage
+        run: flutter test --coverage
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: ignore
 
   build-ios:
     name: Build iOS (unsigned)
