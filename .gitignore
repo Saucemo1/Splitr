@@ -98,3 +98,12 @@ coverage/
 secrets.json
 *.env
 .env
+
+# fastlane
+ios/fastlane/report.xml
+ios/fastlane/Preview.html
+ios/fastlane/screenshots
+ios/fastlane/test_output
+*.p12
+*.p8
+*.mobileprovision

@@ -1,0 +1,72 @@
+require "base64"
+require "tmpdir"
+
+default_platform(:ios)
+
+APP_ID = "com.splitthecheck.app"
+TEAM_ID = "4JBB52369G"
+
+platform :ios do
+  desc "Build a signed release and upload it to TestFlight (used by CI)"
+  lane :beta do
+    setup_ci # temporary keychain on CI runners
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_PRIVATE_KEY"),
+      in_house: false
+    )
+
+    # Distribution certificate exported from Keychain Access as .p12
+    cert_path = File.join(Dir.tmpdir, "dist_cert.p12")
+    File.binwrite(cert_path, Base64.decode64(ENV.fetch("DIST_CERT_P12_BASE64")))
+    import_certificate(
+      certificate_path: cert_path,
+      certificate_password: ENV.fetch("DIST_CERT_P12_PASSWORD"),
+      keychain_name: ENV["MATCH_KEYCHAIN_NAME"],
+      keychain_password: ENV["MATCH_KEYCHAIN_PASSWORD"]
+    )
+
+    # Downloads (or creates) the App Store provisioning profile
+    get_provisioning_profile(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      team_id: TEAM_ID
+    )
+
+    # Switch only the Runner target to manual signing, on the CI copy only
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      path: "Runner.xcodeproj",
+      targets: ["Runner"],
+      team_id: TEAM_ID,
+      code_sign_identity: "Apple Distribution",
+      profile_name: lane_context[SharedValues::SIGH_NAME]
+    )
+
+    build_number = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: APP_ID
+    ) + 1
+
+    defines = ENV["GEMINI_API_KEY"].to_s.empty? ? "" : "--dart-define=GEMINI_API_KEY=#{ENV['GEMINI_API_KEY']}"
+    sh("cd ../.. && flutter build ios --release --config-only --build-number=#{build_number} #{defines}")
+
+    build_app(
+      workspace: "Runner.xcworkspace",
+      scheme: "Runner",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: {
+        provisioningProfiles: { APP_ID => lane_context[SharedValues::SIGH_NAME] }
+      },
+      output_directory: "../build/ios/ipa"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true
+    )
+  end
+end
