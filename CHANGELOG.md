@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this app are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow `pubspec.yaml`.
+
+## [Unreleased]
+
+### Fixed
+- People were charged for items nobody had assigned yet; unassigned items and their tax are no longer added to anyone's total.
+- Removing a person who had units of an item assigned crashed the app.
+- The "Restart" button on the error screen did nothing.
+- Splits now add up exactly to the cent.
+- Deleting or editing an item now updates the split results immediately.
+- Clearer error messages when scanning fails.
+
+### Changed
+- The Gemini API key is no longer stored in the source code.
+
+### Added
+- CI on every pull request and an automated TestFlight release workflow.
+
+## [1.0.0] - 2025-09
+
+### Added
+- First App Store release.
