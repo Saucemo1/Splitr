@@ -4,7 +4,6 @@ name: tmp flutter upgrade
 on:
   push:
     branches: [chore/upgrade-flutter]
-    paths: [.github/workflows/tmp-flutter-upgrade.yml]
 jobs:
   upgrade:
     runs-on: macos-15
@@ -18,6 +17,12 @@ jobs:
           cache: true
       - name: Upgrade packages (major versions)
         run: flutter pub upgrade --major-versions 2>&1 | tee upgrade-log.txt
+      - name: Move to material_ui (material.dart is deprecated)
+        run: |
+          flutter pub add material_ui 2>&1 | tee -a upgrade-log.txt
+          dart fix --apply 2>&1 | tee fix-log.txt
+          grep -rl "package:flutter/material.dart" lib test | xargs -r sed -i '' "s#package:flutter/material.dart#package:material_ui/material_ui.dart#"
+          dart format lib test 2>&1 | tee -a fix-log.txt
       - name: Outdated report
         run: flutter pub outdated 2>&1 | tee -a upgrade-log.txt
       - name: Analyze
@@ -32,8 +37,9 @@ jobs:
       - name: Collect changes
         if: always()
         run: |
-          git add -A -N . ':!*-log.txt' ':!build' ':!.dart_tool'
-          git diff --binary -- . ':!*-log.txt' > upgrade.patch
+          rm -rf build
+          git add -A -N -- . ':(exclude)*-log.txt'
+          git diff --binary -- . ':(exclude)*-log.txt' > upgrade.patch
           git status --short > changed-files.txt
       - uses: actions/upload-artifact@v4
         if: always()
