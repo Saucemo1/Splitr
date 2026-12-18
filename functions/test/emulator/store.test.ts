@@ -1,5 +1,5 @@
 // FirestoreCreditStore against the Firestore emulator. Run with
-// `npm run test:emulator` (needs Java 21+).
+// `npm run test:emulator` (needs Java 25+).
 
 import assert from 'node:assert/strict';
 import { after, beforeEach, describe, it } from 'node:test';

@@ -51,7 +51,7 @@ The app can read its own `users/{uid}` (to show "84 AI scans left") and scans, a
 
 ## Run it locally
 
-Needs Node 24+ and, for the emulators, Java 21+.
+Needs Node 24+ and, for the emulators, Java 25+.
 
 ```bash
 cd functions

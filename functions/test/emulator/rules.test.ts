@@ -1,5 +1,5 @@
 // firestore.rules against the Firestore emulator. Run with
-// `npm run test:emulator` (needs Java 21+).
+// `npm run test:emulator` (needs Java 25+).
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
