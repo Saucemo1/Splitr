@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Spinner extends StatelessWidget {
   const Spinner({super.key});
@@ -22,8 +22,8 @@ class Spinner extends StatelessWidget {
               offset: const Offset(0, 10),
             ),
             BoxShadow(
-              color:
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+              color: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.08),
               blurRadius: 35,
               offset: const Offset(0, 15),
             ),
@@ -42,12 +42,10 @@ class Spinner extends StatelessWidget {
             Text(
               'Processing bill...',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.7),
-                    fontWeight: FontWeight.w500,
-                  ),
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: 0.7),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),

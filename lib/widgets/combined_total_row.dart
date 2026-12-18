@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../services/bill_processor.dart';
 
 class CombinedTotalRow extends StatelessWidget {
@@ -72,7 +73,10 @@ class CombinedTotalRow extends StatelessWidget {
   }
 
   Widget _buildPeopleCount(
-      BuildContext context, bool isCompactMode, bool isVeryCompactMode) {
+    BuildContext context,
+    bool isCompactMode,
+    bool isVeryCompactMode,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -91,8 +95,7 @@ class CombinedTotalRow extends StatelessWidget {
               fontSize: 16,
               fontWeight: FontWeight.w600,
               fontFeatures: const [
-                FontFeature
-                    .tabularFigures(), // Monospaced numbers for alignment
+                FontFeature.tabularFigures(), // Monospaced numbers for alignment
               ],
             ),
           ),

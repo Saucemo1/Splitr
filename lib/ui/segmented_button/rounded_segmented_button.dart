@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RoundedSegmentedButton<T> extends StatelessWidget {
   final List<ButtonSegment<T>> segments;
@@ -25,10 +25,7 @@ class RoundedSegmentedButton<T> extends StatelessWidget {
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: theme.colorScheme.outline,
-            width: 1,
-          ),
+          border: Border.all(color: theme.colorScheme.outline, width: 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -53,7 +50,8 @@ class RoundedSegmentedButton<T> extends StatelessWidget {
                     ),
                     child: Center(
                       child: DefaultTextStyle(
-                        style: theme.textTheme.labelLarge?.copyWith(
+                        style:
+                            theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: isSelected
                                   ? theme.colorScheme.onPrimaryContainer

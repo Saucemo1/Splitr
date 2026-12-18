@@ -5,19 +5,20 @@ import 'package:split_the_check/services/bill_processor.dart';
 BillItem item(String id, double total, {int qty = 1}) =>
     BillItem(id: id, description: id, quantity: qty, totalPrice: total);
 
-ParsedBill bill(List<BillItem> items,
-        {double? grandTotal,
-        List<Charge> taxes = const [],
-        List<Charge> discounts = const []}) =>
-    ParsedBill(
-      items: items,
-      discounts: discounts,
-      taxes: taxes,
-      serviceCharges: const [],
-      otherCharges: const [],
-      grandTotal: grandTotal,
-      currency: 'USD',
-    );
+ParsedBill bill(
+  List<BillItem> items, {
+  double? grandTotal,
+  List<Charge> taxes = const [],
+  List<Charge> discounts = const [],
+}) => ParsedBill(
+  items: items,
+  discounts: discounts,
+  taxes: taxes,
+  serviceCharges: const [],
+  otherCharges: const [],
+  grandTotal: grandTotal,
+  currency: 'USD',
+);
 
 final alice = Person(id: 'a', name: 'Alice', color: 'red');
 final bob = Person(id: 'b', name: 'Bob', color: 'blue');
@@ -32,11 +33,14 @@ void main() {
       [alice, bob],
       {
         'burger': ['a'],
-        'steak': <String>[]
+        'steak': <String>[],
       },
     );
-    expect(owed(s, 'a'), closeTo(10, 0.001),
-        reason: 'Alice only had the burger');
+    expect(
+      owed(s, 'a'),
+      closeTo(10, 0.001),
+      reason: 'Alice only had the burger',
+    );
   });
 
   test('nothing assigned yet: nobody owes anything', () {
@@ -50,12 +54,15 @@ void main() {
 
   test('tax is shared in proportion to items', () {
     final s = BillProcessor.calculateSplits(
-      bill([item('burger', 10), item('steak', 30)],
-          grandTotal: 44, taxes: [Charge(description: 'tax', amount: 4)]),
+      bill(
+        [item('burger', 10), item('steak', 30)],
+        grandTotal: 44,
+        taxes: [Charge(description: 'tax', amount: 4)],
+      ),
       [alice, bob],
       {
         'burger': ['a'],
-        'steak': ['b']
+        'steak': ['b'],
       },
     );
     expect(owed(s, 'a'), closeTo(11, 0.001));
@@ -67,7 +74,7 @@ void main() {
       bill([item('beer', 15, qty: 3)], grandTotal: 15),
       [alice, bob],
       {
-        'beer': {'a': 2, 'b': 1}
+        'beer': {'a': 2, 'b': 1},
       },
     );
     expect(owed(s, 'a'), closeTo(10, 0.001));
@@ -80,7 +87,7 @@ void main() {
       [bob],
       {
         'burger': ['a', 'b'],
-        'beer': {'a': 2, 'b': 1}
+        'beer': {'a': 2, 'b': 1},
       },
     );
     expect(owed(s, 'b'), closeTo(15, 0.001), reason: 'whole burger + 1 beer');
@@ -88,11 +95,14 @@ void main() {
 
   test('partly assigned bill: tax follows only the assigned items', () {
     final s = BillProcessor.calculateSplits(
-      bill([item('burger', 10), item('steak', 30)],
-          grandTotal: 44, taxes: [Charge(description: 'tax', amount: 4)]),
+      bill(
+        [item('burger', 10), item('steak', 30)],
+        grandTotal: 44,
+        taxes: [Charge(description: 'tax', amount: 4)],
+      ),
       [alice, bob],
       {
-        'burger': ['a']
+        'burger': ['a'],
       },
     );
     expect(owed(s, 'a'), closeTo(11, 0.001));
@@ -101,12 +111,15 @@ void main() {
 
   test('discount reduces shares proportionally', () {
     final s = BillProcessor.calculateSplits(
-      bill([item('burger', 10), item('steak', 30)],
-          grandTotal: 36, discounts: [Charge(description: 'promo', amount: 4)]),
+      bill(
+        [item('burger', 10), item('steak', 30)],
+        grandTotal: 36,
+        discounts: [Charge(description: 'promo', amount: 4)],
+      ),
       [alice, bob],
       {
         'burger': ['a'],
-        'steak': ['b']
+        'steak': ['b'],
       },
     );
     expect(owed(s, 'a'), closeTo(9, 0.001));
@@ -119,11 +132,12 @@ void main() {
       bill([item('pizza', 10)], grandTotal: 10),
       [alice, bob, carol],
       {
-        'pizza': ['a', 'b', 'c']
+        'pizza': ['a', 'b', 'c'],
       },
     );
-    final cents =
-        s.map((x) => (x.totalOwed * 100).round()).reduce((p, q) => p + q);
+    final cents = s
+        .map((x) => (x.totalOwed * 100).round())
+        .reduce((p, q) => p + q);
     expect(cents, 1000);
   });
 }
