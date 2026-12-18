@@ -165,7 +165,9 @@ class GeminiService {
       
       String userFriendlyMessage = 'An unexpected error occurred while processing the bill. Please try again.';
 
-      if (error.toString().contains('overloaded') || error.toString().contains('UNAVAILABLE')) {
+      if (error.toString().contains('API Key is not configured')) {
+        userFriendlyMessage = 'Bill scanning is temporarily unavailable. Please try again later.';
+      } else if (error.toString().contains('overloaded') || error.toString().contains('UNAVAILABLE')) {
         userFriendlyMessage = 'The bill scanning service is currently busy. Please wait a moment and try again.';
       } else if (error.toString().contains('API key not valid') || error.toString().contains('API_KEY_INVALID')) {
         userFriendlyMessage = 'The bill scanning service is not configured correctly (Invalid API Key).';

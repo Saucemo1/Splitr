@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'screens/bill_splitter_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -13,17 +12,6 @@ void main() async {
     debugPrint('Flutter Error: ${details.exception}');
     debugPrint('Stack trace: ${details.stack}');
   };
-  
-  // Handle app lifecycle to clean up resources
-  SystemChannels.lifecycle.setMessageHandler((message) async {
-    debugPrint('App lifecycle: $message');
-    if (message == 'AppLifecycleState.paused' || 
-        message == 'AppLifecycleState.detached') {
-      // Force cleanup when app is being closed
-      debugPrint('App is being closed, forcing cleanup...');
-    }
-    return null;
-  });
   
   // Catch any errors during app initialization
   try {
@@ -53,6 +41,10 @@ void main() async {
     ));
   }
 }
+
+// Lets the error screen reach the app's Navigator: the error widget is
+// built above it, so Navigator.of(context) would fail there.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 class BillSplitterApp extends StatefulWidget {
   const BillSplitterApp({super.key});
@@ -98,6 +90,7 @@ class _BillSplitterAppState extends State<BillSplitterApp> with WidgetsBindingOb
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Splitr',
+      navigatorKey: appNavigatorKey,
       theme: AppTheme.softLight,
       home: const BillSplitterScreen(),
       debugShowCheckedModeBanner: false,
@@ -120,13 +113,11 @@ class _BillSplitterAppState extends State<BillSplitterApp> with WidgetsBindingOb
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
-                      // Try to restart by rebuilding the widget tree
-                      if (context.mounted) {
-                        Navigator.of(context).pushAndRemoveUntil(
+                      // Start over with a fresh screen and fresh state
+                      appNavigatorKey.currentState?.pushAndRemoveUntil(
                           MaterialPageRoute(builder: (context) => const BillSplitterScreen()),
                           (route) => false,
                         );
-                      }
                     },
                     child: const Text('Restart'),
                   ),

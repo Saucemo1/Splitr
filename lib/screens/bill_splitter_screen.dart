@@ -23,11 +23,10 @@ class BillSplitterScreen extends StatefulWidget {
   State<BillSplitterScreen> createState() => _BillSplitterScreenState();
 }
 
-class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBindingObserver {
+class _BillSplitterScreenState extends State<BillSplitterScreen> {
   late final ImagePicker _imagePicker;
   final TextEditingController _personNameController = TextEditingController();
   final FocusNode _personNameFocusNode = FocusNode();
-  bool _isRefocusing = false;
   
   File? _imageFile;
   String? _error;
@@ -97,68 +96,22 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
     super.initState();
     _imagePicker = ImagePicker();
     _personNameFocusNode.addListener(() {
-      // Only clear error when field loses focus AND it's not due to programmatic refocusing
-    WidgetsBinding.instance.addObserver(this);
-      if (!_personNameFocusNode.hasFocus && _addPersonError != null && !_isRefocusing) {
+      // Clear the name error when the user leaves the field.
+      if (!_personNameFocusNode.hasFocus && _addPersonError != null) {
         setState(() {
           _addPersonError = null;
         });
-      }
-      // Reset the refocusing flag
-      if (_personNameFocusNode.hasFocus) {
-        _isRefocusing = false;
       }
     });
   }
 
   @override
   void dispose() {
-    // Cancel any running timers or async operations
-    WidgetsBinding.instance.removeObserver(this);
-    // This is critical to prevent startup issues after app closure
+    GeminiService.cleanup();
     _personNameController.dispose();
     _personNameFocusNode.dispose();
     super.dispose();
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    print('BillSplitterScreen lifecycle state: $state');
-    
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      // Force cleanup when app is being closed/paused
-      print('Cleaning up BillSplitterScreen resources...');
-    }
   }
-
-  void _cleanupResources() {
-    // Clear all state to prevent memory leaks
-    _imageFile = null;
-    _parsedBill = null;
-    _people.clear();
-    _itemAssignments.clear();
-    _itemUnitModes.clear();
-    _unitAssignments.clear();
-    _splitCalculations.clear();
-    _selectedForSumming.clear();
-    _expandedSplitCards.clear();
-    _editedItems.clear();
-    _deletedItems.clear();
-    _originalScannedItems.clear();
-    _cachedSummedTotal = null;
-    _error = null;
-    _addPersonError = null;
-    _uploadState = UploadState.idle;
-    
-    
-    // Cleanup services
-    GeminiService.cleanup();
-    // Clear text controllers
-    _personNameController.clear();
-  }
-      _cleanupResources();
-  }
-
 
   Future<void> _handleScanBill(File file) async {
     if (!file.existsSync()) {
@@ -202,7 +155,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
       });
     } catch (error) {
       setState(() {
-        _error = error.toString();
+        _error = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
         _uploadState = UploadState.idle;
       });
     }
@@ -250,7 +203,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
         _showCameraPermissionDeniedDialog();
       } else {
         setState(() {
-          _error = 'Error picking image: $error';
+          _error = 'Could not open that image. Please try another one.';
         });
       }
     }
@@ -325,9 +278,13 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
     final name = _personNameController.text.trim();
     
     if (name.isEmpty) {
-      setState(() {
-        _addPersonError = "Person's name cannot be empty.";
-      });
+      // "Done" on an empty field means the user is finished adding people.
+      _personNameFocusNode.unfocus();
+      if (_addPersonError != null) {
+        setState(() {
+          _addPersonError = null;
+        });
+      }
       return;
     }
     
@@ -354,13 +311,12 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
         name: name,
         color: selectedColor,
       ));
-      _personNameController.clear();
       _addPersonError = null;
     });
-    
-    // Keep keyboard open for adding more people
-    _isRefocusing = true;
-    _personNameFocusNode.requestFocus();
+    // Clear after the keyboard has processed the Return key.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _personNameController.clear();
+    });
     
     _updateSplitCalculations();
   }
@@ -384,8 +340,19 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
         }
       }
       _itemAssignments = updatedAssignments;
+
+      // Per-unit assignments are stored separately; drop this person there
+      // too, otherwise split calculations reference someone who is gone.
+      for (final itemId in _unitAssignments.keys.toList()) {
+        _unitAssignments[itemId]!.remove(personId);
+        if (_unitAssignments[itemId]!.isEmpty) {
+          _unitAssignments.remove(itemId);
+          _itemUnitModes.remove(itemId);
+        }
+      }
+      _expandedSplitCards.remove(personId);
     });
-    
+
     _updateSplitCalculations();
   }
 
@@ -685,6 +652,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
       _cachedSummedTotal = null;
       _error = null;
       _addPersonError = null;
+      _editedItems.clear();
+      _deletedItems.clear();
+      _originalScannedItems.clear();
+      _expandedSplitCards.clear();
       _uploadState = UploadState.idle;
     });
   }
@@ -1041,8 +1012,17 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
             errorText: _addPersonError,
           ),
           textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _handleAddPerson(),
-          onTap: () {
+          textCapitalization: TextCapitalization.words,
+          // The iOS keyboard's autocorrect buffer can re-send the previous
+          // name right after the field is cleared; names don't need it anyway.
+          autocorrect: false,
+          enableSuggestions: false,
+          // onEditingComplete (not onSubmitted) keeps the keyboard attached
+          // between names. Unfocusing and refocusing after each name left the
+          // keyboard out of sync with the cleared field, so the next name was
+          // merged with the previous one or lost.
+          onEditingComplete: _handleAddPerson,
+          onChanged: (_) {
             // Clear error when user starts typing
             if (_addPersonError != null) {
               setState(() {
@@ -1490,6 +1470,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
       _itemUnitModes.remove(item.id);
     });
     HapticFeedback.lightImpact();
+    _updateSplitCalculations();
   }
 
   void _showEditItemModal(BillItem item) {
@@ -1518,6 +1499,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> with WidgetsBin
             }
           });
           HapticFeedback.lightImpact();
+          _updateSplitCalculations();
         },
         onPreview: (previewItem) {
           setState(() {

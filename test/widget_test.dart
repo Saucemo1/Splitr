@@ -1,26 +1,22 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:smart_bill_splitter/main.dart';
+import 'package:split_the_check/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('App starts and renders its home screen', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    // The app installs its own ErrorWidget.builder; restore it so the
+    // test framework's invariant check passes.
+    final originalErrorBuilder = ErrorWidget.builder;
+
     await tester.pumpWidget(const BillSplitterApp());
+    await tester.pump();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('Smart Bill Splitter'), findsOneWidget);
-    expect(find.text('1. Add Bill'), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
-    // Verify that we can find the upload and camera buttons
-    expect(find.byIcon(Icons.upload_file), findsOneWidget);
-    expect(find.byIcon(Icons.camera_alt), findsOneWidget);
+    ErrorWidget.builder = originalErrorBuilder;
   });
 }

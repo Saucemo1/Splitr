@@ -35,7 +35,10 @@ class BillProcessor {
       if (owner is List && owner.isNotEmpty) {
         // Simple assignment (for single quantity items or cost-split)
         final simpleAssignment = owner.cast<String>();
-        final numAssignees = simpleAssignment.length;
+        final numAssignees = simpleAssignment
+            .where((id) => results.any((p) => p.personId == id))
+            .length;
+        if (numAssignees == 0) continue;
         final pricePerAssignee = item.totalPrice / numAssignees;
         
         // Create shared item contribution if multiple people are sharing
@@ -47,6 +50,8 @@ class BillProcessor {
             : null;
         
         for (final personId in simpleAssignment) {
+          // Ignore stale assignments for people who were removed.
+          if (!results.any((p) => p.personId == personId)) continue;
           final personResult = results.firstWhere(
             (p) => p.personId == personId,
             orElse: () => throw Exception('Person not found: $personId'),
@@ -94,7 +99,7 @@ class BillProcessor {
           final personId = entry.key;
           final quantity = entry.value;
           
-          if (quantity > 0) {
+          if (quantity > 0 && results.any((p) => p.personId == personId)) {
             final personResult = results.firstWhere(
               (p) => p.personId == personId,
               orElse: () => throw Exception('Person not found: $personId'),
@@ -133,37 +138,41 @@ class BillProcessor {
       }
     }
     
-    // 2. Calculate total base value (sum of all assigned item values)
-    final totalBaseValueForAll = results.fold<double>(0.0, (sum, p) => sum + p.itemsValue);
+    // 2. Totals. Shared charges are split in proportion to each person's
+    //    share of the WHOLE bill's items, so charges belonging to items nobody
+    //    has claimed yet stay unassigned instead of landing on whoever has items.
+    final totalAssignedValue = results.fold<double>(0.0, (sum, p) => sum + p.itemsValue);
+    final totalItemsValue = bill.items.fold<double>(0.0, (sum, i) => sum + i.totalPrice);
 
-    // 3. Distribute overall discounts, taxes, service charges, other charges proportionally
     final totalDiscounts = bill.discounts.fold<double>(0.0, (sum, d) => sum + d.amount);
     final totalTaxes = bill.taxes.fold<double>(0.0, (sum, t) => sum + t.amount);
     final totalServiceCharges = bill.serviceCharges.fold<double>(0.0, (sum, sc) => sum + sc.amount);
     final totalOtherCharges = bill.otherCharges.fold<double>(0.0, (sum, oc) => sum + oc.amount);
 
+    final everythingAssigned = totalItemsValue > 0 &&
+        (totalAssignedValue - totalItemsValue).abs() < 0.005;
+
+    // 3. Distribute discounts, taxes, service and other charges.
     for (int i = 0; i < results.length; i++) {
       final personResult = results[i];
-      final proportion = totalBaseValueForAll > 0 
-          ? (personResult.itemsValue / totalBaseValueForAll) 
-          : (1 / people.length); // Equal distribution if no items were assigned to anyone
-      
+      final proportion = totalItemsValue > 0
+          ? personResult.itemsValue / totalItemsValue
+          : 0.0;
+
       final taxShare = totalTaxes * proportion;
       final serviceChargeShare = totalServiceCharges * proportion;
       final otherChargesShare = totalOtherCharges * proportion;
       final discountShare = totalDiscounts * proportion;
 
-      final sharedCostsAndDiscounts = 
+      final sharedCostsAndDiscounts =
           (taxShare + serviceChargeShare + otherChargesShare) - discountShare;
-      
-      final totalOwed = personResult.itemsValue + sharedCostsAndDiscounts;
 
       results[i] = SplitCalculation(
         personId: personResult.personId,
         personName: personResult.personName,
         itemsValue: personResult.itemsValue,
         sharedCostsAndDiscounts: sharedCostsAndDiscounts,
-        totalOwed: totalOwed,
+        totalOwed: personResult.itemsValue + sharedCostsAndDiscounts,
         breakdown: SplitBreakdown(
           items: personResult.breakdown.items,
           sharedItemContributions: personResult.breakdown.sharedItemContributions,
@@ -176,87 +185,46 @@ class BillProcessor {
       );
     }
 
-    // 4. Adjust individual totals so their sum matches the bill's grandTotal
-    final currentCalculatedGrandTotal = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
+    // 4. Round to cents so the shares add up exactly. Once every item is
+    //    assigned the shares must add up to the bill's grand total; before
+    //    that they add up to the assigned portion only.
+    final rawSum = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
+    final targetTotal = everythingAssigned && bill.grandTotal != null
+        ? bill.grandTotal!
+        : rawSum;
+    return _roundToCents(results, targetTotal);
+  }
 
-    if (bill.grandTotal != null && bill.grandTotal != null) {
-      final differenceToAdjust = bill.grandTotal! - currentCalculatedGrandTotal;
-
-      if (differenceToAdjust.abs() > 1e-9 && results.isNotEmpty) { 
-        if (currentCalculatedGrandTotal != 0) {
-          final initialOwedAmounts = results.map((r) => r.totalOwed).toList();
-          for (int i = 0; i < results.length; i++) {
-            final personResult = results[i];
-            final proportionOfTotal = initialOwedAmounts[i] == 0 && currentCalculatedGrandTotal == 0 
-                ? (1 / results.length) 
-                : (initialOwedAmounts[i] / currentCalculatedGrandTotal);
-            final newTotalOwed = personResult.totalOwed + proportionOfTotal * differenceToAdjust;
-            
-            results[i] = SplitCalculation(
-              personId: personResult.personId,
-              personName: personResult.personName,
-              itemsValue: personResult.itemsValue,
-              sharedCostsAndDiscounts: personResult.sharedCostsAndDiscounts,
-              totalOwed: newTotalOwed,
-              breakdown: personResult.breakdown,
-            );
-          }
-        } else {
-          final adjustmentPerPerson = differenceToAdjust / results.length;
-          for (int i = 0; i < results.length; i++) {
-            final personResult = results[i];
-            results[i] = SplitCalculation(
-              personId: personResult.personId,
-              personName: personResult.personName,
-              itemsValue: personResult.itemsValue,
-              sharedCostsAndDiscounts: personResult.sharedCostsAndDiscounts,
-              totalOwed: personResult.totalOwed + adjustmentPerPerson,
-              breakdown: personResult.breakdown,
-            );
-          }
-        }
-      }
+  /// Rounds each share to whole cents (largest-remainder method) so that the
+  /// rounded shares sum exactly to [target], rounded to cents.
+  static List<SplitCalculation> _roundToCents(
+    List<SplitCalculation> results,
+    double target,
+  ) {
+    if (results.isEmpty) return results;
+    final rawSum = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
+    final scale = rawSum.abs() > 1e-9 ? target / rawSum : 0.0;
+    final exact = results
+        .map((r) => rawSum.abs() > 1e-9 ? r.totalOwed * scale * 100 : 0.0)
+        .toList();
+    final cents = exact.map((c) => c.floor()).toList();
+    var remaining = (target * 100).round() - cents.fold<int>(0, (s, c) => s + c);
+    final order = List<int>.generate(results.length, (i) => i)
+      ..sort((a, b) => (exact[b] - cents[b]).compareTo(exact[a] - cents[a]));
+    for (var k = 0; remaining > 0 && k < order.length; k++, remaining--) {
+      cents[order[k]] += 1;
     }
-    
-    // 5. Final precision check and negative amount prevention
-    double finalSumOfSplits = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
-    if (bill.grandTotal != null && bill.grandTotal != null && results.isNotEmpty) {
-        for (int i = 0; i < results.length; i++) {
-          final personResult = results[i];
-          if (personResult.totalOwed < 0 && bill.grandTotal! >= 0) {
-            results[i] = SplitCalculation(
-              personId: personResult.personId,
-              personName: personResult.personName,
-              itemsValue: personResult.itemsValue,
-              sharedCostsAndDiscounts: personResult.sharedCostsAndDiscounts,
-              totalOwed: 0.0,
-              breakdown: personResult.breakdown,
-            );
-          }
-        }
-        
-        finalSumOfSplits = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
-        final tinyRemainder = bill.grandTotal! - finalSumOfSplits;
-
-        if (tinyRemainder.abs() > 1e-9) { 
-            var personToAdjust = results.firstWhere(
-              (r) => r.totalOwed > 0,
-              orElse: () => results.first,
-            );
-
-            final index = results.indexWhere((r) => r.personId == personToAdjust.personId);
-            results[index] = SplitCalculation(
-              personId: personToAdjust.personId,
-              personName: personToAdjust.personName,
-              itemsValue: personToAdjust.itemsValue,
-              sharedCostsAndDiscounts: personToAdjust.sharedCostsAndDiscounts,
-              totalOwed: personToAdjust.totalOwed + tinyRemainder,
-              breakdown: personToAdjust.breakdown,
-            );
-        }
-    }
-
-    return results;
+    return [
+      for (var i = 0; i < results.length; i++)
+        SplitCalculation(
+          personId: results[i].personId,
+          personName: results[i].personName,
+          itemsValue: results[i].itemsValue,
+          sharedCostsAndDiscounts: results[i].sharedCostsAndDiscounts,
+          totalOwed: cents[i] / 100,
+          breakdown: results[i].breakdown,
+        ),
+    ];
   }
 
   static String formatCurrency(double? amount, String currency) {
