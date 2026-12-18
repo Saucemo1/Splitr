@@ -18,15 +18,15 @@ jobs:
         working-directory: functions
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: Resolve dependencies
         run: |
           npm install --save firebase-admin@latest firebase-functions@latest @google/genai@latest
           npm install --save-dev @firebase/rules-unit-testing@latest
           FIREBASE_RANGE="$(npm view @firebase/rules-unit-testing@latest peerDependencies.firebase)"
-          npm install --save-dev "firebase@${FIREBASE_RANGE}" firebase-tools@latest typescript@^5.9 @types/node@22
+          npm install --save-dev "firebase@${FIREBASE_RANGE}" firebase-tools@latest typescript@^5.9 @types/node@24
           npm ls --depth=0
       - name: Type-check and test
         run: |

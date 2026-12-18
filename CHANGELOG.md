@@ -19,6 +19,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ### Added
 - CI on every pull request and an automated TestFlight release workflow.
+- Backend for receipt scanning (`scanReceipt` Cloud Function): no API key in the app, App Check, per-user limits and prepaid scan credits. Not used by the app yet.
 
 ## [1.0.0] - 2025-09
 
