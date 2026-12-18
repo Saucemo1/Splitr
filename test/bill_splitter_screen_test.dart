@@ -40,13 +40,18 @@ void main() {
     expect(find.text('Add People'), findsNothing);
   });
 
-  testWidgets('a scanned bill shows its items and asks for people', (
+  testWidgets('a scanned bill asks for people, then lists its items', (
     tester,
   ) async {
-    await pumpScannedScreen(tester);
+    final controller = await pumpScannedScreen(tester);
+    expect(find.text('Add people to start assigning items.'), findsOneWidget);
+    expect(find.text('Beer'), findsNothing);
+
+    controller.addPerson('Alice');
+    await tester.pump();
+
     expect(find.text('Beer'), findsOneWidget);
     expect(find.text('Burger'), findsOneWidget);
-    expect(find.text('Add people to start assigning items.'), findsOneWidget);
   });
 
   testWidgets('typing a name and pressing Done adds the person', (
