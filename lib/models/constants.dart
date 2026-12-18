@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const String geminiModelName = "gemini-2.5-flash";
 
-const String geminiOcrPrompt =
-    """You are an expert bill parsing assistant. Analyze the provided bill image.
+const String geminiOcrPrompt = """You are an expert bill parsing assistant. Analyze the provided bill image.
 Your goal is to extract all relevant financial information and structure it as a VALID JSON object that conforms to the provided schema.
 Pay EXTREME attention to the data types and structure defined in the schema.
 
@@ -65,10 +64,7 @@ General rules:
 
 // Color Palette for People Chips
 const Map<String, Map<String, Color>> personColors = {
-  'Denim': {
-    'selected': Color(0xFF395789),
-    'unselected': Color(0xFF2E3A52),
-  },
+  'Denim': {'selected': Color(0xFF395789), 'unselected': Color(0xFF2E3A52)},
   'Teal-Slate': {
     'selected': Color(0xFF2F7D83),
     'unselected': Color(0xFF253A45),
@@ -77,22 +73,13 @@ const Map<String, Map<String, Color>> personColors = {
     'selected': Color(0xFF36637A),
     'unselected': Color(0xFF263D4A),
   },
-  'Pine': {
-    'selected': Color(0xFF2E5F45),
-    'unselected': Color(0xFF23383A),
-  },
+  'Pine': {'selected': Color(0xFF2E5F45), 'unselected': Color(0xFF23383A)},
   'Dusty-Indigo': {
     'selected': Color(0xFF5D6389),
     'unselected': Color(0xFF2F3246),
   },
-  'Sea-Sage': {
-    'selected': Color(0xFF3E6E5A),
-    'unselected': Color(0xFF2C3F38),
-  },
-  'Muted-Sea': {
-    'selected': Color(0xFF4B6E6A),
-    'unselected': Color(0xFF2A3C4A),
-  },
+  'Sea-Sage': {'selected': Color(0xFF3E6E5A), 'unselected': Color(0xFF2C3F38)},
+  'Muted-Sea': {'selected': Color(0xFF4B6E6A), 'unselected': Color(0xFF2A3C4A)},
   'Denim-Grey': {
     'selected': Color(0xFF556B8E),
     'unselected': Color(0xFF303A4A),

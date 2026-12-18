@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
   static const Color _primary = Color(0xFF6B5BFF); // indigo-violet
@@ -59,11 +59,7 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           color: _onSurface,
         ),
-        bodyLarge: TextStyle(
-          fontSize: 16,
-          height: 1.5,
-          color: _onSurface,
-        ),
+        bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: _onSurface),
         labelLarge: TextStyle(
           fontSize: 14,
           height: 1.2,
@@ -126,8 +122,10 @@ class AppTheme {
           borderRadius: BorderRadius.circular(20),
           borderSide: const BorderSide(color: _primary, width: 2),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
       ),
       scaffoldBackgroundColor: _background,
     );

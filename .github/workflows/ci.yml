@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: "3.35.3" # same Flutter that built the App Store release
+  FLUTTER_VERSION: "3.50.3"
 
 jobs:
   analyze-and-test:

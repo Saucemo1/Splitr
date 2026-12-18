@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'screens/bill_splitter_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -20,25 +21,27 @@ void main() async {
     debugPrint('App initialization error: $error');
     debugPrint('Stack trace: $stackTrace');
     // Try to run a minimal app to show error
-    runApp(MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Splitr - Error')),
-        body: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error, size: 64, color: Colors.red),
-              SizedBox(height: 16),
-              Text(
-                'App failed to start.\nPlease restart the app.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18),
-              ),
-            ],
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(title: const Text('Splitr - Error')),
+          body: const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error, size: 64, color: Colors.red),
+                SizedBox(height: 16),
+                Text(
+                  'App failed to start.\nPlease restart the app.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -117,7 +120,8 @@ class _BillSplitterAppState extends State<BillSplitterApp>
                       // Start over with a fresh screen and fresh state
                       appNavigatorKey.currentState?.pushAndRemoveUntil(
                         MaterialPageRoute(
-                            builder: (context) => const BillSplitterScreen()),
+                          builder: (context) => const BillSplitterScreen(),
+                        ),
                         (route) => false,
                       );
                     },

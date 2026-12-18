@@ -7,7 +7,7 @@ Two GitHub Actions workflows live in `.github/workflows/`.
 | `ci.yml` | Every push to `main`, every pull request, or by hand | `flutter analyze` (fails on errors only), `flutter test`, then an unsigned iOS release build |
 | `release-ios.yml` | You push a tag like `v1.0.1`, or start it by hand in the Actions tab | Runs tests, builds a signed release with fastlane and uploads it to **TestFlight** (it does not submit to App Review) |
 
-Both workflows use **Flutter 3.35.3**, the version that built the current App Store release. Newer Flutter versions require iOS 15+ and change the iOS project, so upgrade Flutter on purpose, not by accident.
+Both workflows pin **Flutter 3.50.3** in `FLUTTER_VERSION`. Upgrade Flutter on purpose, in its own PR, and change the pin in both workflows together.
 
 ## One-time setup for the release workflow
 

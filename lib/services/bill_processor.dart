@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+
 import '../models/bill_models.dart';
 
 class BillProcessor {
@@ -12,22 +13,24 @@ class BillProcessor {
     }
 
     final results = people
-        .map((person) => SplitCalculation(
-              personId: person.id,
-              personName: person.name,
-              itemsValue: 0.0,
-              sharedCostsAndDiscounts: 0.0,
-              totalOwed: 0.0,
-              breakdown: SplitBreakdown(
-                items: [],
-                sharedItemContributions: [],
-                taxShare: 0.0,
-                serviceChargeShare: 0.0,
-                otherChargesShare: 0.0,
-                discountShare: 0.0,
-                proportion: 0.0,
-              ),
-            ))
+        .map(
+          (person) => SplitCalculation(
+            personId: person.id,
+            personName: person.name,
+            itemsValue: 0.0,
+            sharedCostsAndDiscounts: 0.0,
+            totalOwed: 0.0,
+            breakdown: SplitBreakdown(
+              items: [],
+              sharedItemContributions: [],
+              taxShare: 0.0,
+              serviceChargeShare: 0.0,
+              otherChargesShare: 0.0,
+              discountShare: 0.0,
+              proportion: 0.0,
+            ),
+          ),
+        )
         .toList();
 
     // 1. Assign item costs based on assignment type (simple or quantity-based)
@@ -63,7 +66,7 @@ class BillProcessor {
           final updatedSharedContributions = sharedContribution != null
               ? [
                   ...personResult.breakdown.sharedItemContributions,
-                  sharedContribution
+                  sharedContribution,
                 ]
               : personResult.breakdown.sharedItemContributions;
 
@@ -98,8 +101,9 @@ class BillProcessor {
       } else if (owner is Map && owner.isNotEmpty) {
         // Quantity assignment
         final quantityAssignment = owner.cast<String, int>();
-        final unitPrice =
-            item.quantity > 0 ? item.totalPrice / item.quantity : 0.0;
+        final unitPrice = item.quantity > 0
+            ? item.totalPrice / item.quantity
+            : 0.0;
 
         for (final entry in quantityAssignment.entries) {
           final personId = entry.key;
@@ -148,27 +152,39 @@ class BillProcessor {
     // 2. Totals. Shared charges are split in proportion to each person's
     //    share of the WHOLE bill's items, so charges belonging to items nobody
     //    has claimed yet stay unassigned instead of landing on whoever has items.
-    final totalAssignedValue =
-        results.fold<double>(0.0, (sum, p) => sum + p.itemsValue);
-    final totalItemsValue =
-        bill.items.fold<double>(0.0, (sum, i) => sum + i.totalPrice);
+    final totalAssignedValue = results.fold<double>(
+      0.0,
+      (sum, p) => sum + p.itemsValue,
+    );
+    final totalItemsValue = bill.items.fold<double>(
+      0.0,
+      (sum, i) => sum + i.totalPrice,
+    );
 
-    final totalDiscounts =
-        bill.discounts.fold<double>(0.0, (sum, d) => sum + d.amount);
+    final totalDiscounts = bill.discounts.fold<double>(
+      0.0,
+      (sum, d) => sum + d.amount,
+    );
     final totalTaxes = bill.taxes.fold<double>(0.0, (sum, t) => sum + t.amount);
-    final totalServiceCharges =
-        bill.serviceCharges.fold<double>(0.0, (sum, sc) => sum + sc.amount);
-    final totalOtherCharges =
-        bill.otherCharges.fold<double>(0.0, (sum, oc) => sum + oc.amount);
+    final totalServiceCharges = bill.serviceCharges.fold<double>(
+      0.0,
+      (sum, sc) => sum + sc.amount,
+    );
+    final totalOtherCharges = bill.otherCharges.fold<double>(
+      0.0,
+      (sum, oc) => sum + oc.amount,
+    );
 
-    final everythingAssigned = totalItemsValue > 0 &&
+    final everythingAssigned =
+        totalItemsValue > 0 &&
         (totalAssignedValue - totalItemsValue).abs() < 0.005;
 
     // 3. Distribute discounts, taxes, service and other charges.
     for (int i = 0; i < results.length; i++) {
       final personResult = results[i];
-      final proportion =
-          totalItemsValue > 0 ? personResult.itemsValue / totalItemsValue : 0.0;
+      final proportion = totalItemsValue > 0
+          ? personResult.itemsValue / totalItemsValue
+          : 0.0;
 
       final taxShare = totalTaxes * proportion;
       final serviceChargeShare = totalServiceCharges * proportion;
@@ -244,8 +260,9 @@ class BillProcessor {
     if (amount == null) return 'N/A';
 
     try {
-      final formatter =
-          NumberFormat.currency(symbol: _getCurrencySymbol(currency));
+      final formatter = NumberFormat.currency(
+        symbol: _getCurrencySymbol(currency),
+      );
       return formatter.format(amount);
     } catch (error) {
       // print('Invalid currency code \'$currency\' provided. Using fallback formatting.');

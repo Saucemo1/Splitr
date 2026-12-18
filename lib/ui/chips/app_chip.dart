@@ -1,11 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 enum AppChipVariant { filled, tonal, outlined, utility }
 
 // Helper function to create a darker, more saturated version of a color
-Color _darkenAndSaturate(Color color,
-    {double darkenFactor = 0.2, double saturateFactor = 0.1}) {
+Color _darkenAndSaturate(
+  Color color, {
+  double darkenFactor = 0.2,
+  double saturateFactor = 0.1,
+}) {
   final hsl = HSLColor.fromColor(color);
   return hsl
       .withLightness((hsl.lightness - darkenFactor).clamp(0.0, 1.0))
@@ -79,12 +82,13 @@ class AppChip extends StatelessWidget {
       textColor = isDisabled
           ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
           : (isSelected
-              ? colorScheme.onPrimaryContainer
-              : colorScheme.onSurfaceVariant);
+                ? colorScheme.onPrimaryContainer
+                : colorScheme.onSurfaceVariant);
 
       borderColor = isSelected
           ? _darkenAndSaturate(
-              baseSelectedBgColor) // Stronger, saturated version
+              baseSelectedBgColor,
+            ) // Stronger, saturated version
           : colorScheme.outline;
 
       // Add soft shadow for selected state
@@ -107,8 +111,8 @@ class AppChip extends StatelessWidget {
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
               : (isSelected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant);
+                    ? colorScheme.onPrimary
+                    : colorScheme.onSurfaceVariant);
           borderColor = isSelected ? Colors.transparent : colorScheme.outline;
           break;
         case AppChipVariant.tonal:
@@ -118,12 +122,10 @@ class AppChip extends StatelessWidget {
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
               : (isSelected
-                  ? colorScheme.onPrimaryContainer
-                  : colorScheme.onSurfaceVariant);
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant);
           borderColor = isSelected
-              ? (ringColor ??
-                  Colors
-                      .transparent) // Use ringColor if provided, otherwise transparent
+              ? (ringColor ?? Colors.transparent) // Use ringColor if provided, otherwise transparent
               : colorScheme.outline;
           break;
         case AppChipVariant.outlined:
@@ -133,8 +135,8 @@ class AppChip extends StatelessWidget {
           textColor = isDisabled
               ? colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
               : (isSelected
-                  ? colorScheme.onPrimaryContainer
-                  : colorScheme.onSurfaceVariant);
+                    ? colorScheme.onPrimaryContainer
+                    : colorScheme.onSurfaceVariant);
           borderColor = isSelected
               ? (ringColor ?? colorScheme.primary) // Use ringColor if provided
               : colorScheme.outline;
@@ -185,24 +187,27 @@ class AppChip extends StatelessWidget {
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
           constraints: const BoxConstraints(
-              minHeight: 40), // height only; width is intrinsic
+            minHeight: 40,
+          ), // height only; width is intrinsic
           decoration: BoxDecoration(
             color: isDisabled
                 ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
                 : bgColor,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-                color: isDisabled
-                    ? colorScheme.outline.withValues(alpha: 0.5)
-                    : borderColor,
-                width:
-                    variant == AppChipVariant.filled && isSelected ? 0 : 1.2),
-            boxShadow: boxShadows ??
+              color: isDisabled
+                  ? colorScheme.outline.withValues(alpha: 0.5)
+                  : borderColor,
+              width: variant == AppChipVariant.filled && isSelected ? 0 : 1.2,
+            ),
+            boxShadow:
+                boxShadows ??
                 (isSelected && !isDisabled && variant != AppChipVariant.utility
                     ? [
                         BoxShadow(
-                          color: (ringColor ?? colorScheme.primary)
-                              .withValues(alpha: 0.2),
+                          color: (ringColor ?? colorScheme.primary).withValues(
+                            alpha: 0.2,
+                          ),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -226,10 +231,11 @@ class AppChip extends StatelessWidget {
                     },
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                    horizontal: leading != null && label.isEmpty
-                        ? 8
-                        : 14, // Minimal padding for icon-only
-                    vertical: 8),
+                  horizontal: leading != null && label.isEmpty
+                      ? 8
+                      : 14, // Minimal padding for icon-only
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min, // intrinsic width
                   children: [
@@ -237,8 +243,9 @@ class AppChip extends StatelessWidget {
                       if (label
                           .isNotEmpty) // Only add right padding if there's text
                         Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: leading!)
+                          padding: const EdgeInsets.only(right: 8),
+                          child: leading!,
+                        )
                       else
                         leading!, // No padding for icon-only chips
                     ],
@@ -249,8 +256,9 @@ class AppChip extends StatelessWidget {
                           label,
                           softWrap: false,
                           overflow: TextOverflow.ellipsis,
-                          textDirection:
-                              Directionality.of(context), // RTL-friendly
+                          textDirection: Directionality.of(
+                            context,
+                          ), // RTL-friendly
                           textHeightBehavior: const TextHeightBehavior(
                             applyHeightToFirstAscent: false,
                             applyHeightToLastDescent: false,

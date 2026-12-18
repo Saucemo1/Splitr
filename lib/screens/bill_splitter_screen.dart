@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+
 import '../models/bill_models.dart';
 import '../services/gemini_service.dart';
 import '../services/bill_processor.dart';
@@ -276,8 +278,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     }
 
     final usedColors = _people.map((p) => p.color).toList();
-    final availableColors =
-        PersonColors.colorNames.where((c) => !usedColors.contains(c)).toList();
+    final availableColors = PersonColors.colorNames
+        .where((c) => !usedColors.contains(c))
+        .toList();
 
     String selectedColor;
     if (availableColors.isNotEmpty) {
@@ -288,11 +291,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     }
 
     setState(() {
-      _people.add(Person(
-        id: _generateId(),
-        name: name,
-        color: selectedColor,
-      ));
+      _people.add(Person(id: _generateId(), name: name, color: selectedColor));
       _addPersonError = null;
     });
     // Clear after the keyboard has processed the Return key.
@@ -316,8 +315,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               .where((id) => id != personId)
               .toList();
         } else if (assignment is Map) {
-          final newAssignment =
-              Map<String, int>.from(assignment as Map<String, int>);
+          final newAssignment = Map<String, int>.from(
+            assignment as Map<String, int>,
+          );
           newAssignment.remove(personId);
           updatedAssignments[entry.key] = newAssignment;
         }
@@ -436,7 +436,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   }
 
   Widget _buildUnitSelector(
-      String itemId, String personId, int initialUnits, int maxUnits) {
+    String itemId,
+    String personId,
+    int initialUnits,
+    int maxUnits,
+  ) {
     // Use effective items to get the current item (including edits)
     final effectiveItems = _getEffectiveItems();
     final item = effectiveItems.where((i) => i.id == itemId).firstOrNull;
@@ -465,8 +469,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
       final currentUnits = _unitAssignments[itemId]![personId] ?? 0;
       final totalAssigned = _getTotalAssignedUnits(itemId);
-      final newUnits = (currentUnits + delta)
-          .clamp(0, item.quantity - totalAssigned + currentUnits);
+      final newUnits = (currentUnits + delta).clamp(
+        0,
+        item.quantity - totalAssigned + currentUnits,
+      );
 
       if (newUnits <= 0) {
         _unitAssignments[itemId]!.remove(personId);
@@ -583,7 +589,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       );
 
       final splits = BillProcessor.calculateSplits(
-          effectiveBill, _people, combinedAssignments);
+        effectiveBill,
+        _people,
+        combinedAssignments,
+      );
 
       setState(() {
         _splitCalculations = splits;
@@ -658,8 +667,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color:
-                        PersonColors.getColorTheme(person.color)['unselected'],
+                    color: PersonColors.getColorTheme(
+                      person.color,
+                    )['unselected'],
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Center(
@@ -744,8 +754,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           },
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 12.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -829,9 +841,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   Text(
                     'Add Bill',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color:
-                              Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ],
               ),
@@ -896,8 +907,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             child: InkWell(
               onTap: _uploadState == UploadState.loading ? null : onPressed,
               borderRadius: BorderRadius.circular(20),
-              splashColor:
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+              splashColor: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.1),
               highlightColor: Colors.transparent,
               child: Icon(
                 icon,
@@ -913,10 +924,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         Text(
           label,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: _uploadState == UploadState.loading
-                    ? Theme.of(context).colorScheme.onSurfaceVariant
-                    : Theme.of(context).colorScheme.onSurface,
-              ),
+            color: _uploadState == UploadState.loading
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : Theme.of(context).colorScheme.onSurface,
+          ),
         ),
       ],
     );
@@ -957,8 +968,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               Text(
                 'Add People',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
               ),
             ],
           ),
@@ -969,9 +980,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           focusNode: _personNameFocusNode,
           decoration: InputDecoration(
             hintText: "Enter person's name",
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             errorText: _addPersonError,
           ),
           textInputAction: TextInputAction.done,
@@ -1059,8 +1068,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               Text(
                 'Assign Items',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
               ),
             ],
           ),
@@ -1071,7 +1080,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             child: Text(
               'Add people to start assigning items.',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           )
         else if (_parsedBill!.items.isEmpty)
@@ -1079,7 +1089,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             child: Text(
               'No items were found in the bill.',
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           )
         else
@@ -1114,11 +1125,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         ),
         alignment: Alignment.centerLeft,
         padding: const EdgeInsets.only(left: 20),
-        child: const Icon(
-          Icons.delete,
-          color: Colors.white,
-          size: 24,
-        ),
+        child: const Icon(Icons.delete, color: Colors.white, size: 24),
       ),
       secondaryBackground: Container(
         margin: const EdgeInsets.only(bottom: 16),
@@ -1128,11 +1135,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        child: const Icon(
-          Icons.edit,
-          color: Colors.white,
-          size: 24,
-        ),
+        child: const Icon(Icons.edit, color: Colors.white, size: 24),
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
@@ -1161,14 +1164,15 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                       children: [
                         Text(
                           item.description,
-                          style:
-                              Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontSize: _calculateDescriptionFontSize(
-                                        item.description),
-                                    color: _isDescriptionEdited(item)
-                                        ? Colors.orange
-                                        : null,
-                                  ),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontSize: _calculateDescriptionFontSize(
+                                  item.description,
+                                ),
+                                color: _isDescriptionEdited(item)
+                                    ? Colors.orange
+                                    : null,
+                              ),
                         ),
                         Text(
                           '${item.quantity} x ${BillProcessor.formatCurrency(item.totalPrice / item.quantity, _parsedBill!.currency)}',
@@ -1177,8 +1181,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                             color: _isUnitPriceEdited(item)
                                 ? Colors.orange
                                 : Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                                      .colorScheme
+                                      .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -1186,7 +1190,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   ),
                   Text(
                     BillProcessor.formatCurrency(
-                        item.totalPrice, _parsedBill!.currency),
+                      item.totalPrice,
+                      _parsedBill!.currency,
+                    ),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -1201,7 +1207,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
               // Person chips
               _buildPersonChips(
-                  item, isInUnitMode, costAssignment, unitAssignment),
+                item,
+                isInUnitMode,
+                costAssignment,
+                unitAssignment,
+              ),
 
               // First-time tip for long press and EDITED badge
               if (isMultiQuantity &&
@@ -1217,9 +1227,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    _buildEditedBadge(),
-                  ],
+                  children: [_buildEditedBadge()],
                 ),
               ],
             ],
@@ -1229,9 +1237,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  Widget _buildPersonChips(BillItem item, bool isInUnitMode,
-      List<String> costAssignment, Map<String, int> unitAssignment) {
-    final isAllSelected = _people.isNotEmpty &&
+  Widget _buildPersonChips(
+    BillItem item,
+    bool isInUnitMode,
+    List<String> costAssignment,
+    Map<String, int> unitAssignment,
+  ) {
+    final isAllSelected =
+        _people.isNotEmpty &&
         (isInUnitMode
             ? _getTotalAssignedUnits(item.id) == item.quantity
             : costAssignment.length == _people.length);
@@ -1317,9 +1330,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .primaryContainer
+              color: Theme.of(context).colorScheme.primaryContainer
                   .withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(16),
             ),
@@ -1343,10 +1354,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             ),
           ),
         ),
-        if (isEdited) ...[
-          const SizedBox(width: 8),
-          _buildEditedBadge(),
-        ],
+        if (isEdited) ...[const SizedBox(width: 8), _buildEditedBadge()],
       ],
     );
   }
@@ -1383,11 +1391,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final bill = _parsedBill!;
 
     // Calculate effective subtotal from edited items
-    final effectiveSubtotal =
-        effectiveItems.fold<double>(0.0, (sum, item) => sum + item.totalPrice);
+    final effectiveSubtotal = effectiveItems.fold<double>(
+      0.0,
+      (sum, item) => sum + item.totalPrice,
+    );
 
     // Calculate effective grand total
-    final effectiveGrandTotal = effectiveSubtotal +
+    final effectiveGrandTotal =
+        effectiveSubtotal +
         bill.taxes.fold<double>(0.0, (s, t) => s + t.amount) +
         bill.serviceCharges.fold<double>(0.0, (s, t) => s + t.amount) +
         bill.otherCharges.fold<double>(0.0, (s, t) => s + t.amount) -
@@ -1396,8 +1407,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     return {
       'subtotal': effectiveSubtotal,
       'grandTotal': effectiveGrandTotal,
-      'itemsTotal':
-          effectiveItems.fold<double>(0.0, (s, i) => s + i.totalPrice),
+      'itemsTotal': effectiveItems.fold<double>(
+        0.0,
+        (s, i) => s + i.totalPrice,
+      ),
     };
   }
 
@@ -1406,8 +1419,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Delete Item'),
-            content:
-                Text('Are you sure you want to delete "${item.description}"?'),
+            content: Text(
+              'Are you sure you want to delete "${item.description}"?',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
@@ -1516,26 +1530,33 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         children: [
           Text(
             'Bill Summary',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 16),
           // Show original subtotal if it exists, otherwise show effective subtotal
           if (bill.subtotal != null) ...[
-            _buildSummaryRow('Original Subtotal:',
-                BillProcessor.formatCurrency(bill.subtotal, bill.currency)),
             _buildSummaryRow(
-                'Effective Subtotal:',
-                BillProcessor.formatCurrency(
-                    effectiveTotals['subtotal'], bill.currency),
-                isOrange: hasEdits),
+              'Original Subtotal:',
+              BillProcessor.formatCurrency(bill.subtotal, bill.currency),
+            ),
+            _buildSummaryRow(
+              'Effective Subtotal:',
+              BillProcessor.formatCurrency(
+                effectiveTotals['subtotal'],
+                bill.currency,
+              ),
+              isOrange: hasEdits,
+            ),
           ] else ...[
             _buildSummaryRow(
-                'Subtotal:',
-                BillProcessor.formatCurrency(
-                    effectiveTotals['subtotal'], bill.currency),
-                isOrange: hasEdits),
+              'Subtotal:',
+              BillProcessor.formatCurrency(
+                effectiveTotals['subtotal'],
+                bill.currency,
+              ),
+              isOrange: hasEdits,
+            ),
           ],
           // Additional Charges Section
           if (bill.discounts.isNotEmpty ||
@@ -1546,34 +1567,48 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             Text(
               'Additional Charges',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 8),
           ],
           // Discounts
           if (bill.discounts.isNotEmpty) ...[
-            ...bill.discounts.map((d) => _buildSummaryRow('${d.description}:',
+            ...bill.discounts.map(
+              (d) => _buildSummaryRow(
+                '${d.description}:',
                 '- ${BillProcessor.formatCurrency(d.amount, bill.currency)}',
-                isDiscount: true)),
+                isDiscount: true,
+              ),
+            ),
           ],
           // Taxes
           if (bill.taxes.isNotEmpty) ...[
-            ...bill.taxes.map((t) => _buildSummaryRow('${t.description}:',
-                BillProcessor.formatCurrency(t.amount, bill.currency))),
+            ...bill.taxes.map(
+              (t) => _buildSummaryRow(
+                '${t.description}:',
+                BillProcessor.formatCurrency(t.amount, bill.currency),
+              ),
+            ),
           ],
           // Service Charges
           if (bill.serviceCharges.isNotEmpty) ...[
-            ...bill.serviceCharges.map((sc) => _buildSummaryRow(
+            ...bill.serviceCharges.map(
+              (sc) => _buildSummaryRow(
                 '${sc.description}:',
-                BillProcessor.formatCurrency(sc.amount, bill.currency))),
+                BillProcessor.formatCurrency(sc.amount, bill.currency),
+              ),
+            ),
           ],
           // Other Charges
           if (bill.otherCharges.isNotEmpty) ...[
-            ...bill.otherCharges.map((oc) => _buildSummaryRow(
+            ...bill.otherCharges.map(
+              (oc) => _buildSummaryRow(
                 '${oc.description}:',
-                BillProcessor.formatCurrency(oc.amount, bill.currency))),
+                BillProcessor.formatCurrency(oc.amount, bill.currency),
+              ),
+            ),
           ],
           // Show message if no additional charges
           if (bill.discounts.isEmpty &&
@@ -1584,30 +1619,41 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           ],
           const Divider(),
           // Show original grand total and effective grand total
-          _buildSummaryRow('Original Grand Total:',
-              BillProcessor.formatCurrency(bill.grandTotal, bill.currency)),
           _buildSummaryRow(
-              'Effective Grand Total:',
-              BillProcessor.formatCurrency(
-                  effectiveTotals['grandTotal'], bill.currency),
-              isTotal: true,
-              isOrange: hasEdits),
+            'Original Grand Total:',
+            BillProcessor.formatCurrency(bill.grandTotal, bill.currency),
+          ),
           _buildSummaryRow(
-              'Calculated Items Total:',
-              BillProcessor.formatCurrency(
-                  effectiveTotals['itemsTotal'], bill.currency),
-              isLight: true,
-              isOrange: hasEdits),
+            'Effective Grand Total:',
+            BillProcessor.formatCurrency(
+              effectiveTotals['grandTotal'],
+              bill.currency,
+            ),
+            isTotal: true,
+            isOrange: hasEdits,
+          ),
+          _buildSummaryRow(
+            'Calculated Items Total:',
+            BillProcessor.formatCurrency(
+              effectiveTotals['itemsTotal'],
+              bill.currency,
+            ),
+            isLight: true,
+            isOrange: hasEdits,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryRow(String label, String value,
-      {bool isTotal = false,
-      bool isDiscount = false,
-      bool isLight = false,
-      bool isOrange = false}) {
+  Widget _buildSummaryRow(
+    String label,
+    String value, {
+    bool isTotal = false,
+    bool isDiscount = false,
+    bool isLight = false,
+    bool isOrange = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1629,10 +1675,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               color: isOrange
                   ? Colors.orange
                   : isDiscount
-                      ? Colors.green
-                      : isTotal
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurface,
+                  ? Colors.green
+                  : isTotal
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -1675,8 +1721,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               Text(
                 'Split Results',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
               ),
             ],
           ),
@@ -1724,7 +1770,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                     height: 40,
                     decoration: BoxDecoration(
                       color: PersonColors.getColorTheme(
-                          person.color)['unselected'],
+                        person.color,
+                      )['unselected'],
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Center(
@@ -1732,8 +1779,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                         person.name[0].toUpperCase(),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color:
-                              PersonColors.getColorTheme(person.color)['text'],
+                          color: PersonColors.getColorTheme(
+                            person.color,
+                          )['text'],
                         ),
                       ),
                     ),
@@ -1749,12 +1797,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                             Expanded(
                               child: Text(
                                 person.name,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
+                                style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
                                     ),
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 1,
@@ -1763,14 +1810,15 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                             const SizedBox(width: 8),
                             Text(
                               BillProcessor.formatCurrency(
-                                  split.totalOwed, _parsedBill!.currency),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
+                                split.totalOwed,
+                                _parsedBill!.currency,
+                              ),
+                              style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(
                                     fontWeight: FontWeight.bold,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                   ),
                             ),
                           ],
@@ -1851,9 +1899,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             Text(
               'Assigned Items',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             ...breakdown.items.map((item) {
@@ -1891,23 +1939,19 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             Text(
               'Automatic Assignment',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .primaryContainer
+                color: Theme.of(context).colorScheme.primaryContainer
                     .withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
+                  color: Theme.of(context).colorScheme.primary
                       .withValues(alpha: 0.2),
                   width: 1,
                 ),
@@ -1958,35 +2002,48 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
             Text(
               'Fees & Charges',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
             if (breakdown.taxShare > 0)
               _buildFeeRow('Tax', breakdown.taxShare, currency),
             if (breakdown.serviceChargeShare > 0)
               _buildFeeRow(
-                  'Service Fee', breakdown.serviceChargeShare, currency),
+                'Service Fee',
+                breakdown.serviceChargeShare,
+                currency,
+              ),
             if (breakdown.otherChargesShare > 0)
               _buildFeeRow(
-                  'Other Charges', breakdown.otherChargesShare, currency),
+                'Other Charges',
+                breakdown.otherChargesShare,
+                currency,
+              ),
             if (breakdown.discountShare > 0)
-              _buildFeeRow('Discount', -breakdown.discountShare, currency,
-                  isDiscount: true),
+              _buildFeeRow(
+                'Discount',
+                -breakdown.discountShare,
+                currency,
+                isDiscount: true,
+              ),
             const SizedBox(height: 16),
           ],
 
           // Share button
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _shareSplitDetails(split),
-              icon: const Icon(Icons.share),
-              label: const Text('Share Details'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+            child: Builder(
+              // Own context so the iPad share popover anchors to this button.
+              builder: (buttonContext) => ElevatedButton.icon(
+                onPressed: () => _shareSplitDetails(split, buttonContext),
+                icon: const Icon(Icons.share),
+                label: const Text('Share Details'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                ),
               ),
             ),
           ),
@@ -1995,8 +2052,12 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  Widget _buildFeeRow(String label, double amount, String currency,
-      {bool isDiscount = false}) {
+  Widget _buildFeeRow(
+    String label,
+    double amount,
+    String currency, {
+    bool isDiscount = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
@@ -2024,22 +2085,34 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
-  void _shareSplitDetails(SplitCalculation split) {
+  void _shareSplitDetails(SplitCalculation split, BuildContext buttonContext) {
     final breakdown = split.breakdown;
     final currency = _parsedBill!.currency;
 
     // Build the share text
     final shareText = _buildShareText(split, breakdown, currency);
 
-    // Share the text
-    Share.share(
-      shareText,
-      subject: 'Bill Split Details - ${split.personName}',
+    // iPad shows the share sheet as a popover and needs an anchor rect;
+    // without one the share call fails on iPad.
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+
+    SharePlus.instance.share(
+      ShareParams(
+        text: shareText,
+        subject: 'Bill Split Details - ${split.personName}',
+        sharePositionOrigin: origin,
+      ),
     );
   }
 
   String _buildShareText(
-      SplitCalculation split, SplitBreakdown breakdown, String currency) {
+    SplitCalculation split,
+    SplitBreakdown breakdown,
+    String currency,
+  ) {
     final buffer = StringBuffer();
 
     // Header
@@ -2049,7 +2122,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
     // Total amount
     buffer.writeln(
-        '💵 Total Amount: ${BillProcessor.formatCurrency(split.totalOwed, currency)}');
+      '💵 Total Amount: ${BillProcessor.formatCurrency(split.totalOwed, currency)}',
+    );
     buffer.writeln();
 
     // Assigned Items
@@ -2057,7 +2131,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       buffer.writeln('📋 Assigned Items:');
       for (final item in breakdown.items) {
         buffer.writeln(
-            '• ${item.description} (${item.quantity}x) - ${BillProcessor.formatCurrency(item.totalPrice, currency)}');
+          '• ${item.description} (${item.quantity}x) - ${BillProcessor.formatCurrency(item.totalPrice, currency)}',
+        );
       }
       buffer.writeln();
     }
@@ -2067,7 +2142,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       buffer.writeln('🤝 Shared Items:');
       for (final contribution in breakdown.sharedItemContributions) {
         buffer.writeln(
-            '• ${contribution.description} - ${BillProcessor.formatCurrency(contribution.amount, currency)}');
+          '• ${contribution.description} - ${BillProcessor.formatCurrency(contribution.amount, currency)}',
+        );
       }
       buffer.writeln();
     }
@@ -2080,19 +2156,23 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       buffer.writeln('💸 Fees & Charges:');
       if (breakdown.taxShare > 0) {
         buffer.writeln(
-            '• Tax: ${BillProcessor.formatCurrency(breakdown.taxShare, currency)}');
+          '• Tax: ${BillProcessor.formatCurrency(breakdown.taxShare, currency)}',
+        );
       }
       if (breakdown.serviceChargeShare > 0) {
         buffer.writeln(
-            '• Service Fee: ${BillProcessor.formatCurrency(breakdown.serviceChargeShare, currency)}');
+          '• Service Fee: ${BillProcessor.formatCurrency(breakdown.serviceChargeShare, currency)}',
+        );
       }
       if (breakdown.otherChargesShare > 0) {
         buffer.writeln(
-            '• Other Charges: ${BillProcessor.formatCurrency(breakdown.otherChargesShare, currency)}');
+          '• Other Charges: ${BillProcessor.formatCurrency(breakdown.otherChargesShare, currency)}',
+        );
       }
       if (breakdown.discountShare > 0) {
         buffer.writeln(
-            '• Discount: -${BillProcessor.formatCurrency(breakdown.discountShare, currency)}');
+          '• Discount: -${BillProcessor.formatCurrency(breakdown.discountShare, currency)}',
+        );
       }
       buffer.writeln();
     }
@@ -2100,11 +2180,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     // Breakdown summary
     buffer.writeln('📊 Breakdown:');
     buffer.writeln(
-        '• Items Value: ${BillProcessor.formatCurrency(split.itemsValue, currency)}');
+      '• Items Value: ${BillProcessor.formatCurrency(split.itemsValue, currency)}',
+    );
     buffer.writeln(
-        '• Shared Costs: ${BillProcessor.formatCurrency(split.sharedCostsAndDiscounts, currency)}');
+      '• Shared Costs: ${BillProcessor.formatCurrency(split.sharedCostsAndDiscounts, currency)}',
+    );
     buffer.writeln(
-        '• Total: ${BillProcessor.formatCurrency(split.totalOwed, currency)}');
+      '• Total: ${BillProcessor.formatCurrency(split.totalOwed, currency)}',
+    );
     buffer.writeln();
 
     // Footer
@@ -2250,7 +2333,8 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
 
   @override
   Widget build(BuildContext context) {
-    final remainingUnits = widget.item.quantity -
+    final remainingUnits =
+        widget.item.quantity -
         widget.totalAssigned +
         widget.initialUnits -
         localUnits;
@@ -2280,18 +2364,20 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
               Text(
                 'Assign Units',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  color: Colors.black,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
                 style: IconButton.styleFrom(
-                  backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainerHighest,
-                  foregroundColor:
-                      Theme.of(context).colorScheme.onSurfaceVariant,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
                 ),
               ),
             ],
@@ -2331,15 +2417,17 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
           Center(
             child: AppChip(
               label: widget.person.name,
-              isSelected:
-                  true, // Always selected in modal to show it's the active person
+              isSelected: true, // Always selected in modal to show it's the active person
               variant: AppChipVariant.tonal,
-              backgroundColor:
-                  PersonColors.getColorTheme(widget.person.color)['unselected'],
-              selectedBackgroundColor:
-                  PersonColors.getColorTheme(widget.person.color)['selected'],
-              ringColor:
-                  PersonColors.getColorTheme(widget.person.color)['ring'],
+              backgroundColor: PersonColors.getColorTheme(
+                widget.person.color,
+              )['unselected'],
+              selectedBackgroundColor: PersonColors.getColorTheme(
+                widget.person.color,
+              )['selected'],
+              ringColor: PersonColors.getColorTheme(
+                widget.person.color,
+              )['ring'],
               onTap: () {}, // No action needed in modal
               onSelectionChanged: () {}, // No action needed in modal
             ),
@@ -2353,9 +2441,7 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outline
+                color: Theme.of(context).colorScheme.outline
                     .withValues(alpha: 0.2),
                 width: 1,
               ),
@@ -2364,38 +2450,39 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Flexible(
-                    child: _HoldableIconButton(
-                  onPressed: localUnits > 0 ? () => updateUnits(-1) : null,
-                  onHoldStart: localUnits > 0 ? () => _startHold(-1) : null,
-                  onHoldEnd: _stopHold,
-                  icon: const Icon(Icons.remove, size: 20),
-                  style: IconButton.styleFrom(
-                    backgroundColor: localUnits > 0
-                        ? Theme.of(context).colorScheme.errorContainer
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    foregroundColor: localUnits > 0
-                        ? Theme.of(context).colorScheme.onErrorContainer
-                        : Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant
-                            .withValues(alpha: 0.38),
-                    minimumSize: const Size(44, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  child: _HoldableIconButton(
+                    onPressed: localUnits > 0 ? () => updateUnits(-1) : null,
+                    onHoldStart: localUnits > 0 ? () => _startHold(-1) : null,
+                    onHoldEnd: _stopHold,
+                    icon: const Icon(Icons.remove, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: localUnits > 0
+                          ? Theme.of(context).colorScheme.errorContainer
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                      foregroundColor: localUnits > 0
+                          ? Theme.of(context).colorScheme.onErrorContainer
+                          : Theme.of(context).colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.38),
+                      minimumSize: const Size(44, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
-                )),
+                ),
                 const SizedBox(width: 16),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
+                      color: Theme.of(context).colorScheme.primary
                           .withValues(alpha: 0.3),
                       width: 2,
                     ),
@@ -2403,38 +2490,39 @@ class _UnitSelectorModalState extends State<_UnitSelectorModal> {
                   child: Text(
                     localUnits.toString(),
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color:
-                              Theme.of(context).colorScheme.onPrimaryContainer,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
                 Flexible(
-                    child: _HoldableIconButton(
-                  onPressed: localUnits < widget.maxUnits
-                      ? () => updateUnits(1)
-                      : null,
-                  onHoldStart:
-                      localUnits < widget.maxUnits ? () => _startHold(1) : null,
-                  onHoldEnd: _stopHold,
-                  icon: const Icon(Icons.add, size: 20),
-                  style: IconButton.styleFrom(
-                    backgroundColor: localUnits < widget.maxUnits
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    foregroundColor: localUnits < widget.maxUnits
-                        ? Theme.of(context).colorScheme.onPrimary
-                        : Theme.of(context)
-                            .colorScheme
-                            .onSurfaceVariant
-                            .withValues(alpha: 0.38),
-                    minimumSize: const Size(44, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  child: _HoldableIconButton(
+                    onPressed: localUnits < widget.maxUnits
+                        ? () => updateUnits(1)
+                        : null,
+                    onHoldStart: localUnits < widget.maxUnits
+                        ? () => _startHold(1)
+                        : null,
+                    onHoldEnd: _stopHold,
+                    icon: const Icon(Icons.add, size: 20),
+                    style: IconButton.styleFrom(
+                      backgroundColor: localUnits < widget.maxUnits
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                      foregroundColor: localUnits < widget.maxUnits
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.38),
+                      minimumSize: const Size(44, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
-                )),
+                ),
               ],
             ),
           ),
@@ -2541,8 +2629,12 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
         transform: Matrix4.identity()
-          ..scaleByDouble(_isPressed ? 0.95 : 1.0, _isPressed ? 0.95 : 1.0,
-              _isPressed ? 0.95 : 1.0, 1.0),
+          ..scaleByDouble(
+            _isPressed ? 0.95 : 1.0,
+            _isPressed ? 0.95 : 1.0,
+            _isPressed ? 0.95 : 1.0,
+            1.0,
+          ),
         child: IconButton(
           onPressed: null, // Handled by GestureDetector
           icon: widget.icon,
@@ -2580,14 +2672,18 @@ class _EditItemModalState extends State<_EditItemModal> {
   @override
   void initState() {
     super.initState();
-    _descriptionController =
-        TextEditingController(text: widget.originalItem.description);
-    _quantityController =
-        TextEditingController(text: widget.originalItem.quantity.toString());
+    _descriptionController = TextEditingController(
+      text: widget.originalItem.description,
+    );
+    _quantityController = TextEditingController(
+      text: widget.originalItem.quantity.toString(),
+    );
     _unitPriceController = TextEditingController(
-      text: (widget.originalItem.unitPrice ??
-              (widget.originalItem.totalPrice / widget.originalItem.quantity))
-          .toStringAsFixed(2),
+      text:
+          (widget.originalItem.unitPrice ??
+                  (widget.originalItem.totalPrice /
+                      widget.originalItem.quantity))
+              .toStringAsFixed(2),
     );
   }
 
@@ -2658,18 +2754,20 @@ class _EditItemModalState extends State<_EditItemModal> {
                   Text(
                     'Edit Item',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Colors.black,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close),
                     style: IconButton.styleFrom(
-                      backgroundColor:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
-                      foregroundColor:
-                          Theme.of(context).colorScheme.onSurfaceVariant,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      foregroundColor: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -2726,9 +2824,9 @@ class _EditItemModalState extends State<_EditItemModal> {
                   Text(
                     'Original Quantity: ${widget.originalItem.quantity}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
                   const SizedBox(height: 20),
 
@@ -2744,8 +2842,9 @@ class _EditItemModalState extends State<_EditItemModal> {
                       hintText: 'Enter unit price',
                       border: OutlineInputBorder(),
                     ),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     textInputAction: TextInputAction.done,
                     onChanged: (_) {
                       // Use a small delay to ensure the text controllers are updated
@@ -2763,9 +2862,9 @@ class _EditItemModalState extends State<_EditItemModal> {
                   Text(
                     'Original Unit Price: ${BillProcessor.formatCurrency(widget.originalItem.unitPrice ?? (widget.originalItem.totalPrice / widget.originalItem.quantity), widget.currency)}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
                 ],
               ),
@@ -2804,7 +2903,8 @@ class _EditItemModalState extends State<_EditItemModal> {
     if (description.isEmpty || quantity <= 0 || unitPrice <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Please fill in all fields with valid values')),
+          content: Text('Please fill in all fields with valid values'),
+        ),
       );
       return;
     }

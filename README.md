@@ -16,9 +16,9 @@ Splitr is an iOS app for splitting a restaurant bill. Take a photo of the receip
 
 | Tool | Version |
 |---|---|
-| Flutter | **3.35.3** (the version that built the App Store release; newer versions require iOS 15+) |
+| Flutter | **3.50.3** (stable) |
 | Xcode | 16 or newer |
-| iOS deployment target | 13.0 |
+| iOS deployment target | 15.0 |
 
 ## Getting started
 

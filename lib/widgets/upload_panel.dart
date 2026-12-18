@@ -1,11 +1,8 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
 
-enum UploadState {
-  idle,
-  loading,
-  ready,
-}
+import 'package:material_ui/material_ui.dart';
+
+enum UploadState { idle, loading, ready }
 
 class UploadPanel extends StatelessWidget {
   final UploadState state;
@@ -88,8 +85,8 @@ class UploadPanel extends StatelessWidget {
                 Text(
                   'Upload a bill to get started',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -98,8 +95,8 @@ class UploadPanel extends StatelessWidget {
                 Text(
                   'Take a photo or select from gallery',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -130,8 +127,8 @@ class UploadPanel extends StatelessWidget {
                 Text(
                   'Processing bill...',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -153,12 +150,12 @@ class UploadPanel extends StatelessWidget {
                       ),
                     ),
                     style: TextButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .error
+                      backgroundColor: Theme.of(context).colorScheme.error
                           .withValues(alpha: 0.1),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -198,10 +195,7 @@ class UploadPanel extends StatelessWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.file(
-                        previewFile!,
-                        fit: BoxFit.cover,
-                      ),
+                      child: Image.file(previewFile!, fit: BoxFit.cover),
                     ),
                   ),
                 ),

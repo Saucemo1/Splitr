@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-### 1. Install Flutter 3.35.3
+### 1. Install Flutter 3.50.3
 1. Download Flutter from https://flutter.dev/docs/get-started/install/macos
 2. Extract to `~/flutter`
 3. Add to PATH: `export PATH="$PATH:$HOME/flutter/bin"`
