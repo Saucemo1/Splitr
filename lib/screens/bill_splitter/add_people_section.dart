@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
+import '../../models/bill_models.dart';
 import '../../theme/person_colors.dart';
 import '../../ui/chips/app_chip.dart';
 import 'section_header.dart';
+import 'undo_snack_bar.dart';
 
 /// Step 2: type names to add people; tap a name to remove that person.
 class AddPeopleSection extends StatefulWidget {
@@ -49,6 +51,20 @@ class _AddPeopleSectionState extends State<AddPeopleSection> {
         if (mounted) _nameController.clear();
       });
     }
+  }
+
+  /// Removes at once and offers Undo, which also brings back everything
+  /// that person had been assigned.
+  void _removePerson(Person person) {
+    final controller = widget.controller;
+    final snapshot = controller.snapshot();
+    controller.removePerson(person.id);
+    showUndoSnackBar(
+      context,
+      message: 'Removed ${person.name}',
+      controller: controller,
+      snapshot: snapshot,
+    );
   }
 
   @override
@@ -107,7 +123,7 @@ class _AddPeopleSectionState extends State<AddPeopleSection> {
                     color: Theme.of(context).colorScheme.error,
                   ),
                   semanticsLabel: 'Remove ${person.name}',
-                  onTap: () => controller.removePerson(person.id),
+                  onTap: () => _removePerson(person),
                   onSelectionChanged: () {}, // No haptic for remove action
                 ),
             ],

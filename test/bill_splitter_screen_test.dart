@@ -93,14 +93,20 @@ void main() {
     expect(find.text('View Summary'), findsOneWidget);
   });
 
-  testWidgets('Reset returns to the empty start screen', (tester) async {
+  testWidgets('Starting a new bill asks first, then clears everything', (
+    tester,
+  ) async {
     final controller = await pumpScannedScreen(tester);
     controller.addPerson('Alice');
     await tester.pump();
 
-    await tester.ensureVisible(find.text('Reset'));
-    await tester.tap(find.text('Reset'));
-    await tester.pump();
+    await tester.ensureVisible(find.text('Start a new bill'));
+    await tester.tap(find.text('Start a new bill'));
+    await tester.pumpAndSettle();
+    expect(controller.parsedBill, isNotNull);
+
+    await tester.tap(find.text('Start over'));
+    await tester.pumpAndSettle();
 
     expect(controller.parsedBill, isNull);
     expect(find.text('Add People'), findsNothing);

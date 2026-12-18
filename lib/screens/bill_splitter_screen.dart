@@ -10,6 +10,7 @@ import '../widgets/alert_message.dart';
 import 'bill_splitter/add_bill_section.dart';
 import 'bill_splitter/add_people_section.dart';
 import 'bill_splitter/assign_items_section.dart';
+import 'bill_splitter/assignment_status_bar.dart';
 import 'bill_splitter/split_results_section.dart';
 
 /// The app's single screen: add a bill, add people, assign items, see the
@@ -87,10 +88,46 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
   }
 
+  /// Reset wipes the receipt, people and every assignment, so ask first.
+  Future<void> _confirmReset() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start a new bill?'),
+        content: const Text(
+          'This clears the receipt, the people and everything assigned.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep this bill'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Start over'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      _controller.reset();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
+      bottomNavigationBar: SafeArea(
+        child: ListenableBuilder(
+          listenable: _controller,
+          builder: (context, _) => AssignmentStatusBar(controller: _controller),
+        ),
+      ),
       appBar: AppBar(
         title: Text(
           'Splitr',
@@ -147,12 +184,12 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           const SizedBox(height: 12),
           Center(
             child: FilledButton(
-              onPressed: _controller.reset,
+              onPressed: _confirmReset,
               style: FilledButton.styleFrom(
                 backgroundColor: colors.error,
                 foregroundColor: colors.onError,
               ),
-              child: const Text('Reset'),
+              child: const Text('Start a new bill'),
             ),
           ),
         ],
