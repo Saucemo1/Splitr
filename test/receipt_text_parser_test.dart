@@ -276,6 +276,38 @@ void main() {
       expect(bill.grandTotal, isNull);
     });
 
+    test('dot misreads in charge names are corrected', () {
+      final bill = parseRtl([
+        ['شاي', '١٠,٠٠'],
+        ['ضريتة القيمة المضافة ١٥٪', '١,٥٠'],
+        ['رسوم الحدمة', '١,٠٠'],
+        ['حصم', '٢,٠٠'],
+        ['الإجمالي', '١٠,٥٠'],
+      ]);
+      expect(bill.taxes.single.description, 'ضريبة القيمة المضافة 15%');
+      expect(bill.serviceCharges.single.description, 'رسوم الخدمة');
+      expect(bill.discounts.single.description, 'خصم');
+      expect(bill.grandTotal, 10.5);
+    });
+
+    test('a tax line with only a misread word is still a tax', () {
+      final bill = parseRtl([
+        ['شاي', '١٠,٠٠'],
+        ['ضريتة', '١,٥٠'],
+      ]);
+      expect(bill.items.map((i) => i.description), ['شاي']);
+      expect(bill.taxes.single.description, 'ضريبة');
+    });
+
+    test('item names are left as read', () {
+      expect(
+        parseRtl([
+          ['فلاقل', '٨,٠٠'],
+        ]).items.single.description,
+        'فلاقل',
+      );
+    });
+
     test('a subtotal of zero is ignored', () {
       final bill = parse([
         ['Tea', '3.00'],

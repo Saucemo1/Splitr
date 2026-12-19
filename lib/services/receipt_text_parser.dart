@@ -107,7 +107,7 @@ class ReceiptTextParser {
       pendingLabel = null;
 
       final amount = found.amount;
-      final words = _forMatching(label);
+      final words = _forMatching(fixKnownWords(label));
 
       if (_subtotal.hasMatch(words)) {
         // A zero is a misread (or a blank line), never a real subtotal.
@@ -137,17 +137,23 @@ class ReceiptTextParser {
       } else if (_payment.hasMatch(words)) {
         continue;
       } else if (_tax.hasMatch(words)) {
-        taxes.add(Charge(description: _clean(label), amount: amount.abs()));
+        taxes.add(
+          Charge(description: _chargeName(label), amount: amount.abs()),
+        );
       } else if (_service.hasMatch(words)) {
         serviceCharges.add(
-          Charge(description: _clean(label), amount: amount.abs()),
+          Charge(description: _chargeName(label), amount: amount.abs()),
         );
       } else if (amount < 0 || _discount.hasMatch(words)) {
-        discounts.add(Charge(description: _clean(label), amount: amount.abs()));
+        discounts.add(
+          Charge(description: _chargeName(label), amount: amount.abs()),
+        );
       } else if (!_hasLetters(label) || _isNoise(label)) {
         continue;
       } else if (afterSubtotal) {
-        otherCharges.add(Charge(description: _clean(label), amount: amount));
+        otherCharges.add(
+          Charge(description: _chargeName(label), amount: amount),
+        );
       } else if (amount > 0) {
         items.add(_item(label, amount, 'item-$seed-${items.length}'));
       }
@@ -324,6 +330,43 @@ class ReceiptTextParser {
   /// Lower case, with Arabic letter variants folded together (أ إ آ → ا,
   /// ى → ي) and tatweel and vowel marks removed, so keywords match however
   /// the receipt spells them.
+  static String _chargeName(String label) => _clean(fixKnownWords(label));
+
+  /// Corrects receipt words that Vision misread by their dots, the most
+  /// common Arabic recognition error (ب ت ث ن ي, ج ح خ, ف ق, ... look the
+  /// same without them): "ضريتة" → "ضريبة", "حصم" → "خصم". Only whole
+  /// words that match a known receipt word letter for letter, dots aside,
+  /// are changed. Item names are left as read.
+  static String fixKnownWords(String text) => text
+      .split(' ')
+      .map((word) => _knownWordsBySkeleton[_skeleton(word)] ?? word)
+      .join(' ');
+
+  static final _knownWordsBySkeleton = {
+    for (final word in const [
+      'ضريبة', 'الضريبة', 'القيمة', 'المضافة', 'خدمة', 'الخدمة', 'رسوم', //
+      'خصم', 'الخصم', 'تخفيض', 'المجموع', 'الفرعي', 'الإجمالي', 'إجمالي',
+      'الصافي', 'المطلوب', 'المستحق', 'بقشيش', 'إكرامية', 'شامل', 'التوصيل',
+      'توصيل', 'نقدا', 'الباقي', 'المدفوع',
+    ])
+      _skeleton(word): word,
+  };
+
+  /// The word without its dots and letter variants, so words that differ
+  /// only there compare equal.
+  static String _skeleton(String word) {
+    const groups = {
+      'ب': 'ٮ', 'ت': 'ٮ', 'ث': 'ٮ', 'ن': 'ٮ', 'ي': 'ٮ', 'ى': 'ٮ', //
+      'ج': 'ح', 'خ': 'ح', 'ذ': 'د', 'ز': 'ر', 'ش': 'س', 'ض': 'ص',
+      'ظ': 'ط', 'غ': 'ع', 'ق': 'ف', 'ة': 'ه', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا',
+    };
+    return word
+        .replaceAll(RegExp('[\u0640\u064B-\u0652]'), '')
+        .split('')
+        .map((c) => groups[c] ?? c)
+        .join();
+  }
+
   static String _forMatching(String text) => text
       .toLowerCase()
       .replaceAll(RegExp('[أإآ]'), 'ا')
