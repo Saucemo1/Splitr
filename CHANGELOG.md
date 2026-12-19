@@ -15,11 +15,13 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Scanning a new bill now resets everyone's totals straight away.
 
 ### Changed
+- Receipts are scanned with AI through the `scanReceipt` backend (App Check and anonymous sign-in); the app no longer calls Gemini directly or needs any AI key. Builds take Firebase settings instead of `GEMINI_API_KEY`.
 - Requires iOS 15 or later (was iOS 13), following the upgrade to Flutter 3.50.3.
 - Sharing a split now works on iPad (the share sheet needs an anchor there).
 - The Gemini API key is no longer stored in the source code.
 
 ### Added
+- Free scanning on the phone with Apple Vision, used when AI scanning is off, refused (daily limit, no scans left) or fails. The app says when a receipt was read on the phone, and why.
 - CI on every pull request and an automated TestFlight release workflow.
 - Backend for receipt scanning (`scanReceipt` Cloud Function): no API key in the app, App Check, per-user limits and prepaid scan credits. Not used by the app yet.
 

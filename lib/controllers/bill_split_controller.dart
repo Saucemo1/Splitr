@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -6,15 +5,13 @@ import 'package:flutter/foundation.dart';
 
 import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
-import '../services/gemini_service.dart';
+import '../services/app_scanner.dart';
+import '../services/smart_scanner.dart';
 import '../theme/person_colors.dart';
 import '../widgets/upload_panel.dart';
 
 /// Reads a receipt image and returns the parsed bill.
-typedef BillScanner = Future<ParsedBill> Function(Uint8List imageBytes);
-
-Future<ParsedBill> _geminiScanner(Uint8List imageBytes) =>
-    GeminiService.extractBillDetails(base64Encode(imageBytes));
+typedef BillScanner = ScanFunction;
 
 /// Bill totals after the user's edits and deletions.
 class EffectiveTotals {
@@ -36,7 +33,7 @@ class EffectiveTotals {
 /// the rules can be tested without building any widgets.
 class BillSplitController extends ChangeNotifier {
   BillSplitController({BillScanner? scanner, Random? random})
-    : _scanner = scanner ?? _geminiScanner,
+    : _scanner = scanner ?? ((bytes) => appScanner(bytes)),
       _random = random ?? Random();
 
   final BillScanner _scanner;

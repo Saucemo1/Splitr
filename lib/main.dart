@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/bill_splitter_screen.dart';
+import 'services/app_scanner.dart';
+import 'services/firebase_setup.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
@@ -13,6 +15,9 @@ void main() async {
     debugPrint('Flutter Error: ${details.exception}');
     debugPrint('Stack trace: ${details.stack}');
   };
+
+  // AI scanning needs Firebase; without it receipts are read on the phone.
+  configureAppScanner(aiEnabled: await initFirebase());
 
   // Catch any errors during app initialization
   try {

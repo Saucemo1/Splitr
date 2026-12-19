@@ -75,6 +75,15 @@ class Charge {
   }
 }
 
+/// How a receipt was read.
+enum ScanSource {
+  /// By AI on the backend (scanReceipt).
+  ai,
+
+  /// By Apple Vision text recognition on the phone; less accurate.
+  onDevice,
+}
+
 class ParsedBill {
   final List<BillItem> items;
   final double? subtotal;
@@ -85,6 +94,13 @@ class ParsedBill {
   final double? grandTotal;
   final String currency;
 
+  /// How the receipt was read.
+  final ScanSource source;
+
+  /// Why AI scanning wasn't used, when [source] is [ScanSource.onDevice]
+  /// after an AI scan was refused or failed (for example the daily limit).
+  final String? scanNote;
+
   ParsedBill({
     required this.items,
     this.subtotal,
@@ -94,7 +110,23 @@ class ParsedBill {
     required this.otherCharges,
     this.grandTotal,
     required this.currency,
+    this.source = ScanSource.ai,
+    this.scanNote,
   });
+
+  /// The same bill, marked as read on the phone.
+  ParsedBill readOnDevice({String? note}) => ParsedBill(
+    items: items,
+    subtotal: subtotal,
+    discounts: discounts,
+    taxes: taxes,
+    serviceCharges: serviceCharges,
+    otherCharges: otherCharges,
+    grandTotal: grandTotal,
+    currency: currency,
+    source: ScanSource.onDevice,
+    scanNote: note,
+  );
 
   Map<String, dynamic> toJson() {
     return {

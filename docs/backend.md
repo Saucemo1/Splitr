@@ -71,8 +71,8 @@ Do these once, in a browser. Steps that need your card or your Apple account can
 2. **Switch to the Blaze plan** (pay as you go; no monthly fee). Then in [Google Cloud billing](https://console.cloud.google.com/billing) → Budgets & alerts, create a budget with email alerts at, for example, $5, $10 and $25 a month.
 3. **Firestore:** Build → Firestore Database → Create database → production mode, location `us-central1` or `nam5`.
 4. **Anonymous sign-in:** Build → Authentication → Get started → Sign-in method → Anonymous → Enable.
-5. **Register the iOS app:** Project settings → Add app → iOS → bundle ID `com.splitthecheck.app`. Download `GoogleService-Info.plist` and keep it for the app change (it identifies the project; it is not a secret).
-6. **App Check:** Build → App Check → Apps → your iOS app → **App Attest** → enter your Apple Team ID → Save. Leave enforcement off until the app update that uses App Check is live; the function already requires it.
+5. **Register the iOS app:** Project settings → Add app → iOS → bundle ID `com.splitthecheck.app`. Download `GoogleService-Info.plist`; you only need four values from it (see [Connect the app](#connect-the-app)). Nothing from it is committed.
+6. **App Check:** in the [Apple Developer portal](https://developer.apple.com/account/resources/authkeys/list) → Keys → create a key with **DeviceCheck** enabled and download the `.p8` (keep it out of the repo). Then Firebase → Build → App Check → Apps → your iOS app → **DeviceCheck** → upload the `.p8` with its Key ID and your Team ID → Save. The function already requires App Check, so calls without it are refused.
 7. **Vertex AI:** in [Google Cloud console](https://console.cloud.google.com/apis/library/aiplatform.googleapis.com) for the same project, enable the **Vertex AI API**. Then IAM → find the **Default compute service account** (`<number>-compute@developer.gserviceaccount.com`) → add the role **Vertex AI User**.
 8. **First deploy** from your Mac:
    ```bash
@@ -81,6 +81,32 @@ Do these once, in a browser. Steps that need your card or your Apple account can
    firebase use --add          # pick the project, alias "default"
    firebase deploy --only functions,firestore:rules
    ```
+
+## Connect the app
+
+The app calls `scanReceipt` when it is built with the iOS app's Firebase settings. Copy them from `GoogleService-Info.plist`:
+
+| Build setting | Key in `GoogleService-Info.plist` |
+|---|---|
+| `FIREBASE_API_KEY` | `API_KEY` |
+| `FIREBASE_APP_ID` | `GOOGLE_APP_ID` |
+| `FIREBASE_PROJECT_ID` | `PROJECT_ID` |
+| `FIREBASE_SENDER_ID` | `GCM_SENDER_ID` |
+
+For release builds, add them as repository **variables** (Settings → Secrets and variables → Actions → Variables); the release workflow passes them in. They identify the project and are not secrets. Without them, the app reads receipts on the phone only.
+
+To try AI scanning from the simulator or a debug build, run the app once with the settings, copy the **App Check debug token** it prints in the Xcode console, register it in Firebase → App Check → Apps → Manage debug tokens, then:
+
+```bash
+flutter run \
+  --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... \
+  --dart-define=FIREBASE_PROJECT_ID=... --dart-define=FIREBASE_SENDER_ID=... \
+  --dart-define=APP_CHECK_DEBUG_TOKEN=<the token>
+```
+
+Add `--dart-define=FIREBASE_EMULATOR_HOST=localhost` to use `npm run serve` instead of the real backend.
+
+**How the app chooses.** Each scan tries the AI scan first. If AI scanning is off for the build, refused (daily limit, no scans left, too many in a row) or fails, the receipt is read on the phone with Apple Vision instead, and the app says so above the items, with the reason. A failed or empty AI scan never uses a credit.
 
 ## Automatic deploys
 

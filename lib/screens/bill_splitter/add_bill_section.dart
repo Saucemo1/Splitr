@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
+import '../../models/bill_models.dart';
 import '../../widgets/upload_panel.dart';
 import 'section_header.dart';
 
@@ -55,6 +56,66 @@ class AddBillSection extends StatelessWidget {
                 onCameraTap: () => onPickImage(ImageSource.camera),
                 onRetryTap: controller.retryScan,
                 onCancelTap: controller.cancelScanning,
+              ),
+            ),
+            if (controller.parsedBill case final bill?
+                when bill.source == ScanSource.onDevice) ...[
+              const SizedBox(height: 12),
+              _ReadOnDeviceNote(note: bill.scanNote),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Says the receipt was read on the phone (less accurate than AI), and why
+/// when an AI scan was refused, so people know to check the items.
+class _ReadOnDeviceNote extends StatelessWidget {
+  const _ReadOnDeviceNote({this.note});
+
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      container: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.phone_iphone, size: 20, color: colors.onSurfaceVariant),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Read on your phone. Check the items and prices.',
+                    style: text.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  if (note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      note!,
+                      style: text.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
