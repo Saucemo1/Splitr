@@ -11,6 +11,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Splits now add up exactly to the cent.
 - Deleting or editing an item now updates the split results immediately.
 - Clearer error messages when scanning fails.
+- VoiceOver read each person chip's name twice and called it disabled; chips now read once, with their selected state.
+- The note for a person with nothing assigned wrongly said they pay an equal portion; it now says they owe nothing yet.
 - The combined-total picker now ticks people as you tap them.
 - Scanning a new bill now resets everyone's totals straight away.
 
@@ -18,8 +20,13 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Requires iOS 15 or later (was iOS 13), following the upgrade to Flutter 3.50.3.
 - Sharing a split now works on iPad (the share sheet needs an anchor there).
 - The Gemini API key is no longer stored in the source code.
+- Deleting an item or removing a person happens at once, with Undo, instead of asking first.
+- "Reset" is now "Start a new bill" and asks before clearing everything.
+- The bill summary uses plain words (Items, each charge, Total) and checks the items against the receipt's subtotal.
 
 ### Added
+- A bar at the bottom shows how much is not assigned yet, and turns green once everyone's shares add up to the total.
+- "Share with the group" sends everyone's amount and items in one message.
 - CI on every pull request and an automated TestFlight release workflow.
 - Backend for receipt scanning (`scanReceipt` Cloud Function): no API key in the app, App Check, per-user limits and prepaid scan credits. Not used by the app yet.
 

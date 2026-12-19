@@ -38,12 +38,10 @@ class AssignmentStatusBar extends StatelessWidget {
         ? 'of $total'
         : '$itemCount ${itemCount == 1 ? 'item' : 'items'} left · of $total';
 
-    final background = covered
-        ? Colors.green.shade50
-        : colors.secondaryContainer;
+    final background = covered ? Colors.green.shade50 : colors.primaryContainer;
     final foreground = covered
         ? Colors.green.shade900
-        : colors.onSecondaryContainer;
+        : colors.onPrimaryContainer;
 
     return Semantics(
       liveRegion: true,
