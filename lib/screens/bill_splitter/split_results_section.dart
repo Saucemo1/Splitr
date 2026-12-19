@@ -28,6 +28,27 @@ class SplitResultsSection extends StatelessWidget {
     );
   }
 
+  void _shareWithGroup(BuildContext buttonContext) {
+    // iPad shows the share sheet as a popover anchored to the button.
+    final box = buttonContext.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+
+    SharePlus.instance.share(
+      ShareParams(
+        text: buildGroupShareText(
+          splits: controller.splitCalculations,
+          currency: controller.parsedBill!.currency,
+          billTotal: controller.effectiveTotals.grandTotal,
+          notAssigned: controller.remainingToAssign,
+        ),
+        subject: 'Our bill',
+        sharePositionOrigin: origin,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final splits = controller.splitCalculations;
@@ -44,6 +65,21 @@ class SplitResultsSection extends StatelessWidget {
             split: split,
           ),
         if (splits.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: Builder(
+              // Own context so the iPad share popover anchors to this button.
+              builder: (buttonContext) => FilledButton.icon(
+                onPressed: () => _shareWithGroup(buttonContext),
+                icon: const Icon(Icons.ios_share),
+                label: const Text('Share with the group'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
           CombinedTotalRow(
             amount: controller.summedTotal ?? 0.0,
@@ -257,8 +293,6 @@ class _SplitBreakdownPanel extends StatelessWidget {
               ),
             const SizedBox(height: 16),
           ] else ...[
-            Text('Automatic Assignment', style: headingStyle),
-            const SizedBox(height: 8),
             const _NoItemsNote(),
             const SizedBox(height: 16),
           ],
@@ -326,7 +360,7 @@ class _NoItemsNote extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'No items manually assigned',
+                  'Nothing assigned yet',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -338,7 +372,7 @@ class _NoItemsNote extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'This person\'s share includes an equal portion of all bill items, taxes, service charges, and other fees. The amount is automatically calculated when no specific items are assigned.',
+            'They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.',
             style: TextStyle(
               fontSize: 10,
               color: colors.onSurfaceVariant,

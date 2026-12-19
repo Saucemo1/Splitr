@@ -86,3 +86,41 @@ String buildShareText(SplitCalculation split, String currency) {
 
   return buffer.toString();
 }
+
+/// One message for the group chat: each person and what they owe, with the
+/// items behind it, and anything nobody has been assigned yet.
+String buildGroupShareText({
+  required List<SplitCalculation> splits,
+  required String currency,
+  required double billTotal,
+  required double notAssigned,
+}) {
+  String money(double amount) => BillProcessor.formatCurrency(amount, currency);
+  final buffer = StringBuffer()
+    ..writeln('🧾 Our bill: ${money(billTotal)}')
+    ..writeln();
+
+  for (final split in splits) {
+    final items = [
+      for (final item in split.breakdown.items)
+        item.quantity > 1
+            ? '${item.quantity}× ${item.description}'
+            : item.description,
+    ];
+    buffer.writeln('• ${split.personName}: ${money(split.totalOwed)}');
+    if (items.isNotEmpty) buffer.writeln('   ${items.join(', ')}');
+  }
+
+  if (notAssigned > 0) {
+    buffer
+      ..writeln()
+      ..writeln('Not assigned yet: ${money(notAssigned)}');
+  }
+
+  buffer
+    ..writeln()
+    ..write(
+      'Includes each person\'s share of tax and service. Split with Splitr',
+    );
+  return buffer.toString();
+}
