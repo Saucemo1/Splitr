@@ -106,7 +106,7 @@ flutter run \
 
 Add `--dart-define=FIREBASE_EMULATOR_HOST=localhost` to use `npm run serve` instead of the real backend.
 
-**How the app chooses.** Each scan tries the AI scan first. If AI scanning is off for the build, refused (daily limit, no scans left, too many in a row) or fails, the receipt is read on the phone with Apple Vision instead, and the app says so above the items, with the reason. A failed or empty AI scan never uses a credit.
+**How the app chooses.** Each scan tries the AI scan first. If AI scanning is off for the build, refused (daily limit, no scans left, too many in a row) or fails, the receipt is read on the phone with Apple Vision instead. A failed or empty AI scan never uses a credit.
 
 ## Automatic deploys
 

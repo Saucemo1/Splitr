@@ -21,7 +21,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - The Gemini API key is no longer stored in the source code.
 
 ### Added
-- Free scanning on the phone with Apple Vision, used when AI scanning is off, refused (daily limit, no scans left) or fails. The app says when a receipt was read on the phone, and why.
+- Free scanning on the phone with Apple Vision, used when AI scanning is off, refused (daily limit, no scans left) or fails. It reads English and Arabic receipts, including Arabic digits, right-to-left layouts and Gulf, Egyptian and other Arab currencies.
 - CI on every pull request and an automated TestFlight release workflow.
 - Backend for receipt scanning (`scanReceipt` Cloud Function): no API key in the app, App Check, per-user limits and prepaid scan credits. Not used by the app yet.
 

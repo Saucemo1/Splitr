@@ -188,4 +188,152 @@ void main() {
     ]);
     expect(rows, ['Salad  9.00', 'Soup']);
   });
+
+  group('Arabic receipts', () {
+    /// Rows laid out right to left: the name on the right, the price on the
+    /// left, as Vision returns them for an Arabic receipt.
+    ParsedBill parseRtl(List<List<String>> rows, {String currency = 'USD'}) {
+      final lines = <TextLine>[];
+      for (final (i, row) in rows.indexed) {
+        final top = 0.05 + i * 0.04;
+        lines.add(TextLine(row[0], 0.45, top, 0.95, top + 0.03));
+        if (row.length > 1 && row[1].isNotEmpty) {
+          lines.add(TextLine(row[1], 0.05, top + 0.003, 0.35, top + 0.033));
+        }
+      }
+      return ReceiptTextParser(
+        fallbackCurrency: currency,
+        random: Random(1),
+      ).parse(lines);
+    }
+
+    test('reads a printed receipt with Arabic digits (Vision output)', () {
+      final bill = parseRtl([
+        ['مطعم الزيتون'],
+        ['٢ شاي', '١٠,٠٠'],
+        ['شاورما دجاج', '٢٥,٥٠'],
+        ['فلافل', '٨,٠٠'],
+        ['عصير برتقال', '١٢,٠٠'],
+        ['المجموع الفرعي', '٥٥,٥٠'],
+        ['ضريبة القيمة المضافة ١٥٪', '٨,٣٣'],
+        ['الإجمالي', '٦٣,٨٣ ر.س'],
+      ]);
+      expect(bill.items.map((i) => i.description), [
+        'شاي',
+        'شاورما دجاج',
+        'فلافل',
+        'عصير برتقال',
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [10.0, 25.5, 8.0, 12.0]);
+      expect(bill.items.first.quantity, 2);
+      expect(bill.items.first.unitPrice, 5.0);
+      expect(bill.subtotal, 55.5);
+      expect(bill.taxes.single.amount, 8.33);
+      expect(bill.grandTotal, 63.83);
+      expect(bill.currency, 'SAR');
+    });
+
+    test('copes with calligraphic and handwriting-style misreads', () {
+      // From Vision on the Farisi and Diwan Thuluth renders: mixed decimal
+      // signs, a currency stuck to the number, "الجبوع" for "المجموع".
+      final bill = parseRtl([
+        ['مطعمر الزيتون'],
+        ['٢ شاي', '١٠٫٠٠'],
+        ['شاورما دجاج', '٢٥,٥٠'],
+        ['فلاقل', '٨٫٠٠'],
+        ['عصير رتقال', '١٢,٠٠'],
+        ['الجبوع الفرعي', '٥٥٫٥٠'],
+        ['ضريبة القيمة المضافة ١٥٪', '٨,٣٣'],
+        ['الإجمالي', '٦٣,٨٣ر.س'],
+      ]);
+      expect(bill.items, hasLength(4));
+      expect(bill.items.fold(0.0, (sum, i) => sum + i.totalPrice), 55.5);
+      expect(bill.subtotal, 55.5);
+      expect(bill.grandTotal, 63.83);
+    });
+
+    test('a round Arabic five misread as a Latin zero (iOS Vision output)', () {
+      // Vision on the simulator read the subtotal "٥٥٫٥٠" as "00,00".
+      final bill = parseRtl([
+        ['٢ شاي', '١٠,٠٠'],
+        ['شاورما دجاج', '٢٥,٥٠'],
+        ['فلافل', '٨,٠٠'],
+        ['عصير رتقال', '١٢,٠٠'],
+        ['المجموع الفرعي', '00,00'],
+        ['ضريتة القيمة المضافة ١٥٪', '٨,٣٣'],
+        ['الإجمالي', '٦٣٫٨٣ ر.س'],
+      ]);
+      expect(bill.subtotal, 55.5);
+      expect(bill.taxes.single.amount, 8.33);
+      expect(bill.grandTotal, 63.83);
+    });
+
+    test('a misread total that adds up to nothing is left blank', () {
+      final bill = parseRtl([
+        ['شاي', '١٠,٠٠'],
+        ['الإجمالي', '00,00'],
+      ]);
+      expect(bill.grandTotal, isNull);
+    });
+
+    test('a subtotal of zero is ignored', () {
+      final bill = parse([
+        ['Tea', '3.00'],
+        ['Subtotal', '0.00'],
+        ['Total', '3.00'],
+      ]);
+      expect(bill.subtotal, isNull);
+      expect(bill.grandTotal, 3.0);
+    });
+
+    test('three-decimal dinars, service and payment lines', () {
+      final bill = parseRtl([
+        ['مشاوي', '٤٫٢٥٠ د.ك'],
+        ['سلطة', '١٫٥٠٠'],
+        ['رسوم الخدمة', '٠٫٥٧٥'],
+        ['خصم', '٠٫٥٠٠'],
+        ['الإجمالي شامل الضريبة', '٥٫٨٢٥'],
+        ['نقداً', '١٠٫٠٠٠'],
+        ['الباقي', '٤٫١٧٥'],
+      ]);
+      expect(bill.currency, 'KWD');
+      expect(bill.items.map((i) => i.totalPrice), [4.25, 1.5]);
+      expect(bill.serviceCharges.single.amount, 0.575);
+      expect(bill.discounts.single.amount, 0.5);
+      expect(bill.grandTotal, 5.825);
+    });
+
+    test('Egyptian pounds, Persian digits and "× 2" after the name', () {
+      final bill = parseRtl([
+        ['كشري × ۲', '۹۰٫۰۰ ج.م'],
+        ['التاريخ ١٢/١٨/٢٠٢٦', '١٠,٠٠'],
+        ['المطلوب', '۹۰٫۰۰'],
+      ]);
+      expect(bill.currency, 'EGP');
+      final item = bill.items.single;
+      expect(
+        (item.description, item.quantity, item.totalPrice),
+        ('كشري', 2, 90.0),
+      );
+      expect(bill.grandTotal, 90.0);
+    });
+
+    test('"ريال" alone uses the local riyal, else SAR', () {
+      final rows = [
+        ['قهوة', '١٥٫٠٠ ريال'],
+      ];
+      expect(parseRtl(rows, currency: 'QAR').currency, 'QAR');
+      expect(parseRtl(rows, currency: 'USD').currency, 'SAR');
+    });
+
+    test('three decimals are only read for dinar and rial receipts', () {
+      expect(
+        parse([
+          ['Steak', '1,500'],
+          ['Salad', '9.00'],
+        ]).items.map((i) => i.description),
+        ['Salad'],
+      );
+    });
+  });
 }

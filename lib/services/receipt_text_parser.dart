@@ -28,22 +28,34 @@ class TextLine {
 }
 
 /// Turns the text lines Apple Vision reads from a receipt into a bill, using
-/// the layout most receipts share: items with a price at the end of the row,
+/// the layout most receipts share: items with a price at one end of the row,
 /// then a subtotal, taxes and charges, then the total, then payment lines.
 ///
+/// Reads English and Arabic receipts: Western and Arabic-Indic digits, the
+/// price on the right (left-to-right receipts) or on the left (Arabic), and
+/// Gulf, Levant, Egyptian and North African currencies, including the
+/// three-decimal dinars and rials.
+///
 /// It is a best effort, not a substitute for the AI scan: odd layouts,
-/// faded print or prices without two decimals can be missed, which the
-/// app's receipt check and item editing are there to catch.
+/// faded print or handwriting can be misread, which the app's receipt check
+/// and item editing are there to catch.
 class ReceiptTextParser {
   ReceiptTextParser({this.fallbackCurrency = 'USD', Random? random})
     : _random = random ?? Random();
 
-  /// Used when the receipt shows no currency, or only `$`.
+  /// Used when the receipt shows no currency, or an ambiguous one (`$`,
+  /// "ريال", "دينار").
   final String fallbackCurrency;
   final Random _random;
 
   ParsedBill parse(List<TextLine> lines) {
-    final rows = groupIntoRows(lines);
+    final arabicDigits = usesArabicDigits(lines.map((l) => l.text).join());
+    final rawRows = groupIntoRows(lines);
+    final rows = [for (final r in rawRows) normalizeDigits(r)];
+    final currency = detectCurrency(rows.join('\n'));
+    final amounts = _AmountPatterns.forDecimals(
+      _threeDecimalCurrencies.contains(currency) ? 3 : 2,
+    );
     final seed = _random.nextInt(1 << 32);
 
     final items = <BillItem>[];
@@ -56,26 +68,71 @@ class ReceiptTextParser {
     var afterSubtotal = false;
     String? pendingLabel; // A name whose price wrapped onto the next row.
 
-    for (final row in rows) {
-      final match = _amount.firstMatch(row);
-      if (match == null) {
+    double sum(Iterable<double> values) => values.fold(0.0, (a, b) => a + b);
+
+    /// On a receipt printed in Arabic digits, Vision reads both the round
+    /// five (٥) and the zero (٠) as a Latin "0" now and then. A subtotal or
+    /// total with such zeros is checked against the items: the reading that
+    /// adds up is kept, and none is kept if nothing does.
+    double? checked(String rawRow, double amount, double expected) {
+      if (!arabicDigits || !rawRow.contains('0')) return amount.abs();
+      final zeros = [
+        for (var i = 0; i < rawRow.length; i++)
+          if (rawRow[i] == '0') i,
+      ];
+      if (zeros.length > 6) return null;
+      for (var mask = 0; mask < 1 << zeros.length; mask++) {
+        final chars = rawRow.split('');
+        for (final (bit, index) in zeros.indexed) {
+          if (mask & (1 << bit) != 0) chars[index] = '5';
+        }
+        final reading = amounts.find(normalizeDigits(chars.join()));
+        if (reading != null &&
+            (reading.amount.abs() - expected).abs() < 0.005) {
+          return reading.amount.abs();
+        }
+      }
+      return null;
+    }
+
+    for (final (index, row) in rows.indexed) {
+      final found = amounts.find(row);
+      if (found == null) {
         pendingLabel = _hasLetters(row) && !_isNoise(row) ? row : null;
         continue;
       }
 
-      var label = row.substring(0, match.start).trim();
+      var label = found.label;
       if (label.isEmpty && pendingLabel != null) label = pendingLabel;
       pendingLabel = null;
 
-      final amount = _parseAmount(match);
-      final words = label.toLowerCase();
+      final amount = found.amount;
+      final words = _forMatching(label);
 
       if (_subtotal.hasMatch(words)) {
-        subtotal = amount.abs();
+        // A zero is a misread (or a blank line), never a real subtotal.
+        final value = checked(
+          rawRows[index],
+          amount,
+          sum(items.map((i) => i.totalPrice)),
+        );
+        if (value != null && value != 0) subtotal = value;
         afterSubtotal = true;
       } else if (_total.hasMatch(words) &&
-          (!_tax.hasMatch(words) || words.contains('incl'))) {
-        total = amount.abs();
+          (!_tax.hasMatch(words) || _inclusive.hasMatch(words))) {
+        if (amount == 0 && !arabicDigits) continue;
+        final expected =
+            (subtotal ?? sum(items.map((i) => i.totalPrice))) -
+            sum(discounts.map((c) => c.amount)) +
+            sum(
+              [
+                ...taxes,
+                ...serviceCharges,
+                ...otherCharges,
+              ].map((c) => c.amount),
+            );
+        final value = checked(rawRows[index], amount, expected);
+        if (value != null && value != 0) total = value;
         break; // What follows the total is payment, change and tips.
       } else if (_payment.hasMatch(words)) {
         continue;
@@ -104,13 +161,13 @@ class ReceiptTextParser {
       serviceCharges: serviceCharges,
       otherCharges: otherCharges,
       grandTotal: total,
-      currency: detectCurrency(lines.map((l) => l.text).join('\n')),
+      currency: currency,
       source: ScanSource.onDevice,
     );
   }
 
-  /// Joins lines that sit on the same row (a name on the left, its price on
-  /// the right) into one string, top to bottom.
+  /// Joins lines that sit on the same row (a name and its price) into one
+  /// string, left to right, top to bottom.
   static List<String> groupIntoRows(List<TextLine> lines) {
     final sorted = [...lines]..sort((a, b) => a.centerY.compareTo(b.centerY));
     final rows = <List<TextLine>>[];
@@ -134,18 +191,75 @@ class ReceiptTextParser {
     ].where((r) => r.isNotEmpty).toList();
   }
 
-  String detectCurrency(String text) {
-    if (text.contains('€')) return 'EUR';
-    if (text.contains('£')) return 'GBP';
-    if (text.contains('₹')) return 'INR';
-    final code = RegExp(r'\b(' + _currencyCodes.join('|') + r')\b')
-        .firstMatch(text.toUpperCase());
-    if (code != null) return code.group(1)!;
-    if (text.contains(r'$')) {
-      return _dollarCurrencies.contains(fallbackCurrency)
-          ? fallbackCurrency
-          : 'USD';
+  /// Whether the receipt prints its numbers in Arabic-Indic digits (٠–٩)
+  /// rather than 0–9.
+  static bool usesArabicDigits(String text) {
+    var arabic = 0, latin = 0;
+    for (final rune in text.runes) {
+      if ((rune >= 0x0660 && rune <= 0x0669) ||
+          (rune >= 0x06F0 && rune <= 0x06F9)) {
+        arabic++;
+      } else if (rune >= 0x30 && rune <= 0x39) {
+        latin++;
+      }
     }
+    return arabic > latin * 2;
+  }
+
+  /// Arabic-Indic and Persian digits to 0–9, the Arabic decimal and
+  /// thousands signs to `.` and `,`, and drops direction marks.
+  static String normalizeDigits(String text) {
+    final out = StringBuffer();
+    for (final rune in text.runes) {
+      if (rune >= 0x0660 && rune <= 0x0669) {
+        out.writeCharCode(0x30 + rune - 0x0660);
+      } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+        out.writeCharCode(0x30 + rune - 0x06F0);
+      } else if (rune == 0x066B) {
+        out.write('.');
+      } else if (rune == 0x066C || rune == 0x060C) {
+        out.write(',');
+      } else if (rune == 0x066A) {
+        out.write('%');
+      } else if (rune == 0x200E || rune == 0x200F || rune == 0x061C) {
+        // Left-to-right, right-to-left and Arabic letter marks.
+      } else {
+        out.writeCharCode(rune);
+      }
+    }
+    return out.toString();
+  }
+
+  String detectCurrency(String text) {
+    final upper = normalizeDigits(text).toUpperCase();
+    for (final (pattern, code) in _arabicCurrencies) {
+      if (pattern.hasMatch(upper)) return code;
+    }
+    if (upper.contains('€')) return 'EUR';
+    if (upper.contains('£')) return 'GBP';
+    if (upper.contains('₹')) return 'INR';
+    final code = RegExp(r'\b(' + _currencyCodes.join('|') + r')\b')
+        .firstMatch(upper);
+    if (code != null) return code.group(1)!;
+    String prefer(List<String> family, String otherwise) =>
+        family.contains(fallbackCurrency) ? fallbackCurrency : otherwise;
+    if (upper.contains('ريال') || upper.contains('﷼')) {
+      return prefer(const ['SAR', 'QAR', 'OMR', 'YER'], 'SAR');
+    }
+    if (upper.contains('دينار')) {
+      return prefer(const [
+        'KWD',
+        'BHD',
+        'JOD',
+        'IQD',
+        'LYD',
+        'TND',
+        'DZD',
+      ], 'KWD');
+    }
+    if (upper.contains('درهم')) return prefer(const ['MAD'], 'AED');
+    if (upper.contains('جنيه')) return 'EGP';
+    if (upper.contains(r'$')) return prefer(_dollarCurrencies, 'USD');
     return fallbackCurrency;
   }
 
@@ -154,31 +268,36 @@ class ReceiptTextParser {
     var quantity = 1;
     double? unitPrice;
 
-    // "Beer  2  5.00" (columns) or "2 x Beer @ 5.00".
+    // "Beer  2  5.00" (columns), "2 x Beer @ 5.00", "شاي × 2".
     final columns = RegExp(
-      r'^(.*[A-Za-z].*?)\s+(\d{1,2})\s+[$€£]?\s*(\d+[.,]\d{2})$',
+      '^(.*$_letter.*?)\\s+(\\d{1,2})\\s+$_money\\s*(\\d+[.,]\\d{2,3})\$',
     ).firstMatch(description);
     if (columns != null) {
       description = columns.group(1)!;
       quantity = int.parse(columns.group(2)!);
       unitPrice = _toDouble(columns.group(3)!);
     } else {
-      final at = RegExp(r'\s*@\s*[$€£]?\s*(\d+[.,]\d{2})\s*$')
+      final at = RegExp('\\s*@\\s*$_money\\s*(\\d+[.,]\\d{2,3})\\s*\$')
           .firstMatch(description);
       if (at != null) {
         unitPrice = _toDouble(at.group(1)!);
         description = description.substring(0, at.start);
       }
-      final leading = RegExp(r'^(\d{1,2})\s*[xX×]?\s+(.*[A-Za-z].*)$')
+      final leading = RegExp('^(\\d{1,2})\\s*[xX×]?\\s+(.*$_letter.*)\$')
+          .firstMatch(description);
+      final trailing = RegExp('^(.*$_letter.*?)\\s*[xX×]\\s*(\\d{1,2})\$')
           .firstMatch(description);
       if (leading != null) {
         quantity = int.parse(leading.group(1)!);
         description = leading.group(2)!;
+      } else if (trailing != null) {
+        description = trailing.group(1)!;
+        quantity = int.parse(trailing.group(2)!);
       }
     }
 
     if (quantity < 1) quantity = 1;
-    if (quantity > 1) unitPrice ??= ((total / quantity) * 100).round() / 100;
+    if (quantity > 1) unitPrice ??= ((total / quantity) * 1000).round() / 1000;
     return BillItem(
       id: id,
       description: _clean(description),
@@ -188,17 +307,8 @@ class ReceiptTextParser {
     );
   }
 
-  static double _parseAmount(RegExpMatch match) {
-    final value = _toDouble(
-      '${match.namedGroup('whole')}.${match.namedGroup('cents')}',
-    );
-    final negative =
-        match.namedGroup('minus') != null || match.namedGroup('trail') != null;
-    return negative ? -value : value;
-  }
-
   static double _toDouble(String text) {
-    final digits = text.replaceAll(RegExp(r"[^\d.,]"), '');
+    final digits = text.replaceAll(RegExp(r'[^\d.,]'), '');
     final lastSep = digits.lastIndexOf(RegExp(r'[.,]'));
     if (lastSep < 0) return double.parse(digits);
     final whole = digits.substring(0, lastSep).replaceAll(RegExp(r'[.,]'), '');
@@ -211,48 +321,145 @@ class ReceiptTextParser {
       .replaceAll(RegExp(r'^[\s\-:*#]+|[\s\-:*#]+$'), '')
       .trim();
 
-  static bool _hasLetters(String text) =>
-      RegExp(r'[A-Za-zÀ-ÿ]{2,}').hasMatch(text);
+  /// Lower case, with Arabic letter variants folded together (أ إ آ → ا,
+  /// ى → ي) and tatweel and vowel marks removed, so keywords match however
+  /// the receipt spells them.
+  static String _forMatching(String text) => text
+      .toLowerCase()
+      .replaceAll(RegExp('[أإآ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll(RegExp('[\u0640\u064B-\u0652]'), '');
 
-  static bool _isNoise(String text) => _noise.hasMatch(text.toLowerCase());
+  static bool _hasLetters(String text) => RegExp('$_letter{2,}').hasMatch(text);
+
+  static bool _isNoise(String text) => _noise.hasMatch(_forMatching(text));
+
+  /// A Latin or Arabic letter.
+  static const _letter = '[A-Za-zÀ-ÿ\u0621-\u064A]';
+
+  /// An optional currency sign before a unit price.
+  static const _money = r'[$€£]?';
 
   static const _currencyCodes = [
     'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'CHF', 'AED', 'SAR', 'QAR', //
-    'EGP', 'INR', 'SGD', 'HKD', 'MXN', 'SEK', 'NOK', 'DKK', 'TRY', 'ZAR',
+    'KWD', 'BHD', 'OMR', 'JOD', 'EGP', 'INR', 'SGD', 'HKD', 'MXN', 'SEK',
+    'NOK', 'DKK', 'TRY', 'ZAR', 'MAD', 'TND', 'LBP', 'IQD',
   ];
   static const _dollarCurrencies = [
     'USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN', //
   ];
+  static const _threeDecimalCurrencies = [
+    'KWD', 'BHD', 'OMR', 'JOD', 'TND', 'IQD', 'LYD', //
+  ];
 
-  /// A price at the end of a row: `12.50`, `$12.50`, `1,234.56`, `12,50 €`,
-  /// `-3.00`, `3.00-`, `12.50 A` (a tax code).
-  static final _amount = RegExp(
-    r'(?<minus>[-−])?(?:[$€£₹]\s*|(?:' +
-        _currencyCodes.join('|') +
-        r')\s+)?(?<![\d.,])(?<whole>\d{1,3}(?:[.,]\d{3})+|\d+)[.,](?<cents>\d{2})(?![\d.,])\s*(?:[$€£₹]|' +
-        _currencyCodes.join('|') +
-        r')?\s*(?<trail>-)?\s*(?:[A-Z*]{1,2})?\s*$',
-  );
+  /// Arabic currency abbreviations, e.g. "ر.س" or "د.إ".
+  static final _arabicCurrencies = [
+    for (final (letters, code) in const [
+      ('رس', 'SAR'),
+      ('دإ', 'AED'),
+      ('دا', 'AED'),
+      ('جم', 'EGP'),
+      ('دك', 'KWD'),
+      ('رق', 'QAR'),
+      ('رع', 'OMR'),
+      ('دب', 'BHD'),
+      ('دأ', 'JOD'),
+      ('لل', 'LBP'),
+      ('لس', 'SYP'),
+      ('دج', 'DZD'),
+      ('دم', 'MAD'),
+      ('دت', 'TND'),
+      ('دع', 'IQD'),
+      ('دل', 'LYD'),
+    ])
+      (
+        RegExp(
+          '(?<![\u0621-\u064A])${letters[0]}\\s?\\.\\s?${letters[1]}(?![\u0621-\u064A])',
+        ),
+        code,
+      ),
+  ];
 
+  // Keywords. Arabic ones are written in the folded form _forMatching gives,
+  // and without \b, which doesn't work for Arabic letters.
   static final _subtotal = RegExp(
-    r'sub\s*-?\s*total|net\s+total|sous[\s-]?total|zwischensumme|subtotale',
+    r'sub\s*-?\s*total|net\s+total|sous[\s-]?total|zwischensumme|subtotale|'
+    'فرعي|قبل الضريبه|قبل الضريبة',
   );
   static final _total = RegExp(
-    r'\b(grand\s+total|total|amount\s+due|balance\s+due|total\s+due|to\s+pay|summe|gesamt|totale|importe)\b',
+    r'\b(grand\s+total|total|amount\s+due|balance\s+due|total\s+due|to\s+pay|summe|gesamt|totale|importe)\b|'
+    'اجمالي|الاجمالي|المجموع|الصافي|المطلوب|المستحق',
   );
+  static final _inclusive = RegExp('incl|شامل|يشمل|متضمن');
   static final _tax = RegExp(
-    r'\b(tax|taxes|vat|gst|hst|pst|qst|mwst|ust|iva|tva)\b',
+    r'\b(tax|taxes|vat|gst|hst|pst|qst|mwst|ust|iva|tva)\b|'
+    'ضريبه|ضريبة|الضريبه|الضريبة|القيمه المضافه|القيمة المضافة',
   );
   static final _service = RegExp(
-    r'\b(service|svc|serv\.?\s*chg|gratuity|tip|tips|servizio|servicio|servi[cç]o|bedienung|trinkgeld|pourboire|propina|mancia)\b',
+    r'\b(service|svc|serv\.?\s*chg|gratuity|tip|tips|servizio|servicio|servi[cç]o|bedienung|trinkgeld|pourboire|propina|mancia)\b|'
+    'خدمه|خدمة|بقشيش|اكراميه|اكرامية',
   );
   static final _discount = RegExp(
-    r'\b(discount|disc|promo|coupon|voucher|reduction|rabatt|happy\s+hour)\b',
+    r'\b(discount|disc|promo|coupon|voucher|reduction|rabatt|happy\s+hour)\b|'
+    'خصم|الخصم|تخفيض',
   );
   static final _payment = RegExp(
-    r'\b(cash|change|card|visa|master\s*card|amex|debit|credit|tendered|paid|payment|rounding|apple\s+pay|auth|approval)\b',
+    r'\b(cash|change|card|visa|master\s*card|amex|debit|credit|tendered|paid|payment|rounding|apple\s+pay|auth|approval)\b|'
+    'نقدا|نقدي|نقد|الباقي|المتبقي|(?:^|\\s)مدي(?:\\s|\$)|فيزا|ماستر|بطاقه|بطاقة|شبكه|شبكة|المدفوع|مدفوع|الدفع',
   );
   static final _noise = RegExp(
-    r'\b(table|guests?|covers?|server|cashier|order|check|chk|invoice|receipt|tel|phone|www|thank)\b|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}:\d{2}',
+    r'\b(table|guests?|covers?|server|cashier|order|check|chk|invoice|receipt|tel|phone|www|thank)\b|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}:\d{2}|'
+    'طاوله|طاولة|فاتوره|فاتورة|رقم|التاريخ|الوقت|الكاشير|هاتف|جوال|شكرا|العنوان|سجل تجاري',
   );
+}
+
+/// A price found at one end of a row, and the text beside it.
+typedef _FoundAmount = ({double amount, String label});
+
+/// Regexes for a price at the end of a row (`Beer  12.50`) or, as Arabic
+/// receipts are laid out, at the start once the row is read left to right
+/// (`12.50  شاي`). Prices have 2 decimals, or 2–3 for dinars and rials.
+class _AmountPatterns {
+  _AmountPatterns._(int decimals) {
+    final cents = decimals == 3 ? r'\d{2,3}' : r'\d{2}';
+    final codes = ReceiptTextParser._currencyCodes.join('|');
+    // A currency sign, code or Arabic abbreviation (ر.س, د.إ, ريال, ...).
+    final currency =
+        '(?:[\$€£₹﷼]|(?:$codes)|[\u0621-\u064A]\\s?\\.\\s?[\u0621-\u064A]\\.?|ريال|درهم|دينار|جنيه)';
+    final number =
+        '(?<![\\d.,])(?<whole>\\d{1,3}(?:[.,]\\d{3})+|\\d+)[.,](?<cents>$cents)(?![\\d.,])';
+    final price =
+        '(?<minus>[-−])?(?:$currency\\s*)?$number\\s*(?:$currency)?\\s*(?<trail>-)?';
+    _atEnd = RegExp('$price\\s*(?:[A-Z*]{1,2})?\\s*\$');
+    _atStart = RegExp('^\\s*$price(?=\\s|\$)');
+  }
+
+  static final _cache = <int, _AmountPatterns>{};
+
+  static _AmountPatterns forDecimals(int decimals) =>
+      _cache.putIfAbsent(decimals, () => _AmountPatterns._(decimals));
+
+  late final RegExp _atEnd;
+  late final RegExp _atStart;
+
+  _FoundAmount? find(String row) {
+    final end = _atEnd.firstMatch(row);
+    if (end != null) {
+      return (amount: _value(end), label: row.substring(0, end.start).trim());
+    }
+    final start = _atStart.firstMatch(row);
+    if (start != null) {
+      return (amount: _value(start), label: row.substring(start.end).trim());
+    }
+    return null;
+  }
+
+  static double _value(RegExpMatch match) {
+    final value = ReceiptTextParser._toDouble(
+      '${match.namedGroup('whole')}.${match.namedGroup('cents')}',
+    );
+    final negative =
+        match.namedGroup('minus') != null || match.namedGroup('trail') != null;
+    return negative ? -value : value;
+  }
 }

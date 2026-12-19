@@ -140,7 +140,7 @@ void main() {
       expect((await scanner(jpeg)).source, ScanSource.ai);
     });
 
-    test('reads on the phone, with the reason, when AI is refused', () async {
+    test('reads on the phone when AI is refused', () async {
       final scanner = SmartScanner(
         ai: (_) async =>
             throw const ScanFailure('limit', reason: 'daily-limit'),
@@ -148,7 +148,6 @@ void main() {
       );
       final bill = await scanner(jpeg);
       expect(bill.source, ScanSource.onDevice);
-      expect(bill.scanNote, contains("today's AI scans"));
     });
 
     test(
@@ -156,7 +155,6 @@ void main() {
       () async {
         final bill = await SmartScanner(onDevice: onDevice)(jpeg);
         expect(bill.source, ScanSource.onDevice);
-        expect(bill.scanNote, isNull);
       },
     );
 

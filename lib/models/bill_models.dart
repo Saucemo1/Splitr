@@ -97,10 +97,6 @@ class ParsedBill {
   /// How the receipt was read.
   final ScanSource source;
 
-  /// Why AI scanning wasn't used, when [source] is [ScanSource.onDevice]
-  /// after an AI scan was refused or failed (for example the daily limit).
-  final String? scanNote;
-
   ParsedBill({
     required this.items,
     this.subtotal,
@@ -111,11 +107,10 @@ class ParsedBill {
     this.grandTotal,
     required this.currency,
     this.source = ScanSource.ai,
-    this.scanNote,
   });
 
   /// The same bill, marked as read on the phone.
-  ParsedBill readOnDevice({String? note}) => ParsedBill(
+  ParsedBill readOnDevice() => ParsedBill(
     items: items,
     subtotal: subtotal,
     discounts: discounts,
@@ -125,7 +120,6 @@ class ParsedBill {
     grandTotal: grandTotal,
     currency: currency,
     source: ScanSource.onDevice,
-    scanNote: note,
   );
 
   Map<String, dynamic> toJson() {
