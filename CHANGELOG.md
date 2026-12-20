@@ -5,7 +5,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
-- Live total in the camera: on iPhone XS / XR and later, the camera shows the receipt's total floating over the viewfinder, and whether the items add up to it, before the photo is taken. The photo takes itself with no button: at once when the items add up to the total and the phone isn't moving, after a short still moment otherwise. "Hold the phone steady" appears only when the gyroscope shows shaking keeps the photo from being taken.
+- Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
 - Requires iOS 16 or later.
