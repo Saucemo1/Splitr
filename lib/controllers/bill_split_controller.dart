@@ -8,8 +8,11 @@ import '../services/bill_processor.dart';
 import '../services/app_scanner.dart';
 import '../services/scan_failure.dart';
 import '../services/smart_scanner.dart';
+import '../services/on_device_scanner.dart';
 import '../theme/person_colors.dart';
-import '../widgets/upload_panel.dart';
+
+/// Where the receipt step is: nothing yet, reading a photo, or a bill to split.
+enum UploadState { idle, loading, ready }
 
 /// Reads a receipt image and returns the parsed bill.
 typedef BillScanner = ScanFunction;
@@ -280,6 +283,45 @@ class BillSplitController extends ChangeNotifier {
     _selectedForSumming.clear();
     _useBill(bill);
   }
+
+  /// Starts an empty bill to type in item by item, in the phone's currency.
+  void startManualBill() {
+    useScannedBill(
+      ParsedBill(
+        items: const [],
+        discounts: const [],
+        taxes: const [],
+        serviceCharges: const [],
+        otherCharges: const [],
+        currency: OnDeviceScanner.localCurrency(),
+        source: ScanSource.manual,
+      ),
+    );
+  }
+
+  /// Adds an item the scan missed, or one typed in.
+  void addItem(BillItem item) {
+    final bill = _parsedBill;
+    if (bill == null) return;
+    _parsedBill = ParsedBill(
+      items: [...bill.items, item],
+      subtotal: bill.subtotal,
+      discounts: bill.discounts,
+      taxes: bill.taxes,
+      serviceCharges: bill.serviceCharges,
+      otherCharges: bill.otherCharges,
+      grandTotal: bill.grandTotal,
+      currency: bill.currency,
+      source: bill.source,
+    );
+    _originalScannedItems = [..._originalScannedItems, item];
+    _itemAssignments[item.id] = <String>[];
+    _invalidate();
+    _recalculate();
+  }
+
+  /// A new id for an item the user adds.
+  String newItemId() => 'added_${DateTime.now().microsecondsSinceEpoch}';
 
   void _useBill(ParsedBill bill) {
     _parsedBill = bill;

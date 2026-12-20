@@ -5,10 +5,13 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- Type a bill in item by item, and add an item a scan missed ("Add item" under the items).
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
 - Requires iOS 16 or later.
+- A new first step: one large "Scan receipt" card for the automatic camera, with "From photos" and "Type it in" beside it, and a thin bar showing how far along the bill is. Once there's a bill, a short summary shows its item count and total. A photo being read stays large under a scanning sweep.
+- Swiping an item: the colour behind it has the card's rounded shape and says "Delete" or "Edit", and the phone ticks when letting go will act.
 
 ### Fixed
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.

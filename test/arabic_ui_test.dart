@@ -150,7 +150,7 @@ void main() {
         language: AppLanguage(deviceLanguage: () => 'en'),
       ),
     );
-    expect(find.text('Add Bill'), findsOneWidget);
+    expect(find.text('Split a bill'), findsOneWidget);
     final englishToggle = tester.getRect(find.text('العربية'));
 
     // Real file work must run outside the test's fake clock.
@@ -162,7 +162,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('إضافة الفاتورة'), findsOneWidget);
+    expect(find.text('فاتورتك'), findsOneWidget);
     expect(find.text('إضافة الأشخاص'), findsOneWidget);
     expect(find.text('20.70 ر.س'), findsWidgets);
     expect(

@@ -628,7 +628,7 @@ void main() {
         home: BillSplitterScreen(controller: controller, liveScanner: scanner),
       ),
     );
-    await tester.tap(find.byIcon(Icons.camera_alt).first);
+    await tester.tap(find.text('Scan receipt'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

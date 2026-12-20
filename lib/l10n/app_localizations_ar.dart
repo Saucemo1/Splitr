@@ -55,21 +55,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get startNewBill => 'فاتورة جديدة';
 
   @override
-  String get addBillStep => 'إضافة الفاتورة';
-
-  @override
-  String get upload => 'اختيار صورة';
-
-  @override
-  String get camera => 'الكاميرا';
-
-  @override
-  String get uploadPrompt => 'أضف الفاتورة للبدء';
-
-  @override
-  String get uploadHint => 'التقط صورة للفاتورة أو اخترها من مكتبة الصور';
-
-  @override
   String get readingReceipt => 'جارٍ قراءة الفاتورة…';
 
   @override
@@ -448,4 +433,66 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAction => 'حذف';
+
+  @override
+  String get splitABill => 'قسّم الفاتورة';
+
+  @override
+  String get scanPrompt => 'وجّه الكاميرا إلى الفاتورة. سنقرأ كل صنف.';
+
+  @override
+  String get scanReceipt => 'امسح الفاتورة';
+
+  @override
+  String get scanReceiptHint => 'ثبّتها أمام الكاميرا ويكتمل المسح تلقائيًا';
+
+  @override
+  String get fromPhotos => 'من الصور';
+
+  @override
+  String get typeItIn => 'إدخال يدوي';
+
+  @override
+  String get readingTitle => 'قراءة الفاتورة';
+
+  @override
+  String get readingHint => 'يستغرق ذلك ثانية أو ثانيتين.';
+
+  @override
+  String get yourReceipt => 'فاتورتك';
+
+  @override
+  String receiptItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صنف',
+      many: '$count صنفًا',
+      few: '$count أصناف',
+      two: 'صنفان',
+      one: 'صنف واحد',
+      zero: 'لا أصناف',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanned => 'ممسوحة';
+
+  @override
+  String get typedIn => 'مُدخلة يدويًا';
+
+  @override
+  String get scanAgain => 'مسح من جديد';
+
+  @override
+  String get addItem => 'إضافة صنف';
+
+  @override
+  String get manualBillEmpty => 'أضف أصناف الفاتورة واحدًا تلو الآخر.';
+
+  @override
+  String stepProgress(int step, int total) {
+    return 'الخطوة $step من $total';
+  }
 }

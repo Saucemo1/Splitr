@@ -179,36 +179,6 @@ abstract class AppLocalizations {
   /// **'Start a new bill'**
   String get startNewBill;
 
-  /// No description provided for @addBillStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Bill'**
-  String get addBillStep;
-
-  /// Pick a receipt photo from the photo library.
-  ///
-  /// In en, this message translates to:
-  /// **'Upload'**
-  String get upload;
-
-  /// No description provided for @camera.
-  ///
-  /// In en, this message translates to:
-  /// **'Camera'**
-  String get camera;
-
-  /// No description provided for @uploadPrompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Upload a bill to get started'**
-  String get uploadPrompt;
-
-  /// No description provided for @uploadHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Take a photo or select from gallery'**
-  String get uploadHint;
-
   /// No description provided for @readingReceipt.
   ///
   /// In en, this message translates to:
@@ -802,6 +772,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get deleteAction;
+
+  /// No description provided for @splitABill.
+  ///
+  /// In en, this message translates to:
+  /// **'Split a bill'**
+  String get splitABill;
+
+  /// No description provided for @scanPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the receipt. We will read every item.'**
+  String get scanPrompt;
+
+  /// No description provided for @scanReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan receipt'**
+  String get scanReceipt;
+
+  /// No description provided for @scanReceiptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold it up, it finishes by itself'**
+  String get scanReceiptHint;
+
+  /// No description provided for @fromPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'From photos'**
+  String get fromPhotos;
+
+  /// No description provided for @typeItIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it in'**
+  String get typeItIn;
+
+  /// No description provided for @readingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading receipt'**
+  String get readingTitle;
+
+  /// No description provided for @readingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This takes a second or two.'**
+  String get readingHint;
+
+  /// No description provided for @yourReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Your receipt'**
+  String get yourReceipt;
+
+  /// No description provided for @receiptItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String receiptItemCount(int count);
+
+  /// No description provided for @scanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned'**
+  String get scanned;
+
+  /// No description provided for @typedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed in'**
+  String get typedIn;
+
+  /// No description provided for @scanAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan again'**
+  String get scanAgain;
+
+  /// No description provided for @addItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add item'**
+  String get addItem;
+
+  /// No description provided for @manualBillEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add each item from the receipt.'**
+  String get manualBillEmpty;
+
+  /// No description provided for @stepProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {total}'**
+  String stepProgress(int step, int total);
 }
 
 class _AppLocalizationsDelegate

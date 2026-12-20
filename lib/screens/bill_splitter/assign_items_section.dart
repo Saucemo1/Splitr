@@ -23,7 +23,7 @@ class AssignItemsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bill = controller.parsedBill!;
+    final isManual = controller.parsedBill!.source == ScanSource.manual;
     final hint = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Column(
@@ -32,31 +32,78 @@ class AssignItemsSection extends StatelessWidget {
         const SizedBox(height: 40),
         SectionHeader(step: 3, title: context.l10n.assignStep),
         const SizedBox(height: 24),
-        if (controller.people.isEmpty && bill.items.isNotEmpty)
+        if (controller.people.isEmpty &&
+            controller.effectiveItems.isNotEmpty) ...[
           Center(
             child: Text(
               context.l10n.addPeopleFirst,
               style: TextStyle(color: hint),
             ),
-          )
-        else if (bill.items.isEmpty)
+          ),
+          if (isManual) const SizedBox(height: 16),
+        ] else if (controller.effectiveItems.isEmpty)
           Center(
             child: Text(
-              context.l10n.noItemsFound,
+              isManual
+                  ? context.l10n.manualBillEmpty
+                  : context.l10n.noItemsFound,
               style: TextStyle(color: hint),
+              textAlign: TextAlign.center,
             ),
-          )
-        else
+          ),
+        // A typed-in bill shows its items as they're added, people or not.
+        if (controller.people.isNotEmpty || isManual)
           for (final item in controller.effectiveItems)
             _ItemCard(
               key: ValueKey(item.id),
               controller: controller,
               item: item,
             ),
+        if (controller.people.isNotEmpty ||
+            isManual ||
+            controller.effectiveItems.isEmpty) ...[
+          const SizedBox(height: 4),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => showAddItemSheet(context, controller),
+              icon: const Icon(Icons.add),
+              label: Text(context.l10n.addItem),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         BillSummaryCard(controller: controller),
       ],
     );
   }
+}
+
+/// Opens the sheet for a new item (one the scan missed, or a typed-in bill's).
+void showAddItemSheet(BuildContext context, BillSplitController controller) {
+  final bill = controller.parsedBill;
+  if (bill == null) return;
+  final blank = BillItem(
+    id: controller.newItemId(),
+    description: '',
+    quantity: 1,
+    totalPrice: 0,
+  );
+  HapticFeedback.lightImpact();
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) => EditItemSheet(
+      item: blank,
+      originalItem: blank,
+      currency: bill.currency,
+      isNew: true,
+      onSave: (item) {
+        controller.addItem(item);
+        HapticFeedback.lightImpact();
+      },
+    ),
+  );
 }
 
 class _ItemCard extends StatelessWidget {

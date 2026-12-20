@@ -56,21 +56,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startNewBill => 'Start a new bill';
 
   @override
-  String get addBillStep => 'Add Bill';
-
-  @override
-  String get upload => 'Upload';
-
-  @override
-  String get camera => 'Camera';
-
-  @override
-  String get uploadPrompt => 'Upload a bill to get started';
-
-  @override
-  String get uploadHint => 'Take a photo or select from gallery';
-
-  @override
   String get readingReceipt => 'Reading the receipt…';
 
   @override
@@ -444,4 +429,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAction => 'Delete';
+
+  @override
+  String get splitABill => 'Split a bill';
+
+  @override
+  String get scanPrompt =>
+      'Point the camera at the receipt. We will read every item.';
+
+  @override
+  String get scanReceipt => 'Scan receipt';
+
+  @override
+  String get scanReceiptHint => 'Hold it up, it finishes by itself';
+
+  @override
+  String get fromPhotos => 'From photos';
+
+  @override
+  String get typeItIn => 'Type it in';
+
+  @override
+  String get readingTitle => 'Reading receipt';
+
+  @override
+  String get readingHint => 'This takes a second or two.';
+
+  @override
+  String get yourReceipt => 'Your receipt';
+
+  @override
+  String receiptItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scanned => 'Scanned';
+
+  @override
+  String get typedIn => 'Typed in';
+
+  @override
+  String get scanAgain => 'Scan again';
+
+  @override
+  String get addItem => 'Add item';
+
+  @override
+  String get manualBillEmpty => 'Add each item from the receipt.';
+
+  @override
+  String stepProgress(int step, int total) {
+    return 'Step $step of $total';
+  }
 }

@@ -82,6 +82,9 @@ enum ScanSource {
 
   /// By Apple Vision text recognition on the phone; less accurate.
   onDevice,
+
+  /// Typed in by the user, item by item.
+  manual,
 }
 
 class ParsedBill {

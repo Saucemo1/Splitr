@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/services/split_share_text.dart';
-import 'package:split_the_check/widgets/upload_panel.dart';
 
 import 'support/sample_bill.dart';
 

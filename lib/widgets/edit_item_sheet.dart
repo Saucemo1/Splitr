@@ -14,6 +14,10 @@ class EditItemSheet extends StatefulWidget {
   final ValueChanged<BillItem> onSave;
   final ValueChanged<BillItem>? onPreview; // New callback for real-time updates
 
+  /// Adding a new item rather than editing a scanned one: empty fields, no
+  /// "originally" hints, and "Add item" for the title and button.
+  final bool isNew;
+
   const EditItemSheet({
     super.key,
     required this.item,
@@ -21,6 +25,7 @@ class EditItemSheet extends StatefulWidget {
     required this.currency,
     required this.onSave,
     this.onPreview,
+    this.isNew = false,
   });
 
   @override
@@ -36,17 +41,18 @@ class _EditItemSheetState extends State<EditItemSheet> {
   void initState() {
     super.initState();
     _descriptionController = TextEditingController(
-      text: widget.originalItem.description,
+      text: widget.isNew ? '' : widget.originalItem.description,
     );
     _quantityController = TextEditingController(
       text: widget.originalItem.quantity.toString(),
     );
     _unitPriceController = TextEditingController(
-      text:
-          (widget.originalItem.unitPrice ??
-                  (widget.originalItem.totalPrice /
-                      widget.originalItem.quantity))
-              .toStringAsFixed(2),
+      text: widget.isNew
+          ? ''
+          : (widget.originalItem.unitPrice ??
+                    (widget.originalItem.totalPrice /
+                        widget.originalItem.quantity))
+                .toStringAsFixed(2),
     );
   }
 
@@ -116,7 +122,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
                 children: [
                   const SizedBox(width: 48), // Spacer to center the title
                   Text(
-                    context.l10n.editItem,
+                    widget.isNew ? context.l10n.addItem : context.l10n.editItem,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: Colors.black,
                       fontWeight: FontWeight.bold,
@@ -149,6 +155,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
                   ),
                   const SizedBox(height: 8),
                   TextField(
+                    autofocus: widget.isNew,
                     controller: _descriptionController,
                     decoration: InputDecoration(
                       hintText: context.l10n.itemDescriptionHint,
@@ -185,13 +192,16 @@ class _EditItemSheetState extends State<EditItemSheet> {
                   ),
                   const SizedBox(height: 8),
                   // Original Quantity
-                  Text(
-                    context.l10n.originalQuantity(widget.originalItem.quantity),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
+                  if (!widget.isNew)
+                    Text(
+                      context.l10n.originalQuantity(
+                        widget.originalItem.quantity,
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 20),
 
                   // Unit Price
@@ -225,20 +235,21 @@ class _EditItemSheetState extends State<EditItemSheet> {
                   ),
                   const SizedBox(height: 8),
                   // Original Unit Price
-                  Text(
-                    context.l10n.originalUnitPrice(
-                      BillProcessor.formatCurrency(
-                        widget.originalItem.unitPrice ??
-                            (widget.originalItem.totalPrice /
-                                widget.originalItem.quantity),
-                        widget.currency,
+                  if (!widget.isNew)
+                    Text(
+                      context.l10n.originalUnitPrice(
+                        BillProcessor.formatCurrency(
+                          widget.originalItem.unitPrice ??
+                              (widget.originalItem.totalPrice /
+                                  widget.originalItem.quantity),
+                          widget.currency,
+                        ),
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
                 ],
               ),
 
@@ -249,7 +260,11 @@ class _EditItemSheetState extends State<EditItemSheet> {
                 child: FilledButton.icon(
                   onPressed: _saveChanges,
                   icon: const Icon(Icons.check, size: 18),
-                  label: Text(context.l10n.saveChanges),
+                  label: Text(
+                    widget.isNew
+                        ? context.l10n.addItem
+                        : context.l10n.saveChanges,
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.orange,
                     foregroundColor: Colors.white,
