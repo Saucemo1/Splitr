@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../controllers/bill_split_controller.dart';
-import '../services/gemini_service.dart';
 import '../widgets/alert_message.dart';
 import 'bill_splitter/add_bill_section.dart';
 import 'bill_splitter/add_people_section.dart';
@@ -35,7 +34,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void dispose() {
     if (widget.controller == null) {
       _controller.dispose();
-      GeminiService.cleanup();
     }
     super.dispose();
   }

@@ -17,6 +17,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Scanning a new bill now resets everyone's totals straight away.
 
 ### Changed
+- Receipts are scanned with AI through the `scanReceipt` backend (App Check and anonymous sign-in); the app no longer calls Gemini directly or needs any AI key. Builds take Firebase settings instead of `GEMINI_API_KEY`.
 - Requires iOS 15 or later (was iOS 13), following the upgrade to Flutter 3.50.3.
 - Sharing a split now works on iPad (the share sheet needs an anchor there).
 - The Gemini API key is no longer stored in the source code.
@@ -25,6 +26,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - The bill summary uses plain words (Items, each charge, Total) and checks the items against the receipt's subtotal.
 
 ### Added
+- Free scanning on the phone with Apple Vision, used when AI scanning is off, refused (daily limit, no scans left) or fails. It reads English and Arabic receipts, including Arabic digits, right-to-left layouts and Gulf, Egyptian and other Arab currencies.
 - A bar at the bottom shows how much is not assigned yet, and turns green once everyone's shares add up to the total.
 - "Share with the group" sends everyone's amount and items in one message.
 - CI on every pull request and an automated TestFlight release workflow.

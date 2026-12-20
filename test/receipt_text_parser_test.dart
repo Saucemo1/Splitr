@@ -1,0 +1,371 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/services/receipt_text_parser.dart';
+
+/// Builds Vision-style lines from rows of [left text, right text]: each row
+/// becomes two boxes on the same line, like a name and its price.
+List<TextLine> receipt(List<List<String>> rows) {
+  final lines = <TextLine>[];
+  for (final (i, row) in rows.indexed) {
+    final top = 0.05 + i * 0.03;
+    // A slight tilt: the right column sits a little lower.
+    lines.add(TextLine(row[0], 0.05, top, 0.6, top + 0.02));
+    if (row.length > 1) {
+      lines.add(TextLine(row[1], 0.75, top + 0.004, 0.95, top + 0.024));
+    }
+  }
+  return lines;
+}
+
+ParsedBill parse(List<List<String>> rows, {String currency = 'USD'}) =>
+    ReceiptTextParser(
+      fallbackCurrency: currency,
+      random: Random(1),
+    ).parse(receipt(rows));
+
+void main() {
+  test('reads a typical restaurant receipt', () {
+    final bill = parse([
+      ['THE CORNER BISTRO'],
+      ['123 Main St'],
+      ['Table 4   Guests 2'],
+      ['03/14/2026 7:42 PM'],
+      ['2 Beer', r'$12.00'],
+      ['Burger', '15.50'],
+      ['Fries', '4.25'],
+      ['Subtotal', '31.75'],
+      ['Sales Tax 8%', '2.54'],
+      ['Total', r'$34.29'],
+      ['Visa ****1234', '34.29'],
+      ['Tip 18%', '6.17'],
+      ['Thank you!'],
+    ]);
+
+    expect(bill.items.map((i) => i.description), ['Beer', 'Burger', 'Fries']);
+    expect(bill.items.map((i) => i.totalPrice), [12.0, 15.5, 4.25]);
+    expect(bill.items.first.quantity, 2);
+    expect(bill.items.first.unitPrice, 6.0);
+    expect(bill.subtotal, 31.75);
+    expect(bill.taxes.single.amount, 2.54);
+    expect(bill.serviceCharges, isEmpty, reason: 'tip lines after the total');
+    expect(bill.grandTotal, 34.29);
+    expect(bill.currency, 'USD');
+    expect(bill.source, ScanSource.onDevice);
+  });
+
+  test('reads comma decimals, euro signs and a service charge', () {
+    final bill = parse([
+      ['Pizza Margherita', '12,50 €'],
+      ['Tiramisu', '6,00 €'],
+      ['Coperto', '2,00 €'],
+      ['Servizio 10%', '2,05 €'],
+      ['Totale', '22,55 €'],
+    ]);
+    expect(bill.items.map((i) => i.totalPrice), [12.5, 6.0, 2.0]);
+    expect(bill.serviceCharges.single.amount, 2.05);
+    expect(bill.grandTotal, 22.55);
+    expect(bill.currency, 'EUR');
+  });
+
+  test('reads thousands separators and quantity columns', () {
+    final bill = parse([
+      ['Wagyu   2   650.00', '1,300.00'],
+      ['Sake 3 x', '45.00'],
+      ['Total', '1,345.00'],
+    ]);
+    expect(bill.items.first.description, 'Wagyu');
+    expect(bill.items.first.quantity, 2);
+    expect(bill.items.first.unitPrice, 650.0);
+    expect(bill.items.first.totalPrice, 1300.0);
+    expect(bill.grandTotal, 1345.0);
+  });
+
+  test('"2 x Beer @ 5.00" gives a quantity and unit price', () {
+    final bill = parse([
+      ['2 x Beer @ 5.00', '10.00'],
+    ]);
+    final beer = bill.items.single;
+    expect((beer.description, beer.quantity, beer.unitPrice), ('Beer', 2, 5.0));
+  });
+
+  test('negative amounts and discount words become discounts', () {
+    final bill = parse([
+      ['Salad', '9.00'],
+      ['Happy hour', '-2.00'],
+      ['Loyalty discount', '1.00'],
+      ['Coupon', '3.00-'],
+      ['Total', '3.00'],
+    ]);
+    expect(bill.items.map((i) => i.description), ['Salad']);
+    expect(bill.discounts.map((d) => d.amount), [2.0, 1.0, 3.0]);
+  });
+
+  test('a dash between name and price is not a minus sign', () {
+    final bill = parse([
+      ['Coca-Cola - large', '3.50'],
+    ]);
+    expect(bill.items.single.totalPrice, 3.5);
+    expect(bill.discounts, isEmpty);
+  });
+
+  test('charges after the subtotal are not items', () {
+    final bill = parse([
+      ['Noodles', '11.00'],
+      ['Sub-total', '11.00'],
+      ['Delivery fee', '2.99'],
+      ['VAT 5%', '0.55'],
+      ['Amount due', '14.54'],
+    ]);
+    expect(bill.items.map((i) => i.description), ['Noodles']);
+    expect(bill.otherCharges.single.description, 'Delivery fee');
+    expect(bill.taxes.single.amount, 0.55);
+    expect(bill.grandTotal, 14.54);
+  });
+
+  test('"Total tax" is a tax, "Total incl. VAT" is the total', () {
+    final bill = parse([
+      ['Soup', '6.00'],
+      ['Total tax', '0.60'],
+      ['Total incl. VAT', '6.60'],
+    ]);
+    expect(bill.taxes.single.amount, 0.6);
+    expect(bill.grandTotal, 6.6);
+  });
+
+  test('a price that wrapped onto its own row joins the name above', () {
+    final bill = parse([
+      ['Grilled salmon with seasonal vegetables'],
+      ['', '24.00'],
+    ]);
+    expect(
+      bill.items.single.description,
+      'Grilled salmon with seasonal vegetables',
+    );
+  });
+
+  test('ignores payment lines, dates and rows without a price', () {
+    final bill = parse([
+      ['Order #5521', '1.00'],
+      ['12/03/2026 18:05'],
+      ['Tea', '3.00'],
+      ['Cash', '20.00'],
+      ['Change', '17.00'],
+    ]);
+    expect(bill.items.map((i) => i.description), ['Tea']);
+  });
+
+  test('a dollar sign uses the local dollar currency, else USD', () {
+    final rows = [
+      ['Coffee', r'$4.00'],
+    ];
+    expect(parse(rows, currency: 'CAD').currency, 'CAD');
+    expect(parse(rows, currency: 'EUR').currency, 'USD');
+    expect(
+      parse([
+        ['Coffee', '4.00'],
+      ], currency: 'GBP').currency,
+      'GBP',
+    );
+  });
+
+  test('a receipt with no prices gives no items', () {
+    expect(
+      parse([
+        ['Hello'],
+        ['World'],
+      ]).items,
+      isEmpty,
+    );
+  });
+
+  test('lines on the same row are joined left to right', () {
+    final rows = ReceiptTextParser.groupIntoRows([
+      const TextLine('9.00', 0.8, 0.101, 0.95, 0.121),
+      const TextLine('Salad', 0.05, 0.1, 0.3, 0.12),
+      const TextLine('Soup', 0.05, 0.2, 0.3, 0.22),
+    ]);
+    expect(rows, ['Salad  9.00', 'Soup']);
+  });
+
+  group('Arabic receipts', () {
+    /// Rows laid out right to left: the name on the right, the price on the
+    /// left, as Vision returns them for an Arabic receipt.
+    ParsedBill parseRtl(List<List<String>> rows, {String currency = 'USD'}) {
+      final lines = <TextLine>[];
+      for (final (i, row) in rows.indexed) {
+        final top = 0.05 + i * 0.04;
+        lines.add(TextLine(row[0], 0.45, top, 0.95, top + 0.03));
+        if (row.length > 1 && row[1].isNotEmpty) {
+          lines.add(TextLine(row[1], 0.05, top + 0.003, 0.35, top + 0.033));
+        }
+      }
+      return ReceiptTextParser(
+        fallbackCurrency: currency,
+        random: Random(1),
+      ).parse(lines);
+    }
+
+    test('reads a printed receipt with Arabic digits (Vision output)', () {
+      final bill = parseRtl([
+        ['مطعم الزيتون'],
+        ['٢ شاي', '١٠,٠٠'],
+        ['شاورما دجاج', '٢٥,٥٠'],
+        ['فلافل', '٨,٠٠'],
+        ['عصير برتقال', '١٢,٠٠'],
+        ['المجموع الفرعي', '٥٥,٥٠'],
+        ['ضريبة القيمة المضافة ١٥٪', '٨,٣٣'],
+        ['الإجمالي', '٦٣,٨٣ ر.س'],
+      ]);
+      expect(bill.items.map((i) => i.description), [
+        'شاي',
+        'شاورما دجاج',
+        'فلافل',
+        'عصير برتقال',
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [10.0, 25.5, 8.0, 12.0]);
+      expect(bill.items.first.quantity, 2);
+      expect(bill.items.first.unitPrice, 5.0);
+      expect(bill.subtotal, 55.5);
+      expect(bill.taxes.single.amount, 8.33);
+      expect(bill.grandTotal, 63.83);
+      expect(bill.currency, 'SAR');
+    });
+
+    test('copes with calligraphic and handwriting-style misreads', () {
+      // From Vision on the Farisi and Diwan Thuluth renders: mixed decimal
+      // signs, a currency stuck to the number, "الجبوع" for "المجموع".
+      final bill = parseRtl([
+        ['مطعمر الزيتون'],
+        ['٢ شاي', '١٠٫٠٠'],
+        ['شاورما دجاج', '٢٥,٥٠'],
+        ['فلاقل', '٨٫٠٠'],
+        ['عصير رتقال', '١٢,٠٠'],
+        ['الجبوع الفرعي', '٥٥٫٥٠'],
+        ['ضريبة القيمة المضافة ١٥٪', '٨,٣٣'],
+        ['الإجمالي', '٦٣,٨٣ر.س'],
+      ]);
+      expect(bill.items, hasLength(4));
+      expect(bill.items.fold(0.0, (sum, i) => sum + i.totalPrice), 55.5);
+      expect(bill.subtotal, 55.5);
+      expect(bill.grandTotal, 63.83);
+    });
+
+    test('a round Arabic five misread as a Latin zero (iOS Vision output)', () {
+      // Vision on the simulator read the subtotal "٥٥٫٥٠" as "00,00".
+      final bill = parseRtl([
+        ['٢ شاي', '١٠,٠٠'],
+        ['شاورما دجاج', '٢٥,٥٠'],
+        ['فلافل', '٨,٠٠'],
+        ['عصير رتقال', '١٢,٠٠'],
+        ['المجموع الفرعي', '00,00'],
+        ['ضريتة القيمة المضافة ١٥٪', '٨,٣٣'],
+        ['الإجمالي', '٦٣٫٨٣ ر.س'],
+      ]);
+      expect(bill.subtotal, 55.5);
+      expect(bill.taxes.single.amount, 8.33);
+      expect(bill.grandTotal, 63.83);
+    });
+
+    test('a misread total that adds up to nothing is left blank', () {
+      final bill = parseRtl([
+        ['شاي', '١٠,٠٠'],
+        ['الإجمالي', '00,00'],
+      ]);
+      expect(bill.grandTotal, isNull);
+    });
+
+    test('dot misreads in charge names are corrected', () {
+      final bill = parseRtl([
+        ['شاي', '١٠,٠٠'],
+        ['ضريتة القيمة المضافة ١٥٪', '١,٥٠'],
+        ['رسوم الحدمة', '١,٠٠'],
+        ['حصم', '٢,٠٠'],
+        ['الإجمالي', '١٠,٥٠'],
+      ]);
+      expect(bill.taxes.single.description, 'ضريبة القيمة المضافة 15%');
+      expect(bill.serviceCharges.single.description, 'رسوم الخدمة');
+      expect(bill.discounts.single.description, 'خصم');
+      expect(bill.grandTotal, 10.5);
+    });
+
+    test('a tax line with only a misread word is still a tax', () {
+      final bill = parseRtl([
+        ['شاي', '١٠,٠٠'],
+        ['ضريتة', '١,٥٠'],
+      ]);
+      expect(bill.items.map((i) => i.description), ['شاي']);
+      expect(bill.taxes.single.description, 'ضريبة');
+    });
+
+    test('item names are left as read', () {
+      expect(
+        parseRtl([
+          ['فلاقل', '٨,٠٠'],
+        ]).items.single.description,
+        'فلاقل',
+      );
+    });
+
+    test('a subtotal of zero is ignored', () {
+      final bill = parse([
+        ['Tea', '3.00'],
+        ['Subtotal', '0.00'],
+        ['Total', '3.00'],
+      ]);
+      expect(bill.subtotal, isNull);
+      expect(bill.grandTotal, 3.0);
+    });
+
+    test('three-decimal dinars, service and payment lines', () {
+      final bill = parseRtl([
+        ['مشاوي', '٤٫٢٥٠ د.ك'],
+        ['سلطة', '١٫٥٠٠'],
+        ['رسوم الخدمة', '٠٫٥٧٥'],
+        ['خصم', '٠٫٥٠٠'],
+        ['الإجمالي شامل الضريبة', '٥٫٨٢٥'],
+        ['نقداً', '١٠٫٠٠٠'],
+        ['الباقي', '٤٫١٧٥'],
+      ]);
+      expect(bill.currency, 'KWD');
+      expect(bill.items.map((i) => i.totalPrice), [4.25, 1.5]);
+      expect(bill.serviceCharges.single.amount, 0.575);
+      expect(bill.discounts.single.amount, 0.5);
+      expect(bill.grandTotal, 5.825);
+    });
+
+    test('Egyptian pounds, Persian digits and "× 2" after the name', () {
+      final bill = parseRtl([
+        ['كشري × ۲', '۹۰٫۰۰ ج.م'],
+        ['التاريخ ١٢/١٨/٢٠٢٦', '١٠,٠٠'],
+        ['المطلوب', '۹۰٫۰۰'],
+      ]);
+      expect(bill.currency, 'EGP');
+      final item = bill.items.single;
+      expect(
+        (item.description, item.quantity, item.totalPrice),
+        ('كشري', 2, 90.0),
+      );
+      expect(bill.grandTotal, 90.0);
+    });
+
+    test('"ريال" alone uses the local riyal, else SAR', () {
+      final rows = [
+        ['قهوة', '١٥٫٠٠ ريال'],
+      ];
+      expect(parseRtl(rows, currency: 'QAR').currency, 'QAR');
+      expect(parseRtl(rows, currency: 'USD').currency, 'SAR');
+    });
+
+    test('three decimals are only read for dinar and rial receipts', () {
+      expect(
+        parse([
+          ['Steak', '1,500'],
+          ['Salad', '9.00'],
+        ]).items.map((i) => i.description),
+        ['Salad'],
+      );
+    });
+  });
+}
