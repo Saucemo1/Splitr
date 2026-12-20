@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
@@ -20,7 +22,7 @@ void showUndoSnackBar(
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 5),
         action: SnackBarAction(
-          label: 'Undo',
+          label: context.l10n.undo,
           onPressed: () => controller.restore(snapshot),
         ),
       ),

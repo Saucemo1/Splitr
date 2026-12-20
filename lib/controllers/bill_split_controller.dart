@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
 import '../services/app_scanner.dart';
+import '../services/scan_failure.dart';
 import '../services/smart_scanner.dart';
 import '../theme/person_colors.dart';
 import '../widgets/upload_panel.dart';
@@ -68,6 +69,7 @@ class BillSplitController extends ChangeNotifier {
 
   File? _imageFile;
   String? _error;
+  String? _errorReason;
   UploadState _uploadState = UploadState.idle;
 
   ParsedBill? _parsedBill;
@@ -95,6 +97,10 @@ class BillSplitController extends ChangeNotifier {
 
   File? get imageFile => _imageFile;
   String? get error => _error;
+
+  /// Why [error] happened, such as 'no-items' or 'network', so the screen
+  /// can say it in the app's language. Null for errors without a reason.
+  String? get errorReason => _errorReason;
   UploadState get uploadState => _uploadState;
   bool get isScanning => _uploadState == UploadState.loading;
   ParsedBill? get parsedBill => _parsedBill;
@@ -225,6 +231,7 @@ class BillSplitController extends ChangeNotifier {
     _imageFile = file;
     _parsedBill = null;
     _error = null;
+    _errorReason = null;
     _selectedForSumming.clear();
     _uploadState = UploadState.idle;
     notifyListeners();
@@ -239,12 +246,14 @@ class BillSplitController extends ChangeNotifier {
   Future<void> scan(File file) async {
     if (!file.existsSync()) {
       _error = 'No file provided for scanning.';
+      _errorReason = 'no-file';
       notifyListeners();
       return;
     }
 
     _uploadState = UploadState.loading;
     _error = null;
+    _errorReason = null;
     _parsedBill = null;
     _clearAssignments();
     _selectedForSumming.clear();
@@ -262,6 +271,7 @@ class BillSplitController extends ChangeNotifier {
       _recalculate();
     } catch (error) {
       _error = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      _errorReason = error is ScanFailure ? error.reason : null;
       _uploadState = UploadState.idle;
       notifyListeners();
     }
@@ -270,6 +280,7 @@ class BillSplitController extends ChangeNotifier {
   void cancelScanning() {
     _uploadState = UploadState.idle;
     _error = null;
+    _errorReason = null;
     _parsedBill = null;
     _imageFile = null;
     _clearAssignments();
@@ -279,13 +290,15 @@ class BillSplitController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void showError(String message) {
+  void showError(String message, {String? reason}) {
     _error = message;
+    _errorReason = reason;
     notifyListeners();
   }
 
   void dismissError() {
     _error = null;
+    _errorReason = null;
     notifyListeners();
   }
 
@@ -585,6 +598,7 @@ class BillSplitController extends ChangeNotifier {
     _selectedForSumming.clear();
     _summedTotal = null;
     _error = null;
+    _errorReason = null;
     _addPersonError = null;
     _editedItems.clear();
     _deletedItems.clear();

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,21 +28,21 @@ class AddBillSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionHeader(step: 1, title: 'Add Bill'),
+            SectionHeader(step: 1, title: context.l10n.addBillStep),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _ImagePickerButton(
                   icon: Icons.upload_file,
-                  label: 'Upload',
+                  label: context.l10n.upload,
                   enabled: !controller.isScanning,
                   onPressed: () => onPickImage(ImageSource.gallery),
                 ),
                 const SizedBox(width: 12),
                 _ImagePickerButton(
                   icon: Icons.camera_alt,
-                  label: 'Camera',
+                  label: context.l10n.camera,
                   enabled: !controller.isScanning,
                   onPressed: () => onPickImage(ImageSource.camera),
                 ),

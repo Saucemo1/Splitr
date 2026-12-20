@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -161,7 +163,7 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
             children: [
               const SizedBox(width: 48), // Spacer to center the title
               Text(
-                'Assign Units',
+                context.l10n.assignUnits,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: Colors.black,
                   fontWeight: FontWeight.bold,
@@ -183,7 +185,7 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Unassigned: $remainingUnits / ${widget.item.quantity}',
+            context.l10n.unassignedUnits(remainingUnits, widget.item.quantity),
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 14,
@@ -192,7 +194,7 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
           if (remainingUnits > 0) ...[
             const SizedBox(height: 4),
             Text(
-              'Remaining to assign: $remainingUnits units',
+              context.l10n.remainingUnits(remainingUnits),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.primary,
                 fontSize: 12,
@@ -202,7 +204,7 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
           ] else ...[
             const SizedBox(height: 4),
             Text(
-              'All units assigned!',
+              context.l10n.allUnitsAssigned,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
                 fontSize: 12,
@@ -333,7 +335,7 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
             child: FilledButton.icon(
               onPressed: handleAssign,
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('Assign'),
+              label: Text(context.l10n.assign),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(

@@ -1,3 +1,6 @@
+import '../services/receipt_text_parser.dart';
+import '../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/bill_models.dart';
@@ -58,8 +61,9 @@ class _EditItemSheetState extends State<EditItemSheet> {
   void _previewChanges() {
     if (widget.onPreview != null) {
       final description = _descriptionController.text.trim();
-      final quantity = int.tryParse(_quantityController.text) ?? 0;
-      final unitPrice = double.tryParse(_unitPriceController.text) ?? 0.0;
+      final quantity = int.tryParse(_number(_quantityController.text)) ?? 0;
+      final unitPrice =
+          double.tryParse(_number(_unitPriceController.text)) ?? 0.0;
       final totalPrice = quantity * unitPrice; // Calculate total automatically
 
       // Be more lenient - allow updates even with partial data
@@ -112,7 +116,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
                 children: [
                   const SizedBox(width: 48), // Spacer to center the title
                   Text(
-                    'Edit Item',
+                    context.l10n.editItem,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: Colors.black,
                       fontWeight: FontWeight.bold,
@@ -140,15 +144,15 @@ class _EditItemSheetState extends State<EditItemSheet> {
                 children: [
                   // Description
                   Text(
-                    'Item Description',
+                    context.l10n.itemDescription,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _descriptionController,
-                    decoration: const InputDecoration(
-                      hintText: 'Enter item description',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.itemDescriptionHint,
+                      border: const OutlineInputBorder(),
                     ),
                     maxLines: 2,
                     textInputAction: TextInputAction.next,
@@ -159,15 +163,15 @@ class _EditItemSheetState extends State<EditItemSheet> {
 
                   // Quantity
                   Text(
-                    'Quantity',
+                    context.l10n.quantity,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _quantityController,
-                    decoration: const InputDecoration(
-                      hintText: 'Enter quantity',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.quantityHint,
+                      border: const OutlineInputBorder(),
                     ),
                     keyboardType: TextInputType.number,
                     textInputAction: TextInputAction.next,
@@ -182,7 +186,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
                   const SizedBox(height: 8),
                   // Original Quantity
                   Text(
-                    'Original Quantity: ${widget.originalItem.quantity}',
+                    context.l10n.originalQuantity(widget.originalItem.quantity),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontStyle: FontStyle.italic,
@@ -192,15 +196,17 @@ class _EditItemSheetState extends State<EditItemSheet> {
 
                   // Unit Price
                   Text(
-                    'Unit Price (${widget.currency})',
+                    context.l10n.unitPrice(
+                      BillProcessor.currencyLabel(widget.currency),
+                    ),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _unitPriceController,
-                    decoration: const InputDecoration(
-                      hintText: 'Enter unit price',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.unitPriceHint,
+                      border: const OutlineInputBorder(),
                     ),
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -220,7 +226,14 @@ class _EditItemSheetState extends State<EditItemSheet> {
                   const SizedBox(height: 8),
                   // Original Unit Price
                   Text(
-                    'Original Unit Price: ${BillProcessor.formatCurrency(widget.originalItem.unitPrice ?? (widget.originalItem.totalPrice / widget.originalItem.quantity), widget.currency)}',
+                    context.l10n.originalUnitPrice(
+                      BillProcessor.formatCurrency(
+                        widget.originalItem.unitPrice ??
+                            (widget.originalItem.totalPrice /
+                                widget.originalItem.quantity),
+                        widget.currency,
+                      ),
+                    ),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontStyle: FontStyle.italic,
@@ -236,7 +249,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
                 child: FilledButton.icon(
                   onPressed: _saveChanges,
                   icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Save Changes'),
+                  label: Text(context.l10n.saveChanges),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.orange,
                     foregroundColor: Colors.white,
@@ -256,16 +269,14 @@ class _EditItemSheetState extends State<EditItemSheet> {
 
   void _saveChanges() {
     final description = _descriptionController.text.trim();
-    final quantity = int.tryParse(_quantityController.text) ?? 0;
-    final unitPrice = double.tryParse(_unitPriceController.text) ?? 0.0;
+    final quantity = int.tryParse(_number(_quantityController.text)) ?? 0;
+    final unitPrice =
+        double.tryParse(_number(_unitPriceController.text)) ?? 0.0;
     final totalPrice = quantity * unitPrice; // Calculate total automatically
 
     if (description.isEmpty || quantity <= 0 || unitPrice <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please fill in all fields with valid values'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.invalidFields)));
       return;
     }
 
@@ -282,3 +293,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
     Navigator.pop(context);
   }
 }
+
+/// Typed numbers with Arabic digits or the Arabic decimal sign (٥٫٥٠), as
+/// the iOS number pad gives in Arabic, read as 5.50.
+String _number(String text) => ReceiptTextParser.normalizeDigits(text).trim();

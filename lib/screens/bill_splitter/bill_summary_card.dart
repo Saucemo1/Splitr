@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
@@ -35,12 +37,16 @@ class BillSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bill total',
+            context.l10n.billTotal,
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(color: colors.primary),
           ),
           const SizedBox(height: 16),
-          _SummaryRow('Items', money(totals.itemsTotal), isOrange: hasEdits),
+          _SummaryRow(
+            context.l10n.items,
+            money(totals.itemsTotal),
+            isOrange: hasEdits,
+          ),
           for (final d in bill.discounts)
             _SummaryRow(
               d.description,
@@ -52,7 +58,7 @@ class BillSummaryCard extends StatelessWidget {
           ...chargeRows(bill.otherCharges),
           const Divider(),
           _SummaryRow(
-            'Total',
+            context.l10n.total,
             money(totals.grandTotal),
             isTotal: true,
             isOrange: hasEdits,
@@ -90,30 +96,29 @@ class _ReceiptCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final difference = ((itemsTotal - receiptSubtotal) * 100).round() / 100;
 
     final (IconData icon, Color color, String text) = switch (difference) {
       0.0 => (
         Icons.check_circle_outline,
         Colors.green.shade700,
-        'Items match the receipt',
+        l10n.itemsMatchReceipt,
       ),
       _ when hasEdits => (
         Icons.edit_outlined,
         colors.onSurfaceVariant,
-        'Edited · the receipt said ${money(receiptSubtotal)} for items',
+        l10n.editedReceiptSaid(money(receiptSubtotal)),
       ),
       < 0 => (
         Icons.info_outline,
         Colors.orange.shade800,
-        'Items are ${money(-difference)} less than the receipt '
-            '(${money(receiptSubtotal)}). An item may be missing.',
+        l10n.itemsLessThanReceipt(money(-difference), money(receiptSubtotal)),
       ),
       _ => (
         Icons.info_outline,
         Colors.orange.shade800,
-        'Items are ${money(difference)} more than the receipt '
-            '(${money(receiptSubtotal)}). Check for a misread price.',
+        l10n.itemsMoreThanReceipt(money(difference), money(receiptSubtotal)),
       ),
     };
 
@@ -162,10 +167,13 @@ class _SummaryRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(fontWeight: weight, color: colors.onSurface),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(fontWeight: weight, color: colors.onSurface),
+            ),
           ),
+          const SizedBox(width: 12),
           Text(
             value,
             style: TextStyle(fontWeight: weight, color: valueColor),

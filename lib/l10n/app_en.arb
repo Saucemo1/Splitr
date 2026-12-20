@@ -1,0 +1,354 @@
+{
+  "@@locale": "en",
+  "switchLanguage": "العربية",
+  "@switchLanguage": {
+    "description": "Language toggle in the top bar; shows the language it switches to."
+  },
+  "switchLanguageLabel": "Switch to Arabic",
+  "appErrorMessage": "Something went wrong.\nPlease restart the app.",
+  "restart": "Restart",
+  "couldNotOpenImage": "Could not open that image. Please try another one.",
+  "cameraPermissionTitle": "Camera Permission Required",
+  "cameraPermissionBody": "To take photos of bills, please allow camera access in Settings.",
+  "cancel": "Cancel",
+  "openSettings": "Open Settings",
+  "newBillTitle": "Start a new bill?",
+  "newBillBody": "This clears the receipt, the people and everything assigned.",
+  "keepBill": "Keep this bill",
+  "startOver": "Start over",
+  "startNewBill": "Start a new bill",
+  "addBillStep": "Add Bill",
+  "upload": "Upload",
+  "@upload": {
+    "description": "Pick a receipt photo from the photo library."
+  },
+  "camera": "Camera",
+  "uploadPrompt": "Upload a bill to get started",
+  "uploadHint": "Take a photo or select from gallery",
+  "readingReceipt": "Reading the receipt…",
+  "retry": "Retry",
+  "@retry": {
+    "description": "Scan the same receipt again."
+  },
+  "tryAgain": "Try Again",
+  "errorNoFile": "No file provided for scanning.",
+  "errorUnsupported": "Scanning on the phone isn't available on this device.",
+  "errorUnreadable": "Couldn't read that receipt. Try a sharper, well-lit photo.",
+  "errorNoItems": "Couldn't find any items on that receipt. Try a flat, well-lit photo with the prices in view.",
+  "errorNetwork": "Couldn't reach the scanner. Check your connection and try again.",
+  "errorGeneric": "Something went wrong. Please try again.",
+  "addPeopleStep": "Add People",
+  "@addPeopleStep": {
+    "description": "Step 2 title: add the people sharing the bill."
+  },
+  "personNameHint": "Enter person's name",
+  "duplicateName": "A person with this name already exists.",
+  "removedPerson": "Removed {name}",
+  "@removedPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removePersonLabel": "Remove {name}",
+  "@removePersonLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Undo",
+  "assignStep": "Assign Items",
+  "@assignStep": {
+    "description": "Step 3 title: who ordered what."
+  },
+  "addPeopleFirst": "Add people to start assigning items.",
+  "noItemsFound": "No items were found in the bill.",
+  "deletedItem": "Deleted {item}",
+  "@deletedItem": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "assignToEveryone": "Assign {item} to everyone",
+  "@assignToEveryone": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "unassignEveryone": "Unassign everyone from {item}",
+  "@unassignEveryone": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "personUnits": "{name}, {count} of {total}",
+  "@personUnits": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "quantityTimesPrice": "{quantity} x {price}",
+  "@quantityTimesPrice": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "edited": "EDITED",
+  "longPressTip": "Long press to assign units.",
+  "billTotal": "Bill total",
+  "items": "Items",
+  "total": "Total",
+  "itemsMatchReceipt": "Items match the receipt",
+  "editedReceiptSaid": "Edited · the receipt said {amount} for items",
+  "@editedReceiptSaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "itemsLessThanReceipt": "Items are {difference} less than the receipt ({subtotal}). An item may be missing.",
+  "@itemsLessThanReceipt": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      },
+      "subtotal": {
+        "type": "String"
+      }
+    }
+  },
+  "itemsMoreThanReceipt": "Items are {difference} more than the receipt ({subtotal}). Check for a misread price.",
+  "@itemsMoreThanReceipt": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      },
+      "subtotal": {
+        "type": "String"
+      }
+    }
+  },
+  "everythingCovered": "Everything is covered",
+  "notAssignedYet": "{amount} not assigned yet",
+  "@notAssignedYet": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sharesAddUp": "Everyone's shares add up to {total}",
+  "@sharesAddUp": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "ofTotal": "of {total}",
+  "@ofTotal": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "itemsLeftOfTotal": "{count, plural, =1{1 item left} other{{count} items left}} · of {total}",
+  "@itemsLeftOfTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "resultsStep": "Split Results",
+  "shareWithGroup": "Share with the group",
+  "ourBill": "Our bill",
+  "hideSummary": "Hide Summary",
+  "viewSummary": "View Summary",
+  "assignedItems": "Assigned Items",
+  "feesAndCharges": "Fees & Charges",
+  "tax": "Tax",
+  "serviceFee": "Service Fee",
+  "otherCharges": "Other Charges",
+  "discount": "Discount",
+  "shareDetails": "Share Details",
+  "shareSubject": "Bill Split Details - {name}",
+  "@shareSubject": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingAssignedYet": "Nothing assigned yet",
+  "@nothingAssignedYet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingAssignedBody": "They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.",
+  "selectPeopleCombined": "Select People for Combined Total",
+  "done": "Done",
+  "clearAll": "Clear All",
+  "combinedTotal": "Combined total",
+  "combinedTotalValue": "{amount}, {selected} of {total} people selected",
+  "@combinedTotalValue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "selectedOfTotal": "{selected} of {total}",
+  "@selectedOfTotal": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "editItem": "Edit Item",
+  "itemDescription": "Item Description",
+  "itemDescriptionHint": "Enter item description",
+  "quantity": "Quantity",
+  "quantityHint": "Enter quantity",
+  "originalQuantity": "Original Quantity: {quantity}",
+  "@originalQuantity": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "unitPrice": "Unit Price ({currency})",
+  "@unitPrice": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "unitPriceHint": "Enter unit price",
+  "originalUnitPrice": "Original Unit Price: {price}",
+  "@originalUnitPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "saveChanges": "Save Changes",
+  "invalidFields": "Please fill in all fields with valid values",
+  "assignUnits": "Assign Units",
+  "unassignedUnits": "Unassigned: {remaining} / {total}",
+  "@unassignedUnits": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "remainingUnits": "{count, plural, other{Remaining to assign: {count} units}}",
+  "@remainingUnits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allUnitsAssigned": "All units assigned!",
+  "assign": "Assign",
+  "shareHeader": "💰 Bill Split Details for {name}",
+  "@shareHeader": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareTotalAmount": "💵 Total Amount: {amount}",
+  "@shareTotalAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shareAssignedItems": "📋 Assigned Items:",
+  "shareSharedItems": "🤝 Shared Items:",
+  "shareFees": "💸 Fees & Charges:",
+  "shareBreakdown": "📊 Breakdown:",
+  "shareItemsValue": "Items Value",
+  "shareSharedCosts": "Shared Costs",
+  "shareFooter": "Generated by Splitr 📱",
+  "quantitySuffix": "{quantity}x",
+  "@quantitySuffix": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      }
+    }
+  },
+  "groupOurBill": "🧾 Our bill: {amount}",
+  "@groupOurBill": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupNotAssigned": "Not assigned yet: {amount}",
+  "@groupNotAssigned": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFooter": "Includes each person's share of tax and service. Split with Splitr",
+  "listSeparator": ", ",
+  "@listSeparator": {
+    "description": "Between items in a list."
+  }
+}

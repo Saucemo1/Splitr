@@ -249,7 +249,7 @@ class AppChip extends StatelessWidget {
                       if (label
                           .isNotEmpty) // Only add right padding if there's text
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsetsDirectional.only(end: 8),
                           child: leading!,
                         )
                       else

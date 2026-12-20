@@ -29,6 +29,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Free scanning on the phone with Apple Vision, used when AI scanning is off, refused (daily limit, no scans left) or fails. It reads English and Arabic receipts, including Arabic digits, right-to-left layouts and Gulf, Egyptian and other Arab currencies.
 - A bar at the bottom shows how much is not assigned yet, and turns green once everyone's shares add up to the total.
 - "Share with the group" sends everyone's amount and items in one message.
+- Arabic interface: the app switches to Arabic, right to left, when it scans an Arabic receipt (or when the phone is in Arabic), with a one-tap English/العربية toggle at the top. Everyday wording (الحساب، الأصناف، مَن طلب ماذا؟), proper Arabic plurals, amounts written as 14.50 ر.س, and the group message in Arabic too.
+- Kuwaiti, Bahraini, Omani, Jordanian, Tunisian, Iraqi and Libyan amounts show three decimals.
 - CI on every pull request and an automated TestFlight release workflow.
 - Backend for receipt scanning (`scanReceipt` Cloud Function): no API key in the app, App Check, per-user limits and prepaid scan credits. Not used by the app yet.
 

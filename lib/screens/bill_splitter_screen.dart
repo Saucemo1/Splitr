@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../controllers/bill_split_controller.dart';
+import '../l10n/l10n.dart';
+import '../models/bill_models.dart';
+import '../services/app_language.dart';
 import '../widgets/alert_message.dart';
 import 'bill_splitter/add_bill_section.dart';
 import 'bill_splitter/add_people_section.dart';
@@ -29,9 +32,26 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   late final BillSplitController _controller =
       widget.controller ?? BillSplitController();
   final _imagePicker = ImagePicker();
+  ParsedBill? _lastBill;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_reportNewBill);
+  }
+
+  /// Tells the app's language about each newly scanned receipt, so an
+  /// Arabic receipt switches the app to Arabic.
+  void _reportNewBill() {
+    final bill = _controller.parsedBill;
+    if (!mounted || bill == null || identical(bill, _lastBill)) return;
+    _lastBill = bill;
+    AppLanguageScope.read(context)?.receiptScanned(bill);
+  }
 
   @override
   void dispose() {
+    _controller.removeListener(_reportNewBill);
     if (widget.controller == null) {
       _controller.dispose();
     }
@@ -54,6 +74,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       } else {
         _controller.showError(
           'Could not open that image. Please try another one.',
+          reason: 'image-unreadable',
         );
       }
     }
@@ -64,22 +85,22 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Camera Permission Required'),
-        content: const Text(
-          'To take photos of bills, please allow camera access in Settings.',
-          style: TextStyle(fontSize: 16),
+        title: Text(context.l10n.cameraPermissionTitle),
+        content: Text(
+          context.l10n.cameraPermissionBody,
+          style: const TextStyle(fontSize: 16),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
               openAppSettings();
             },
-            child: const Text('Open Settings'),
+            child: Text(context.l10n.openSettings),
           ),
         ],
       ),
@@ -91,21 +112,19 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Start a new bill?'),
-        content: const Text(
-          'This clears the receipt, the people and everything assigned.',
-        ),
+        title: Text(context.l10n.newBillTitle),
+        content: Text(context.l10n.newBillBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep this bill'),
+            child: Text(context.l10n.keepBill),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
-            child: const Text('Start over'),
+            child: Text(context.l10n.startOver),
           ),
         ],
       ),
@@ -135,6 +154,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         elevation: 0,
         backgroundColor: Colors.transparent,
         foregroundColor: colors.onSurface,
+        actions: [_LanguageToggle()],
       ),
       body: SafeArea(
         child: GestureDetector(
@@ -163,7 +183,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       children: [
         if (error != null)
           AlertMessage(
-            message: error,
+            message: _errorMessage(
+              context.l10n,
+              _controller.errorReason,
+              error,
+            ),
             type: AlertType.error,
             onDismiss: _controller.dismissError,
             onRetry: _controller.imageFile != null
@@ -187,11 +211,48 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                 backgroundColor: colors.error,
                 foregroundColor: colors.onError,
               ),
-              child: const Text('Start a new bill'),
+              child: Text(context.l10n.startNewBill),
             ),
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The error in the app's language; an error with no known reason keeps
+/// its own English text in English, and gets a general one in Arabic.
+String _errorMessage(AppLocalizations l10n, String? reason, String message) {
+  return switch (reason) {
+    'no-file' => l10n.errorNoFile,
+    'image-unreadable' => l10n.couldNotOpenImage,
+    'unsupported' => l10n.errorUnsupported,
+    'on-device-failed' || 'scan-failed' => l10n.errorUnreadable,
+    'no-items' => l10n.errorNoItems,
+    'network' => l10n.errorNetwork,
+    _ when l10n.localeName == 'en' => message,
+    _ => l10n.errorGeneric,
+  };
+}
+
+/// Switches between English and Arabic. Shows the language it switches to,
+/// written in that language, as iOS does.
+class _LanguageToggle extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final language = AppLanguageScope.maybeOf(context);
+    if (language == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Semantics(
+        label: context.l10n.switchLanguageLabel,
+        button: true,
+        excludeSemantics: true,
+        child: TextButton(
+          onPressed: language.toggle,
+          child: Text(context.l10n.switchLanguage),
+        ),
+      ),
     );
   }
 }
