@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -187,6 +188,104 @@ void main() {
       const TextLine('Soup', 0.05, 0.2, 0.3, 0.22),
     ]);
     expect(rows, ['Salad  9.00', 'Soup']);
+  });
+
+  group('an Egyptian receipt whose "الاجمالي" is the amount before VAT', () {
+    // Real Vision lines from one photo: a total, unit price, quantity and
+    // name per row; "الاجمالي" 1080.00, then VAT 151.20 and the final
+    // "المجموع النهائي" 1231.20. Each run of Vision misread it differently:
+    // a total read as "00.00", a unit price as "0.00", a dropped quantity,
+    // "المجمو ع" split in two.
+    List<TextLine> visionLines(String file) => [
+      for (final row in File('test/fixtures/$file').readAsLinesSync())
+        if (row.split('\t') case [final box, final text])
+          switch (box.split(' ').map(double.parse).toList()) {
+            [final l, final t, final r, final b] => TextLine(text, l, t, r, b),
+            _ => throw FormatException(row),
+          },
+    ];
+
+    for (final (file, source) in const [
+      ('egypt_vat_receipt_vision.tsv', 'macOS, Arabic and English'),
+      ('egypt_vat_receipt_vision_auto.tsv', 'macOS, language detection'),
+      ('egypt_vat_receipt_vision_sim.tsv', 'iOS simulator'),
+    ]) {
+      test('Vision output from $source', () {
+        final bill = ReceiptTextParser(
+          fallbackCurrency: 'EGP',
+          random: Random(1),
+        ).parse(visionLines(file));
+
+        expect(bill.items.map((i) => i.totalPrice), [
+          55.0, 45.0, 40.0, 100.0, 90.0, 180.0, 55.0, //
+          120.0, 50.0, 55.0, 120.0, 90.0, 80.0,
+        ]);
+        expect(bill.items.map((i) => i.quantity), [
+          1, 1, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, //
+        ]);
+        expect(bill.items[8].unitPrice, 10.0);
+        // A "3" that starts the name is not a quantity, and no prices are
+        // left in the names.
+        expect(bill.items[1].description, '3 عدد فلافل محشية');
+        expect(bill.items[3].description, 'بطاطس فارم-رسط');
+        expect(bill.items[11].description, 'كريمة بالحلارة');
+        for (final item in bill.items) {
+          expect(item.description, isNot(matches(RegExp(r'\d+\.\d{2}'))));
+        }
+
+        expect(bill.subtotal, 1080.0);
+        expect(bill.taxes.single.amount, 151.2);
+        expect(bill.discounts, isEmpty);
+        expect(bill.grandTotal, 1231.2);
+        expect(bill.currency, 'EGP');
+      });
+    }
+
+    test('a name printed slightly below its prices stays on their row', () {
+      // From the iOS simulator: the name's middle (0.7005) is just below
+      // the first price box (0.700), but within the row's other boxes.
+      final rows = ReceiptTextParser.groupIntoRows(const [
+        TextLine('120.00 1', 0.198, 0.632, 0.364, 0.667),
+        TextLine('طاسة بسطرمة جبنة', 0.584, 0.637, 0.889, 0.677),
+        TextLine('90.00', 0.031, 0.667, 0.142, 0.700),
+        TextLine('90.00', 0.208, 0.673, 0.337, 0.704),
+        TextLine('1', 0.336, 0.677, 0.358, 0.703),
+        TextLine('كريمة بالحلارة', 0.611, 0.6805, 0.854, 0.7205),
+        TextLine('80.00 1', 0.203, 0.713, 0.358, 0.747),
+        TextLine('طاسة بطاطس جبنة', 0.580, 0.720, 0.885, 0.763),
+      ]);
+      expect(rows, [
+        '120.00 1  طاسة بسطرمة جبنة',
+        '90.00  90.00  1  كريمة بالحلارة',
+        '80.00 1  طاسة بطاطس جبنة',
+      ]);
+    });
+  });
+
+  test('a total followed by tax and a larger total is the subtotal', () {
+    final bill = parse([
+      ['Burger', '12.00'],
+      ['Fries', '4.00'],
+      ['Total', '16.00'],
+      ['VAT 14%', '2.24'],
+      ['Grand Total', '18.24'],
+      ['Cash', '20.00'],
+      ['Change', '1.76'],
+    ]);
+    expect(bill.subtotal, 16.0);
+    expect(bill.taxes.single.amount, 2.24);
+    expect(bill.grandTotal, 18.24);
+  });
+
+  test('a single total followed by payment lines stays the total', () {
+    final bill = parse([
+      ['Burger', '12.00'],
+      ['Total', '12.00'],
+      ['Cash', '20.00'],
+      ['Change', '8.00'],
+    ]);
+    expect(bill.subtotal, isNull);
+    expect(bill.grandTotal, 12.0);
   });
 
   group('Arabic receipts', () {
