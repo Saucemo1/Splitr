@@ -4,6 +4,9 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+- The English / العربية toggle stays in the top-right corner in both languages instead of jumping sides.
+
 ## [1.1.0] - 2026-12-20
 
 ### Fixed

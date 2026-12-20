@@ -151,6 +151,7 @@ void main() {
       ),
     );
     expect(find.text('Add Bill'), findsOneWidget);
+    final englishToggle = tester.getRect(find.text('العربية'));
 
     // Real file work must run outside the test's fake clock.
     await tester.runAsync(() async {
@@ -174,8 +175,17 @@ void main() {
     expect(find.text('20.70 ر.س لم تُوزَّع بعد'), findsOneWidget);
     expect(find.text('بقي صنفان · من أصل 20.70 ر.س'), findsOneWidget);
 
+    // The toggle stays in the same corner in both languages.
+    final arabicToggle = tester.getRect(find.text('English'));
+    expect(arabicToggle.right, moreOrLessEquals(englishToggle.right));
+    expect(arabicToggle.center.dy, moreOrLessEquals(englishToggle.center.dy));
+
     await tester.tap(find.text('English'));
     await tester.pump();
+    expect(
+      tester.getRect(find.text('العربية')).right,
+      moreOrLessEquals(englishToggle.right),
+    );
     expect(find.text('Add People'), findsOneWidget);
     expect(find.text('SAR20.70 not assigned yet'), findsOneWidget);
     expect(
