@@ -252,4 +252,91 @@ void main() {
       expect(text, contains('10.00'));
     });
   });
+
+  group('left to assign', () {
+    test('counts what nobody has been given yet', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      expect(c.unassignedItemCount, 2);
+      expect(c.remainingToAssign, 25);
+
+      c.selectAll('burger');
+      expect(c.unassignedItemCount, 1);
+      expect(c.remainingToAssign, 15);
+      expect(c.isUnassigned('beer'), isTrue);
+
+      c.selectAll('beer');
+      expect(c.unassignedItemCount, 0);
+      expect(c.remainingToAssign, 0);
+    });
+
+    test('an item split by units is unassigned until every unit is', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      c.addPerson('Bob');
+      c.addPerson('Cara'); // With two people the rest would auto-fill.
+      c.setUnits('beer', idOf(c, 'Alice'), 1);
+      expect(c.isUnassigned('beer'), isTrue);
+    });
+  });
+
+  group('undo', () {
+    test('restoring after removing a person brings back their items', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      c.addPerson('Bob');
+      c.selectAll('burger');
+      final before = owed(c, 'Alice');
+
+      final snapshot = c.snapshot();
+      c.removePerson(idOf(c, 'Alice'));
+      expect(c.people.map((p) => p.name), ['Bob']);
+
+      expect(c.restore(snapshot), isTrue);
+      expect(c.people.map((p) => p.name), ['Alice', 'Bob']);
+      expect(owed(c, 'Alice'), before);
+    });
+
+    test('restoring after deleting an item brings it back', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      final snapshot = c.snapshot();
+      c.deleteItem('beer');
+      expect(c.effectiveItems.map((i) => i.id), ['burger']);
+
+      c.restore(snapshot);
+      expect(c.effectiveItems.map((i) => i.id), ['beer', 'burger']);
+    });
+
+    test('a snapshot from an older bill is ignored', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      final snapshot = c.snapshot();
+      c.reset();
+      await c.scan(receipt);
+
+      expect(c.restore(snapshot), isFalse);
+      expect(c.people, isEmpty);
+    });
+  });
+
+  group('group share text', () {
+    test('lists everyone, their items and anything left over', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      c.addPerson('Bob');
+      c.selectAll('burger');
+      final text = buildGroupShareText(
+        splits: c.splitCalculations,
+        currency: 'USD',
+        billTotal: c.effectiveTotals.grandTotal,
+        notAssigned: c.remainingToAssign,
+      );
+      expect(text, contains('Our bill: \$25.00'));
+      expect(text, contains('Alice: \$5.00'));
+      expect(text, contains('Bob: \$5.00'));
+      expect(text, contains('Burger'));
+      expect(text, contains('Not assigned yet: \$15.00'));
+    });
+  });
 }

@@ -10,6 +10,7 @@ import '../../widgets/edit_item_sheet.dart';
 import '../../widgets/unit_selector_sheet.dart';
 import 'bill_summary_card.dart';
 import 'section_header.dart';
+import 'undo_snack_bar.dart';
 
 /// Step 3: one card per item, with a chip per person to assign it.
 /// Swipe right to delete an item, left to edit it.
@@ -74,30 +75,18 @@ class _ItemCard extends StatelessWidget {
     return base * 0.75;
   }
 
-  Future<bool> _confirmDelete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Item'),
-        content: Text('Are you sure you want to delete "${item.description}"?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  /// Deletes at once and offers Undo, instead of asking first: deleting is
+  /// easy to reverse, and a dialog on every swipe slows people down.
+  void _deleteWithUndo(BuildContext context) {
+    final snapshot = controller.snapshot();
+    controller.deleteItem(item.id);
+    HapticFeedback.lightImpact();
+    showUndoSnackBar(
+      context,
+      message: 'Deleted ${item.description}',
+      controller: controller,
+      snapshot: snapshot,
     );
-    if (confirmed == true) {
-      controller.deleteItem(item.id);
-      HapticFeedback.lightImpact();
-    }
-    return confirmed ?? false;
   }
 
   void _showEditSheet(BuildContext context) {
@@ -142,12 +131,11 @@ class _ItemCard extends StatelessWidget {
         alignment: Alignment.centerRight,
       ),
       confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) {
-          return _confirmDelete(context);
-        }
+        if (direction == DismissDirection.startToEnd) return true;
         _showEditSheet(context);
         return false; // Editing never removes the card.
       },
+      onDismissed: (_) => _deleteWithUndo(context),
       child: Card(
         margin: const EdgeInsets.only(bottom: 16),
         child: Padding(
@@ -274,23 +262,21 @@ class _PersonChips extends StatelessWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
-        Semantics(
-          button: true,
-          toggled: isAllSelected,
-          label: isAllSelected ? 'Deselect All' : 'Select All',
-          child: AppChip(
-            label: '',
-            isSelected: isAllSelected,
-            variant: AppChipVariant.utility,
-            leading: Icon(
-              isAllSelected ? Icons.group : Icons.group_outlined,
-              size: 20,
-              color: isAllSelected ? colors.onSecondary : colors.onSurface,
-            ),
-            onTap: () => isAllSelected
-                ? controller.clearAssignment(item.id)
-                : controller.selectAll(item.id),
+        AppChip(
+          label: '',
+          semanticsLabel: isAllSelected
+              ? 'Unassign everyone from ${item.description}'
+              : 'Assign ${item.description} to everyone',
+          isSelected: isAllSelected,
+          variant: AppChipVariant.utility,
+          leading: Icon(
+            isAllSelected ? Icons.group : Icons.group_outlined,
+            size: 20,
+            color: isAllSelected ? colors.onSecondary : colors.onSurface,
           ),
+          onTap: () => isAllSelected
+              ? controller.clearAssignment(item.id)
+              : controller.selectAll(item.id),
         ),
         for (final person in people)
           _personChip(
@@ -330,6 +316,9 @@ class _PersonChips extends StatelessWidget {
       child: AppChip(
         label: isInUnitMode && unitCount > 0
             ? '${person.name} • $unitCount'
+            : person.name,
+        semanticsLabel: isInUnitMode && unitCount > 0
+            ? '${person.name}, $unitCount of ${item.quantity}'
             : person.name,
         isSelected: isSelected,
         variant: AppChipVariant.tonal,
