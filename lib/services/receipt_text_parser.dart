@@ -118,8 +118,21 @@ class ReceiptTextParser {
         );
         if (value != null && value != 0) subtotal = value;
         afterSubtotal = true;
-      } else if (_total.hasMatch(words) &&
-          (!_tax.hasMatch(words) || _inclusive.hasMatch(words))) {
+      } else if (_isTotal(words) &&
+          subtotal == null &&
+          amount > 0 &&
+          _largerTotalFollows(rows, index, amounts, amount)) {
+        // Many receipts, Egyptian ones especially, call the amount before
+        // VAT "الاجمالي" and print the real total ("المجموع النهائي")
+        // after the taxes: the first "total" is then a subtotal.
+        final value = checked(
+          rawRows[index],
+          amount,
+          sum(items.map((i) => i.totalPrice)),
+        );
+        if (value != null) subtotal = value;
+        afterSubtotal = true;
+      } else if (_isTotal(words)) {
         if (amount == 0 && !arabicDigits) continue;
         final expected =
             (subtotal ?? sum(items.map((i) => i.totalPrice))) -
@@ -154,8 +167,11 @@ class ReceiptTextParser {
         otherCharges.add(
           Charge(description: _chargeName(label), amount: amount),
         );
-      } else if (amount > 0) {
-        items.add(_item(label, amount, 'item-$seed-${items.length}'));
+      } else {
+        // A zero total can still be an item whose total Vision misread
+        // ("00.00" for "100.00") when its unit price and quantity are there.
+        final item = _item(label, amount, 'item-$seed-${items.length}');
+        if (item.totalPrice > 0) items.add(item);
       }
     }
 
@@ -180,9 +196,15 @@ class ReceiptTextParser {
     for (final line in sorted) {
       final row = rows.isEmpty ? null : rows.last;
       final anchor = row?.first;
+      // On a tilted photo a row's boxes step down across the page, so the
+      // line's middle is compared with the whole row so far, not only its
+      // first box. It must still overlap the first box, so rows don't
+      // creep into the next one.
+      final rowBottom = row?.map((l) => l.bottom).reduce(max);
       if (anchor != null &&
           line.centerY >= anchor.top &&
-          line.centerY <= anchor.bottom) {
+          line.centerY <= rowBottom! &&
+          line.top < anchor.bottom) {
         row!.add(line);
       } else {
         rows.add([line]);
@@ -269,10 +291,75 @@ class ReceiptTextParser {
     return fallbackCurrency;
   }
 
+  /// A total row ("Total", "الاجمالي", "المجموع النهائي"), not a tax line
+  /// that happens to say "total".
+  static bool _isTotal(String words) =>
+      _total.hasMatch(words) &&
+      (!_tax.hasMatch(words) || _inclusive.hasMatch(words));
+
+  /// Whether a later total row, before any payment line, shows a larger
+  /// amount than [amount]: then the row at [index] is the subtotal.
+  static bool _largerTotalFollows(
+    List<String> rows,
+    int index,
+    _AmountPatterns amounts,
+    double amount,
+  ) {
+    for (final row in rows.skip(index + 1)) {
+      final found = amounts.find(row);
+      if (found == null) continue;
+      final words = _forMatching(fixKnownWords(found.label));
+      if (_payment.hasMatch(words)) return false;
+      if (_isTotal(words) && found.amount > amount + 0.005) return true;
+    }
+    return false;
+  }
+
   static BillItem _item(String label, double total, String id) {
     var description = label;
     var quantity = 1;
     double? unitPrice;
+
+    // Arabic receipts with total, unit price and quantity columns, read
+    // left to right: the total is already taken, the label is
+    // "10.00 5  عيش شامي" (unit price, quantity, name). Vision sometimes
+    // drops the quantity, and a number can start the name ("3 عدد فلافل").
+    final arabicColumns = RegExp(
+      '^$_money\\s*(\\d+[.,]\\d{2,3})\\s+(?:(\\d{1,3})\\s+)?(.*$_letter.*)\$',
+    ).firstMatch(description);
+    if (arabicColumns != null) {
+      final unit = _toDouble(arabicColumns.group(1)!);
+      final column = int.tryParse(arabicColumns.group(2) ?? '');
+      description = arabicColumns.group(3)!;
+      // A zero total ("00.00" for "100.00") is rebuilt from the unit price.
+      if (total <= 0 && unit > 0) total = unit * (column ?? 1);
+      bool near(double a, double b) => (a - b).abs() < 0.005;
+      final times = unit > 0 ? total / unit : 0.0;
+      if (column != null && column > 0 && near(unit * column, total)) {
+        quantity = column;
+      } else if (near(unit, total)) {
+        // The number was part of the name, not a quantity.
+        if (column != null) description = '$column $description';
+      } else if (times >= 2 &&
+          times <= 99 &&
+          near(times, times.roundToDouble())) {
+        // The quantity is missing, but unit price × n gives the total.
+        quantity = times.round();
+      } else if (column != null && column > 0) {
+        // Something is misread; the printed total wins.
+        quantity = column;
+      }
+      unitPrice = near(unit * quantity, total)
+          ? unit
+          : ((total / quantity) * 1000).round() / 1000;
+      return BillItem(
+        id: id,
+        description: _clean(description),
+        quantity: quantity,
+        unitPrice: quantity > 1 ? unitPrice : null,
+        totalPrice: total,
+      );
+    }
 
     // "Beer  2  5.00" (columns), "2 x Beer @ 5.00", "شاي × 2".
     final columns = RegExp(
@@ -431,7 +518,8 @@ class ReceiptTextParser {
   );
   static final _total = RegExp(
     r'\b(grand\s+total|total|amount\s+due|balance\s+due|total\s+due|to\s+pay|summe|gesamt|totale|importe)\b|'
-    'اجمالي|الاجمالي|المجموع|الصافي|المطلوب|المستحق',
+    // "المجمو ع": Vision sometimes splits the word before its last letter.
+    'اجمالي|الاجمالي|المجمو\\s?ع|النهائي|الصافي|المطلوب|المستحق',
   );
   static final _inclusive = RegExp('incl|شامل|يشمل|متضمن');
   static final _tax = RegExp(
