@@ -145,16 +145,25 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           builder: (context, _) => AssignmentStatusBar(controller: _controller),
         ),
       ),
-      appBar: AppBar(
-        title: Text(
-          'Splitr',
-          style: Theme.of(context).textTheme.headlineMedium,
+      // The bar is laid out left-to-right in both languages, so the
+      // language toggle stays in the top-right corner instead of jumping to
+      // the other side when the app switches to Arabic.
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: AppBar(
+            title: Text(
+              'Splitr',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            centerTitle: true,
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            foregroundColor: colors.onSurface,
+            actions: [_LanguageToggle()],
+          ),
         ),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        foregroundColor: colors.onSurface,
-        actions: [_LanguageToggle()],
       ),
       body: SafeArea(
         child: GestureDetector(
@@ -243,7 +252,7 @@ class _LanguageToggle extends StatelessWidget {
     final language = AppLanguageScope.maybeOf(context);
     if (language == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
+      padding: const EdgeInsets.only(right: 8),
       child: Semantics(
         label: context.l10n.switchLanguageLabel,
         button: true,
