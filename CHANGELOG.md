@@ -5,7 +5,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
-- Live total in the camera: on iPhone XS / XR and later, the camera shows the receipt's total floating over the viewfinder, and whether the items add up to it, before the photo is taken. The photo takes itself, so a shaky tap doesn't blur it: at once when the items add up to the total, after a short "Hold still…" otherwise.
+- Live total in the camera: on iPhone XS / XR and later, the camera shows the receipt's total floating over the viewfinder, and whether the items add up to it, before the photo is taken. The photo takes itself with no button: at once when the items add up to the total and the phone isn't moving, after a short still moment otherwise. Hints ("Hold the phone steady", "Too dark", "Too bright") appear only when they keep the photo from being taken, from the gyroscope and the camera's exposure.
 
 ### Changed
 - Requires iOS 16 or later.

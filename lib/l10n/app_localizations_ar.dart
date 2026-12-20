@@ -431,11 +431,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get liveScanCapture => 'التقاط';
-
-  @override
   String get liveScanClose => 'إغلاق';
 
   @override
-  String get liveScanHoldStill => 'ثبّت الهاتف…';
+  String get liveScanTooDark => 'الإضاءة خافتة. انتقل إلى مكان أكثر إضاءة.';
+
+  @override
+  String get liveScanTooBright => 'الإضاءة شديدة. ابتعد عن الضوء المباشر.';
+
+  @override
+  String get liveScanHoldSteady => 'ثبّت الهاتف';
 }

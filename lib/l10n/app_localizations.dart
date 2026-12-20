@@ -767,23 +767,29 @@ abstract class AppLocalizations {
   /// **'Items add up to {amount}'**
   String liveScanItemsAddUp(String amount);
 
-  /// No description provided for @liveScanCapture.
-  ///
-  /// In en, this message translates to:
-  /// **'Capture'**
-  String get liveScanCapture;
-
   /// No description provided for @liveScanClose.
   ///
   /// In en, this message translates to:
   /// **'Close'**
   String get liveScanClose;
 
-  /// No description provided for @liveScanHoldStill.
+  /// No description provided for @liveScanTooDark.
   ///
   /// In en, this message translates to:
-  /// **'Hold still…'**
-  String get liveScanHoldStill;
+  /// **'Too dark. Move to better light.'**
+  String get liveScanTooDark;
+
+  /// No description provided for @liveScanTooBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Too bright. Move out of direct light.'**
+  String get liveScanTooBright;
+
+  /// No description provided for @liveScanHoldSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the phone steady'**
+  String get liveScanHoldSteady;
 }
 
 class _AppLocalizationsDelegate

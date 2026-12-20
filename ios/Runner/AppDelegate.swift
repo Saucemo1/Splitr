@@ -2,6 +2,8 @@ import Flutter
 import UIKit
 import Vision
 import VisionKit
+import AVFoundation
+import CoreMotion
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -100,6 +102,7 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
   private var lastSent = Date.distantPast
   private var pendingSend = false
   private var latest: [RecognizedItem] = []
+  private let sensors = ScanConditions()
 
   init(frame: CGRect) {
     let wanted = DataScannerViewController.supportedTextRecognitionLanguages.filter {
@@ -121,19 +124,46 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
     scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     container.addSubview(scanner.view)
     container.onWindowChange = { [weak self] inWindow in
-      inWindow ? self?.start() : self?.scanner.stopScanning()
+      if inWindow {
+        self?.start()
+      } else {
+        self?.scanner.stopScanning()
+        self?.sensors.stop()
+      }
     }
   }
 
   func view() -> UIView { container }
 
   private func start() {
+    // The scanner counts as unavailable until camera access is granted,
+    // so ask first; only a refusal (or a restriction) is final.
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      break
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { granted in
+        DispatchQueue.main.async { [weak self] in
+          guard let self else { return }
+          if granted {
+            if self.container.window != nil { self.start() }
+          } else {
+            LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+          }
+        }
+      }
+      return
+    default:
+      LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+      return
+    }
     guard DataScannerViewController.isAvailable else {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
       return
     }
     do {
       try scanner.startScanning()
+      sensors.start()
     } catch {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
     }
@@ -215,6 +245,70 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
       ]
     }
     LiveReceiptScanner.sink?(["lines": lines])
+  }
+}
+
+/// How the phone is being held and how bright the scene is, sent four times
+/// a second as `{"conditions": {"motion", "light"}}`:
+/// - `motion`: the fastest the phone turned since the last report, in
+///   radians a second, from the gyroscope. Turning is what blurs a photo.
+/// - `light`: the scene's brightness as an exposure value at ISO 100,
+///   worked out from the camera's own exposure (aperture, shutter time,
+///   ISO, and how far it is from its target). About 7 is an office, 4 a
+///   dim restaurant, 15 direct sunlight. Missing if it can't be read.
+final class ScanConditions {
+  private let motion = CMMotionManager()
+  private var peak = 0.0
+  private var timer: Timer?
+
+  func start() {
+    guard timer == nil else { return }
+    if motion.isDeviceMotionAvailable {
+      motion.deviceMotionUpdateInterval = 1.0 / 30
+      motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+        guard let self, let r = data?.rotationRate else { return }
+        self.peak = max(self.peak, (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot())
+      }
+    }
+    timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+      self?.report()
+    }
+  }
+
+  func stop() {
+    timer?.invalidate()
+    timer = nil
+    motion.stopDeviceMotionUpdates()
+  }
+
+  private func report() {
+    var conditions: [String: Any] = ["motion": peak]
+    NSLog("SPLITR_MOTION %.3f", peak)
+    peak = 0
+    if let light = Self.light() { conditions["light"] = light }
+    LiveReceiptScanner.sink?(["conditions": conditions])
+  }
+
+  /// The back camera the scanner uses: the phone's default, the first of
+  /// these it has. (Checked on an iPhone 16 Pro: only this one's exposure
+  /// follows the scene; the others keep their defaults.)
+  private static let camera = AVCaptureDevice.DiscoverySession(
+    deviceTypes: [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera],
+    mediaType: .video,
+    position: .back
+  ).devices.first
+
+  private static func light() -> Double? {
+    guard let camera else { return nil }
+    let seconds = CMTimeGetSeconds(camera.exposureDuration)
+    let iso = Double(camera.iso)
+    let aperture = Double(camera.lensAperture)
+    guard seconds > 0, iso > 0, aperture > 0 else { return nil }
+    let ev = log2(aperture * aperture / seconds) - log2(iso / 100)
+      + Double(camera.exposureTargetOffset)
+    NSLog("SPLITR_LIGHT t=1/%.0f iso=%.0f f%.1f off=%.2f ev=%.2f",
+      1 / seconds, iso, aperture, camera.exposureTargetOffset, ev)
+    return ev
   }
 }
 

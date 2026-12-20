@@ -427,11 +427,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get liveScanCapture => 'Capture';
-
-  @override
   String get liveScanClose => 'Close';
 
   @override
-  String get liveScanHoldStill => 'Hold still…';
+  String get liveScanTooDark => 'Too dark. Move to better light.';
+
+  @override
+  String get liveScanTooBright => 'Too bright. Move out of direct light.';
+
+  @override
+  String get liveScanHoldSteady => 'Hold the phone steady';
 }

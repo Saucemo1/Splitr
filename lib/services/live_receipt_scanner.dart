@@ -32,6 +32,15 @@ class LiveReceiptScanner {
       _events.receiveBroadcastStream().map((raw) {
         final map = raw is Map ? raw : const {};
         if (map['error'] != null) return const LiveScanEvent.unavailable();
+        final conditions = map['conditions'];
+        if (conditions is Map) {
+          return LiveScanEvent.conditions(
+            ScanConditions(
+              motion: (conditions['motion'] as num?)?.toDouble() ?? 0,
+              light: (conditions['light'] as num?)?.toDouble(),
+            ),
+          );
+        }
         final lines = (map['lines'] as List?) ?? const [];
         return LiveScanEvent.lines(
           lines.map(TextLine.fromMap).whereType<TextLine>().toList(),
@@ -49,13 +58,39 @@ class LiveReceiptScanner {
 }
 
 class LiveScanEvent {
-  const LiveScanEvent.lines(this.lines) : unavailable = false;
-  const LiveScanEvent.unavailable() : lines = const [], unavailable = true;
+  const LiveScanEvent.lines(List<TextLine> this.lines)
+    : conditions = null,
+      unavailable = false;
+  const LiveScanEvent.conditions(ScanConditions this.conditions)
+    : lines = null,
+      unavailable = false;
+  const LiveScanEvent.unavailable()
+    : lines = null,
+      conditions = null,
+      unavailable = true;
 
-  final List<TextLine> lines;
+  /// The text in view, when it changed.
+  final List<TextLine>? lines;
+
+  /// How the phone is held and how bright it is, four times a second.
+  final ScanConditions? conditions;
 
   /// The camera is off limits (no permission, or in use elsewhere).
   final bool unavailable;
+}
+
+/// From the gyroscope and the camera's exposure (see ScanConditions in
+/// AppDelegate.swift).
+class ScanConditions {
+  const ScanConditions({required this.motion, this.light});
+
+  /// The fastest the phone turned in the last quarter second, in radians a
+  /// second.
+  final double motion;
+
+  /// The scene's exposure value at ISO 100: about 7 in an office, 4 in a
+  /// dim restaurant, 15 in direct sunlight. Null if it couldn't be read.
+  final double? light;
 }
 
 /// What one camera frame says about the receipt: its total and whether the
@@ -123,6 +158,7 @@ class LiveTotalTracker {
   DateTime? _shownAt;
   List<TextLine> _previous = const [];
   DateTime? _steadySince;
+  DateTime? _textStillSince;
 
   /// The reading to show, or null for none yet.
   LiveReading? get reading => _shown;
@@ -132,6 +168,13 @@ class LiveTotalTracker {
   /// last still frame means the phone is still being held still.
   /// Whether the total is in view and the text stopped moving.
   bool get isStill => _steadySince != null;
+
+  /// How long a receipt (some lines of text) has been in view without
+  /// moving, total or not.
+  Duration get textSteadyFor {
+    final since = _textStillSince;
+    return since == null ? Duration.zero : _clock().difference(since);
+  }
 
   Duration get steadyFor {
     final since = _steadySince;
@@ -149,6 +192,11 @@ class LiveTotalTracker {
     final frame = lines.isEmpty ? null : LiveReading.from(_parser.parse(lines));
     final still = _isStill(_previous, lines);
     _previous = lines;
+    if (still && lines.length >= 5) {
+      _textStillSince ??= now;
+    } else {
+      _textStillSince = null;
+    }
 
     if (frame?.total == null) {
       _candidate = null;
