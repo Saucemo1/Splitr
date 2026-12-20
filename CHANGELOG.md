@@ -7,6 +7,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ### Fixed
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.
 - On receipts with total, price and quantity columns, an item whose total was misread, or whose name sat slightly below its prices on a tilted photo, was dropped; prices and quantities no longer end up in item names, and a missing quantity is worked out from the price.
+- An 8 that the scan read as a 0 (or a 0 read as an 8) in a price, the subtotal or the total is now corrected when the receipt's own sums show which amount it is.
 
 ## [1.1.0] - 2026-12-20
 

@@ -175,6 +175,17 @@ class ReceiptTextParser {
       }
     }
 
+    final repaired = _repairZerosAndEights(
+      items: items,
+      subtotal: subtotal,
+      total: total,
+      charges: [...taxes, ...serviceCharges, ...otherCharges],
+      discounts: discounts,
+      decimals: _threeDecimalCurrencies.contains(currency) ? 3 : 2,
+    );
+    subtotal = repaired.subtotal;
+    total = repaired.total;
+
     return ParsedBill(
       items: items,
       subtotal: subtotal,
@@ -313,6 +324,104 @@ class ReceiptTextParser {
       if (_isTotal(words) && found.amount > amount + 0.005) return true;
     }
     return false;
+  }
+
+  /// Vision often reads an 8 on thermal print as a 0, and now and then a 0
+  /// as an 8. When the items, subtotal and total don't add up, this looks
+  /// for the one amount whose 0s and 8s, swapped, make them add up, and
+  /// fixes it: an item (in place in [items]), the subtotal or the total.
+  /// Nothing changes when no swap, or more than one, makes the sums agree.
+  static ({double? subtotal, double? total}) _repairZerosAndEights({
+    required List<BillItem> items,
+    required double? subtotal,
+    required double? total,
+    required List<Charge> charges,
+    required List<Charge> discounts,
+    required int decimals,
+  }) {
+    bool near(double a, double b) => (a - b).abs() < 0.005;
+    double itemsSum() => items.fold(0.0, (a, i) => a + i.totalPrice);
+    final extras =
+        charges.fold(0.0, (a, c) => a + c.amount) -
+        discounts.fold(0.0, (a, c) => a + c.amount);
+
+    // The one item whose swapped total makes the items come to [target].
+    bool fixOneItem(double target) {
+      final others = itemsSum();
+      (int, double)? fix;
+      for (final (index, item) in items.indexed) {
+        for (final reading in _zeroEightReadings(item.totalPrice, decimals)) {
+          if (!near(others - item.totalPrice + reading, target)) continue;
+          if (fix != null) return false; // Two ways to fix it: guess none.
+          fix = (index, reading);
+        }
+      }
+      if (fix == null) return false;
+      final (index, reading) = fix;
+      final item = items[index];
+      items[index] = BillItem(
+        id: item.id,
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.quantity > 1
+            ? ((reading / item.quantity) * 1000).round() / 1000
+            : null,
+        totalPrice: reading,
+        assignedQuantity: item.assignedQuantity,
+      );
+      return true;
+    }
+
+    // [value], or its swapped reading that equals [target].
+    double swapTo(double value, double target) =>
+        _zeroEightReadings(value, decimals).any((r) => near(r, target))
+        ? target
+        : value;
+
+    if (subtotal != null && !near(itemsSum(), subtotal)) {
+      final totalBacksItems = total != null && near(itemsSum() + extras, total);
+      final totalBacksSubtotal =
+          total != null && near(subtotal + extras, total);
+      // The total says which of the two to trust; without it, an item is
+      // tried first, since there are more of them to misread.
+      if (totalBacksItems || !fixOneItem(subtotal)) {
+        if (!totalBacksSubtotal) subtotal = swapTo(subtotal, itemsSum());
+      }
+    }
+
+    if (total != null && items.isNotEmpty) {
+      final base = subtotal ?? itemsSum();
+      if (!near(base + extras, total)) {
+        total = swapTo(total, base + extras);
+        if (!near(base + extras, total) && subtotal == null) {
+          fixOneItem(total - extras);
+        }
+      }
+    }
+
+    return (subtotal: subtotal, total: total);
+  }
+
+  /// The amounts [value] could be with any of its 0s and 8s swapped
+  /// (108.00 → 100.00, 188.00, 800.00, …), not counting [value] itself.
+  static List<double> _zeroEightReadings(double value, int decimals) {
+    final text = value.abs().toStringAsFixed(decimals);
+    final spots = [
+      for (var i = 0; i < text.length; i++)
+        if (text[i] == '0' || text[i] == '8') i,
+    ];
+    if (spots.isEmpty || spots.length > 6) return const [];
+    final readings = <double>[];
+    for (var mask = 1; mask < 1 << spots.length; mask++) {
+      final chars = text.split('');
+      for (final (bit, index) in spots.indexed) {
+        if (mask & (1 << bit) != 0) {
+          chars[index] = chars[index] == '0' ? '8' : '0';
+        }
+      }
+      readings.add(double.parse(chars.join()));
+    }
+    return readings;
   }
 
   static BillItem _item(String label, double total, String id) {
