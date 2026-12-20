@@ -4,11 +4,6 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
-### Changed
-- The scan error notice is now a soft, light card with a small icon, instead of a solid red box.
-- Arabic wording is now formal Modern Standard Arabic: «الفاتورة» instead of the colloquial «الحساب», neutral step titles, and polite «يُرجى» in error messages.
-- The English / العربية toggle stays in the top-right corner in both languages instead of jumping sides.
-
 ## [1.1.0] - 2026-12-20
 
 ### Fixed
@@ -31,6 +26,9 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Deleting an item or removing a person happens at once, with Undo, instead of asking first.
 - "Reset" is now "Start a new bill" and asks before clearing everything.
 - The bill summary uses plain words (Items, each charge, Total) and checks the items against the receipt's subtotal.
+- The scan error notice is now a soft, light card with a small icon, instead of a solid red box.
+- Arabic wording is now formal Modern Standard Arabic: «الفاتورة» instead of the colloquial «الحساب», neutral step titles, and polite «يُرجى» in error messages.
+- The English / العربية toggle stays in the top-right corner in both languages instead of jumping sides.
 
 ### Added
 - Free scanning on the phone with Apple Vision, used when AI scanning is off, refused (daily limit, no scans left) or fails. It reads English and Arabic receipts, including Arabic digits, right-to-left layouts and Gulf, Egyptian and other Arab currencies.
