@@ -102,6 +102,13 @@ void main() {
       expect(BillProcessor.formatCurrency(14.5, 'USD'), '\$14.50');
     });
 
+    test('labels name Arab currencies in Arabic', () {
+      expect(BillProcessor.currencyLabel('SAR'), 'SAR');
+      BillProcessor.arabicStyle = true;
+      expect(BillProcessor.currencyLabel('SAR'), 'ر.س');
+      expect(BillProcessor.currencyLabel('USD'), 'USD');
+    });
+
     test('English keeps its format; dinars get three decimals', () {
       expect(BillProcessor.formatCurrency(55.5, 'SAR'), 'SAR55.50');
       expect(BillProcessor.formatCurrency(1.255, 'KWD'), 'KWD1.255');

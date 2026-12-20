@@ -277,6 +277,11 @@ class BillProcessor {
     'IQD': 'د.ع', 'LYD': 'د.ل', 'TND': 'د.ت', 'DZD': 'د.ج', 'MAD': 'د.م',
   };
 
+  /// The currency's short name for labels: "ر.س" in Arabic for Arab
+  /// currencies, the code otherwise ("SAR").
+  static String currencyLabel(String currency) =>
+      (arabicStyle ? _arabicSymbols[currency.toUpperCase()] : null) ?? currency;
+
   static String formatCurrency(double? amount, String currency) {
     if (amount == null) return 'N/A';
 
