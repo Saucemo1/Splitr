@@ -146,6 +146,94 @@ void main() {
     expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
   });
 
+  group('swiping an item', () {
+    late List<String> haptics;
+
+    setUp(() {
+      haptics = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add(call.arguments as String);
+            }
+            return null;
+          });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    Future<TestGesture> startSwipe(WidgetTester tester) async {
+      final controller = await pumpScannedScreen(tester);
+      controller.addPerson('Alice');
+      await tester.pump();
+      await tester.ensureVisible(find.text('Burger'));
+      await tester.pumpAndSettle();
+      return tester.startGesture(tester.getCenter(find.text('Burger')));
+    }
+
+    /// Moves like a finger: in small steps, a frame each.
+    Future<void> slide(WidgetTester tester, TestGesture g, double dx) async {
+      final steps = (dx.abs() / 10).ceil();
+      for (var i = 0; i < steps; i++) {
+        await g.moveBy(Offset(dx / steps, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    testWidgets('says what letting go will do, and ticks when it will', (
+      tester,
+    ) async {
+      final gesture = await startSwipe(tester);
+      await slide(tester, gesture, 60);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(haptics, isEmpty); // Not far enough yet.
+
+      await slide(tester, gesture, 300);
+      expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+      await slide(tester, gesture, -320); // Pulled back.
+      expect(haptics, hasLength(2));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Burger'), findsOneWidget); // Nothing happened.
+    });
+
+    testWidgets('deleting taps firmly; editing opens the sheet', (
+      tester,
+    ) async {
+      final gesture = await startSwipe(tester);
+      await slide(tester, gesture, 400);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
+      expect(find.text('Deleted Burger'), findsOneWidget);
+
+      haptics.clear();
+      await tester.ensureVisible(find.text('Beer'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Beer'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Item'), findsOneWidget);
+      expect(haptics, contains('HapticFeedbackType.lightImpact'));
+    });
+
+    testWidgets('the colour behind has the card\'s rounded corners', (
+      tester,
+    ) async {
+      await startSwipe(tester).then((g) => g.up());
+      final clip = tester.widget<ClipRRect>(
+        find
+            .ancestor(of: find.text('Burger'), matching: find.byType(ClipRRect))
+            .first,
+      );
+      expect(clip.borderRadius, BorderRadius.circular(28));
+    });
+  });
+
   testWidgets('removing a person offers Undo', (tester) async {
     final controller = await pumpScannedScreen(tester);
     controller.addPerson('Alice');

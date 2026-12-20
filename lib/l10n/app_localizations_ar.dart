@@ -442,4 +442,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveScanFitWhole => 'اجعل الفاتورة كاملة داخل الإطار';
+
+  @override
+  String get editAction => 'تعديل';
+
+  @override
+  String get deleteAction => 'حذف';
 }

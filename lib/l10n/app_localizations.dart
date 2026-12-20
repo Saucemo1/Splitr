@@ -790,6 +790,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fit the whole receipt in the frame'**
   String get liveScanFitWhole;
+
+  /// No description provided for @editAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get editAction;
+
+  /// No description provided for @deleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteAction;
 }
 
 class _AppLocalizationsDelegate

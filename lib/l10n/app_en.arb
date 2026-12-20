@@ -373,5 +373,7 @@
   "liveScanClose": "Close",
   "liveScanHoldSteady": "Hold the phone steady",
   "errorCaptureFailed": "Couldn't take the photo. Please try again.",
-  "liveScanFitWhole": "Fit the whole receipt in the frame"
+  "liveScanFitWhole": "Fit the whole receipt in the frame",
+  "editAction": "Edit",
+  "deleteAction": "Delete"
 }

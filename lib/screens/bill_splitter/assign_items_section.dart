@@ -82,7 +82,7 @@ class _ItemCard extends StatelessWidget {
   void _deleteWithUndo(BuildContext context) {
     final snapshot = controller.snapshot();
     controller.deleteItem(item.id);
-    HapticFeedback.lightImpact();
+    HapticFeedback.mediumImpact();
     showUndoSnackBar(
       context,
       message: context.l10n.deletedItem(item.description),
@@ -92,6 +92,7 @@ class _ItemCard extends StatelessWidget {
   }
 
   void _showEditSheet(BuildContext context) {
+    HapticFeedback.lightImpact();
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -119,27 +120,12 @@ class _ItemCard extends StatelessWidget {
     final showTip =
         isMultiQuantity && !isInUnitMode && !controller.hasShownLongPressTip;
 
-    return Dismissible(
+    return _SwipeToEditOrDelete(
       key: Key('item_${item.id}'),
-      direction: DismissDirection.horizontal,
-      background: const _SwipeBackground(
-        color: Colors.red,
-        icon: Icons.delete,
-        atStart: true,
-      ),
-      secondaryBackground: const _SwipeBackground(
-        color: Colors.blue,
-        icon: Icons.edit,
-        atStart: false,
-      ),
-      confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) return true;
-        _showEditSheet(context);
-        return false; // Editing never removes the card.
-      },
-      onDismissed: (_) => _deleteWithUndo(context),
+      onEdit: () => _showEditSheet(context),
+      onDelete: () => _deleteWithUndo(context),
       child: Card(
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -340,32 +326,137 @@ class _PersonChips extends StatelessWidget {
   }
 }
 
-class _SwipeBackground extends StatelessWidget {
-  const _SwipeBackground({
-    required this.color,
-    required this.icon,
-    required this.atStart,
+/// Swipe toward the end (right in English) to delete, toward the start to
+/// edit. The colour behind the card has the card's own rounded shape and
+/// says what letting go will do; the phone ticks when the swipe has gone
+/// far enough to act, and again if it's pulled back.
+class _SwipeToEditOrDelete extends StatefulWidget {
+  const _SwipeToEditOrDelete({
+    super.key,
+    required this.onEdit,
+    required this.onDelete,
+    required this.child,
   });
 
-  final Color color;
-  final IconData icon;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  final Widget child;
 
-  /// At the leading edge (left in English, right in Arabic) or the end.
-  final bool atStart;
+  /// The card's corner radius (see the card theme), shared by what's
+  /// behind it.
+  static const radius = 28.0;
+
+  @override
+  State<_SwipeToEditOrDelete> createState() => _SwipeToEditOrDeleteState();
+}
+
+class _SwipeToEditOrDeleteState extends State<_SwipeToEditOrDelete> {
+  bool _armed = false;
+
+  void _onUpdate(DismissUpdateDetails details) {
+    if (details.reached == _armed) return;
+    HapticFeedback.selectionClick();
+    setState(() => _armed = details.reached);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
+    final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(_SwipeToEditOrDelete.radius),
+        child: Dismissible(
+          key: ValueKey(widget.key),
+          direction: DismissDirection.horizontal,
+          dismissThresholds: const {
+            DismissDirection.startToEnd: 0.4,
+            DismissDirection.endToStart: 0.25,
+          },
+          onUpdate: _onUpdate,
+          background: _SwipeAction(
+            color: colors.error,
+            foreground: colors.onError,
+            icon: Icons.delete_outline,
+            label: l10n.deleteAction,
+            atStart: true,
+            armed: _armed,
+          ),
+          secondaryBackground: _SwipeAction(
+            color: colors.primary,
+            foreground: colors.onPrimary,
+            icon: Icons.edit_outlined,
+            label: l10n.editAction,
+            atStart: false,
+            armed: _armed,
+          ),
+          confirmDismiss: (direction) async {
+            if (direction == DismissDirection.startToEnd) return true;
+            widget.onEdit();
+            return false; // Editing never removes the card.
+          },
+          onDismissed: (_) => widget.onDelete(),
+          child: widget.child,
+        ),
       ),
-      alignment: atStart
-          ? AlignmentDirectional.centerStart
-          : AlignmentDirectional.centerEnd,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Icon(icon, color: Colors.white, size: 24),
+    );
+  }
+}
+
+/// What's behind a card being swiped: an icon and a word saying what
+/// letting go will do, which grow a little once the swipe is far enough.
+class _SwipeAction extends StatelessWidget {
+  const _SwipeAction({
+    required this.color,
+    required this.foreground,
+    required this.icon,
+    required this.label,
+    required this.atStart,
+    required this.armed,
+  });
+
+  final Color color;
+  final Color foreground;
+  final IconData icon;
+  final String label;
+
+  /// At the leading edge (left in English, right in Arabic) or the end.
+  final bool atStart;
+  final bool armed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: color,
+      child: Align(
+        alignment: atStart
+            ? AlignmentDirectional.centerStart
+            : AlignmentDirectional.centerEnd,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: AnimatedScale(
+            scale: armed ? 1.15 : 1,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOutBack,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: foreground, size: 26),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
