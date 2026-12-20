@@ -6,6 +6,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ### Changed
 - The scan error notice is now a soft, light card with a small icon, instead of a solid red box.
+- Arabic wording is now formal Modern Standard Arabic: «الفاتورة» instead of the colloquial «الحساب», neutral step titles, and polite «يُرجى» in error messages.
 
 ## [1.1.0] - 2026-12-20
 
