@@ -4,6 +4,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### Fixed
 - People were charged for items nobody had assigned yet; unassigned items and their tax are no longer added to anyone's total.
 - Removing a person who had units of an item assigned crashed the app.
