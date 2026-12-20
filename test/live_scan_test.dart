@@ -173,10 +173,9 @@ void main() {
       }
       step(frame(wholeRows, dy: 0.05));
       expect(tracker.steadyFor, Duration.zero);
-      // Still since the frame where it moved to.
       step(frame(wholeRows, dy: 0.05));
       step(frame(wholeRows, dy: 0.05));
-      expect(tracker.steadyFor, const Duration(milliseconds: 500));
+      expect(tracker.steadyFor, const Duration(milliseconds: 250));
     });
 
     test('a slight tremor still counts as still', () {
@@ -306,26 +305,43 @@ void main() {
       return () => result;
     }
 
-    testWidgets('takes the photo by itself once held still', (tester) async {
+    testWidgets('takes the photo at once when the sums match', (tester) async {
+      var now = DateTime(2026, 12, 20, 12);
+      final scanner = FakeScanner(photo: Uint8List.fromList([7]));
+      final result = await openWithClock(tester, scanner, () => now);
+
+      now = now.add(const Duration(milliseconds: 250));
+      scanner.controller.add(LiveScanEvent.lines(whole));
+      await tester.pump();
+      expect(result(), isNull); // One frame isn't enough to trust.
+
+      now = now.add(const Duration(milliseconds: 250));
+      scanner.controller.add(LiveScanEvent.lines(whole));
+      await tester.pumpAndSettle();
+      expect(result()?.photo, [7]);
+    });
+
+    testWidgets("counts down when the sums don't match, even with no new "
+        'camera reports', (tester) async {
+      // The camera only reports changes: held still, the reports stop.
       var now = DateTime(2026, 12, 20, 12);
       final scanner = FakeScanner(photo: Uint8List.fromList([7]));
       final result = await openWithClock(tester, scanner, () => now);
 
       for (var i = 0; i < 3; i++) {
         now = now.add(const Duration(milliseconds: 250));
-        scanner.controller.add(LiveScanEvent.lines(whole));
+        scanner.controller.add(LiveScanEvent.lines(onlyTheEnd));
         await tester.pump();
       }
       expect(find.text('Hold still…'), findsOneWidget);
       expect(result(), isNull);
 
-      for (var i = 0; i < 3; i++) {
-        now = now.add(const Duration(milliseconds: 250));
-        scanner.controller.add(LiveScanEvent.lines(whole));
-        await tester.pump();
+      for (var i = 0; i < 16; i++) {
+        now = now.add(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.pumpAndSettle();
-      expect((result())?.photo, [7]);
+      expect(result()?.photo, [7]);
     });
 
     testWidgets('waits while the phone shakes', (tester) async {

@@ -123,18 +123,19 @@ class LiveTotalTracker {
   DateTime? _shownAt;
   List<TextLine> _previous = const [];
   DateTime? _steadySince;
-  DateTime? _lastFrameAt;
 
   /// The reading to show, or null for none yet.
   LiveReading? get reading => _shown;
 
-  /// How long the total has been in view with the phone held still, as of
-  /// the last frame.
+  /// How long the total has been in view with the phone held still. The
+  /// camera only reports when what it sees changes, so no report since the
+  /// last still frame means the phone is still being held still.
+  /// Whether the total is in view and the text stopped moving.
+  bool get isStill => _steadySince != null;
+
   Duration get steadyFor {
-    final since = _steadySince, last = _lastFrameAt;
-    return since == null || last == null
-        ? Duration.zero
-        : last.difference(since);
+    final since = _steadySince;
+    return since == null ? Duration.zero : _clock().difference(since);
   }
 
   /// How far the text may move between frames, as a share of the view,
@@ -148,7 +149,6 @@ class LiveTotalTracker {
     final frame = lines.isEmpty ? null : LiveReading.from(_parser.parse(lines));
     final still = _isStill(_previous, lines);
     _previous = lines;
-    _lastFrameAt = now;
 
     if (frame?.total == null) {
       _candidate = null;
@@ -164,11 +164,13 @@ class LiveTotalTracker {
     } else {
       _candidate = frame;
     }
-    final onTotal = frame?.total != null && _same(frame, _shown);
-    if (!onTotal || !still) {
-      _steadySince = onTotal ? now : null;
-    } else {
+    // The items in view can come and go as the camera refocuses; only the
+    // total has to stay the same.
+    final onTotal = frame?.total != null && frame!.total == _shown?.total;
+    if (onTotal && still) {
       _steadySince ??= now;
+    } else {
+      _steadySince = null;
     }
     return !_same(before, _shown);
   }

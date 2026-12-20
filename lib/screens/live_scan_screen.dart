@@ -25,9 +25,9 @@ class LiveScanResult {
 /// see it was read right before taking the photo. The photo is then scanned
 /// as usual; the live total is only a check.
 ///
-/// The photo takes itself once the total is in view and the phone is held
-/// still, so a shaky tap on Capture doesn't blur it: sooner when the items
-/// in view add up to the total, a little later when they don't.
+/// The photo takes itself, so a shaky tap on Capture doesn't blur it: at
+/// once when the items in view add up to the total and the text isn't
+/// moving, or after a short hold-still countdown when they don't add up.
 class LiveScanScreen extends StatefulWidget {
   const LiveScanScreen({
     super.key,
@@ -40,9 +40,9 @@ class LiveScanScreen extends StatefulWidget {
   /// Supplied by tests.
   final DateTime Function()? clock;
 
-  /// How long to hold still before the photo takes itself.
-  static const holdWhenMatching = Duration(milliseconds: 800);
-  static const holdOtherwise = Duration(milliseconds: 1600);
+  /// How long to hold still before the photo takes itself when the items
+  /// don't add up to the total (a long receipt, or a misread).
+  static const holdWhenNotMatching = Duration(milliseconds: 1600);
 
   @override
   State<LiveScanScreen> createState() => _LiveScanScreenState();
@@ -56,6 +56,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     clock: widget.clock,
   );
   StreamSubscription<LiveScanEvent>? _events;
+
+  /// Moves the hold-still countdown on between camera reports, which stop
+  /// coming while nothing in view changes.
+  late final Timer _ticker;
   bool _capturing = false;
   bool _autoCaptureFailed = false; // Then only the button takes photos.
 
@@ -68,28 +72,35 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
         Navigator.of(context).pop(const LiveScanResult.cameraUnavailable());
       } else {
         _tracker.add(event.lines);
-        setState(() {});
-        if (_holdProgress >= 1 && !_capturing && !_autoCaptureFailed) {
-          _capture(auto: true);
-        }
+        _tick();
       }
     });
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) => _tick());
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    setState(() {});
+    if (_holdProgress >= 1 && !_capturing && !_autoCaptureFailed) {
+      _capture(auto: true);
+    }
   }
 
   /// How far along the hold-still countdown is, from 0 to 1.
   double get _holdProgress {
     final reading = _tracker.reading;
-    if (reading?.total == null) return 0;
-    final hold = reading!.matches
-        ? LiveScanScreen.holdWhenMatching
-        : LiveScanScreen.holdOtherwise;
-    final progress = _tracker.steadyFor.inMilliseconds / hold.inMilliseconds;
+    if (reading?.total == null || !_tracker.isStill) return 0;
+    if (reading!.matches) return 1;
+    final progress =
+        _tracker.steadyFor.inMilliseconds /
+        LiveScanScreen.holdWhenNotMatching.inMilliseconds;
     return progress.clamp(0.0, 1.0);
   }
 
   @override
   void dispose() {
     _events?.cancel();
+    _ticker.cancel();
     super.dispose();
   }
 
