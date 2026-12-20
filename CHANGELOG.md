@@ -4,6 +4,9 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+- The scan error notice is now a soft, light card with a small icon, instead of a solid red box.
+
 ## [1.1.0] - 2026-12-20
 
 ### Fixed
