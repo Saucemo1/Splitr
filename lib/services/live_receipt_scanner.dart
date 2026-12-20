@@ -28,24 +28,22 @@ class LiveReceiptScanner {
 
   /// What the camera reads, a few times a second, while the viewfinder is
   /// open.
-  Stream<LiveScanEvent> get events =>
-      _events.receiveBroadcastStream().map((raw) {
-        final map = raw is Map ? raw : const {};
-        if (map['error'] != null) return const LiveScanEvent.unavailable();
-        final conditions = map['conditions'];
-        if (conditions is Map) {
-          return LiveScanEvent.conditions(
-            ScanConditions(
-              motion: (conditions['motion'] as num?)?.toDouble() ?? 0,
-              light: (conditions['light'] as num?)?.toDouble(),
-            ),
-          );
-        }
-        final lines = (map['lines'] as List?) ?? const [];
-        return LiveScanEvent.lines(
-          lines.map(TextLine.fromMap).whereType<TextLine>().toList(),
-        );
-      });
+  Stream<LiveScanEvent> get events => _events.receiveBroadcastStream().map((
+    raw,
+  ) {
+    final map = raw is Map ? raw : const {};
+    if (map['error'] != null) return const LiveScanEvent.unavailable();
+    final conditions = map['conditions'];
+    if (conditions is Map) {
+      return LiveScanEvent.conditions(
+        ScanConditions(motion: (conditions['motion'] as num?)?.toDouble() ?? 0),
+      );
+    }
+    final lines = (map['lines'] as List?) ?? const [];
+    return LiveScanEvent.lines(
+      lines.map(TextLine.fromMap).whereType<TextLine>().toList(),
+    );
+  });
 
   /// A full-resolution JPEG of what the camera shows.
   Future<Uint8List?> capture() => _methods.invokeMethod<Uint8List>('capture');
@@ -72,25 +70,20 @@ class LiveScanEvent {
   /// The text in view, when it changed.
   final List<TextLine>? lines;
 
-  /// How the phone is held and how bright it is, four times a second.
+  /// How the phone is held, four times a second.
   final ScanConditions? conditions;
 
   /// The camera is off limits (no permission, or in use elsewhere).
   final bool unavailable;
 }
 
-/// From the gyroscope and the camera's exposure (see ScanConditions in
-/// AppDelegate.swift).
+/// From the gyroscope (see ScanConditions in AppDelegate.swift).
 class ScanConditions {
-  const ScanConditions({required this.motion, this.light});
+  const ScanConditions({required this.motion});
 
   /// The fastest the phone turned in the last quarter second, in radians a
   /// second.
   final double motion;
-
-  /// The scene's exposure value at ISO 100: about 7 in an office, 4 in a
-  /// dim restaurant, 15 in direct sunlight. Null if it couldn't be read.
-  final double? light;
 }
 
 /// What one camera frame says about the receipt: its total and whether the

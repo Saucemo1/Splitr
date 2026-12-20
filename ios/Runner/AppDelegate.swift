@@ -248,14 +248,10 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
   }
 }
 
-/// How the phone is being held and how bright the scene is, sent four times
-/// a second as `{"conditions": {"motion", "light"}}`:
-/// - `motion`: the fastest the phone turned since the last report, in
-///   radians a second, from the gyroscope. Turning is what blurs a photo.
-/// - `light`: the scene's brightness as an exposure value at ISO 100,
-///   worked out from the camera's own exposure (aperture, shutter time,
-///   ISO, and how far it is from its target). About 7 is an office, 4 a
-///   dim restaurant, 15 direct sunlight. Missing if it can't be read.
+/// How the phone is being held, sent four times a second as
+/// `{"conditions": {"motion"}}`: the fastest the phone turned since the
+/// last report, in radians a second, from the gyroscope. Turning is what
+/// blurs a photo.
 final class ScanConditions {
   private let motion = CMMotionManager()
   private var peak = 0.0
@@ -282,33 +278,8 @@ final class ScanConditions {
   }
 
   private func report() {
-    var conditions: [String: Any] = ["motion": peak]
-    NSLog("SPLITR_MOTION %.3f", peak)
+    LiveReceiptScanner.sink?(["conditions": ["motion": peak]])
     peak = 0
-    if let light = Self.light() { conditions["light"] = light }
-    LiveReceiptScanner.sink?(["conditions": conditions])
-  }
-
-  /// The back camera the scanner uses: the phone's default, the first of
-  /// these it has. (Checked on an iPhone 16 Pro: only this one's exposure
-  /// follows the scene; the others keep their defaults.)
-  private static let camera = AVCaptureDevice.DiscoverySession(
-    deviceTypes: [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera],
-    mediaType: .video,
-    position: .back
-  ).devices.first
-
-  private static func light() -> Double? {
-    guard let camera else { return nil }
-    let seconds = CMTimeGetSeconds(camera.exposureDuration)
-    let iso = Double(camera.iso)
-    let aperture = Double(camera.lensAperture)
-    guard seconds > 0, iso > 0, aperture > 0 else { return nil }
-    let ev = log2(aperture * aperture / seconds) - log2(iso / 100)
-      + Double(camera.exposureTargetOffset)
-    NSLog("SPLITR_LIGHT t=1/%.0f iso=%.0f f%.1f off=%.2f ev=%.2f",
-      1 / seconds, iso, aperture, camera.exposureTargetOffset, ev)
-    return ev
   }
 }
 

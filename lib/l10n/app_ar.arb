@@ -113,7 +113,5 @@
   "liveScanMatches": "مطابق لمجموع الأصناف",
   "liveScanItemsAddUp": "مجموع الأصناف {amount}",
   "liveScanClose": "إغلاق",
-  "liveScanTooDark": "الإضاءة خافتة. انتقل إلى مكان أكثر إضاءة.",
-  "liveScanTooBright": "الإضاءة شديدة. ابتعد عن الضوء المباشر.",
   "liveScanHoldSteady": "ثبّت الهاتف"
 }

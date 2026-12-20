@@ -282,7 +282,7 @@ void main() {
       }
     }
 
-    const calm = ScanConditions(motion: 0.05, light: 7);
+    const calm = ScanConditions(motion: 0.05);
 
     testWidgets('has no button to press', (tester) async {
       await open(tester);
@@ -370,7 +370,7 @@ void main() {
         tester,
         const Duration(seconds: 2),
         lines: (_) => whole,
-        conditions: (_) => const ScanConditions(motion: 0.45, light: 7),
+        conditions: (_) => const ScanConditions(motion: 0.45),
       );
       expect(scanner.captures, 0);
       // Turning, but not shaking hard: no hint.
@@ -381,7 +381,7 @@ void main() {
       tester,
     ) async {
       await open(tester, answers: const [FakeScanner.hangs]);
-      const shaking = ScanConditions(motion: 1.2, light: 7);
+      const shaking = ScanConditions(motion: 1.2);
       await run(
         tester,
         const Duration(seconds: 2),
@@ -407,56 +407,6 @@ void main() {
       );
       await settle(tester);
       expect(scanner.captures, 1);
-    });
-
-    testWidgets('says it is too dark when nothing can be read in the dark', (
-      tester,
-    ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
-      await run(
-        tester,
-        const Duration(seconds: 4),
-        conditions: (_) => const ScanConditions(motion: 0.05, light: 1.5),
-      );
-      expect(find.text('Too dark. Move to better light.'), findsOneWidget);
-    });
-
-    testWidgets('says nothing about the dark while the total reads fine', (
-      tester,
-    ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
-      await run(
-        tester,
-        const Duration(seconds: 4),
-        lines: (_) => onlyTheEnd,
-        conditions: (_) => const ScanConditions(motion: 0.05, light: 1.5),
-      );
-      expect(find.textContaining('dark'), findsNothing);
-      expect(find.text(r'Total: $19.80'), findsOneWidget);
-    });
-
-    testWidgets('says it is too bright in glaring light', (tester) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
-      await run(
-        tester,
-        const Duration(seconds: 4),
-        conditions: (_) => const ScanConditions(motion: 0.05, light: 15.5),
-      );
-      expect(
-        find.text('Too bright. Move out of direct light.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a brief dip in the light is not reported', (tester) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
-      await run(
-        tester,
-        const Duration(seconds: 4),
-        conditions: (i) =>
-            ScanConditions(motion: 0.05, light: i == 14 ? 1.0 : 7),
-      );
-      expect(find.textContaining('dark'), findsNothing);
     });
 
     testWidgets('takes the photo anyway when no total can be read live', (
@@ -514,7 +464,7 @@ void main() {
       expect(result(), isNull);
     });
 
-    testWidgets('light and motion reports keep the total up', (tester) async {
+    testWidgets('motion reports keep the total up', (tester) async {
       await open(tester, answers: const [FakeScanner.hangs]);
       await run(
         tester,

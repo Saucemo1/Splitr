@@ -773,18 +773,6 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get liveScanClose;
 
-  /// No description provided for @liveScanTooDark.
-  ///
-  /// In en, this message translates to:
-  /// **'Too dark. Move to better light.'**
-  String get liveScanTooDark;
-
-  /// No description provided for @liveScanTooBright.
-  ///
-  /// In en, this message translates to:
-  /// **'Too bright. Move out of direct light.'**
-  String get liveScanTooBright;
-
   /// No description provided for @liveScanHoldSteady.
   ///
   /// In en, this message translates to:

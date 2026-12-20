@@ -22,7 +22,7 @@ class LiveScanResult {
 }
 
 /// What the viewfinder tells the user, if anything.
-enum LiveScanHint { aim, tooDark, tooBright, holdSteady }
+enum LiveScanHint { aim, holdSteady }
 
 /// A live camera that takes the receipt photo by itself; the user only
 /// aims. The total floats over the camera as soon as it's read, so the user
@@ -34,8 +34,8 @@ enum LiveScanHint { aim, tooDark, tooBright, holdSteady }
 /// scanned as usual.
 ///
 /// It says nothing unless something keeps the photo from being taken: then
-/// it asks to aim at the total, to hold the phone steady, or for better
-/// light, from the gyroscope and the camera's exposure.
+/// it asks to aim at the total, or, when the gyroscope shows shaking, to
+/// hold the phone steady.
 class LiveScanScreen extends StatefulWidget {
   const LiveScanScreen({
     super.key,
@@ -67,12 +67,6 @@ class LiveScanScreen extends StatefulWidget {
   /// Turning faster than this most of the time is shaking.
   static const shakingAbove = 0.6;
 
-  /// Exposure values (ISO 100) outside which the light is the likely
-  /// problem: under 3 is darker than a dim restaurant (about 20 lux), over
-  /// 14 is direct sunlight with glare.
-  static const darkBelow = 3.0;
-  static const brightAbove = 14.0;
-
   @override
   State<LiveScanScreen> createState() => _LiveScanScreenState();
 }
@@ -92,7 +86,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
   /// nothing in view changes.
   late final Timer _ticker;
 
-  /// The last 2 seconds of gyroscope and light readings.
+  /// The last 2 seconds of gyroscope readings.
   final _conditions = <(DateTime, ScanConditions)>[];
   DateTime? _stillSince;
   bool _capturing = false;
@@ -235,16 +229,6 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       for (final (at, c) in _conditions)
         if (now.difference(at) <= const Duration(milliseconds: 1500)) c,
     ];
-    final lights = [for (final c in recent) c.light].whereType<double>();
-    if (noTotal && lights.length >= 3) {
-      if (lights.every((l) => l < LiveScanScreen.darkBelow)) {
-        return LiveScanHint.tooDark;
-      }
-      if (lights.every((l) => l > LiveScanScreen.brightAbove)) {
-        return LiveScanHint.tooBright;
-      }
-    }
-
     final shaking = recent
         .where((c) => c.motion > LiveScanScreen.shakingAbove)
         .length;
@@ -316,11 +300,6 @@ class _HintBanner extends StatelessWidget {
     final l10n = context.l10n;
     final (IconData icon, String text) = switch (hint) {
       LiveScanHint.aim => (Icons.center_focus_weak, l10n.liveScanAim),
-      LiveScanHint.tooDark => (Icons.wb_twilight, l10n.liveScanTooDark),
-      LiveScanHint.tooBright => (
-        Icons.wb_sunny_outlined,
-        l10n.liveScanTooBright,
-      ),
       LiveScanHint.holdSteady => (
         Icons.back_hand_outlined,
         l10n.liveScanHoldSteady,

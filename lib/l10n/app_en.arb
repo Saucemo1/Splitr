@@ -371,7 +371,5 @@
     }
   },
   "liveScanClose": "Close",
-  "liveScanTooDark": "Too dark. Move to better light.",
-  "liveScanTooBright": "Too bright. Move out of direct light.",
   "liveScanHoldSteady": "Hold the phone steady"
 }
