@@ -261,20 +261,34 @@ class BillSplitController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final bill = await _scanner(await file.readAsBytes());
-      _parsedBill = bill;
-      _uploadState = UploadState.ready;
-      _originalScannedItems = List<BillItem>.from(bill.items);
-      _itemAssignments = {for (final item in bill.items) item.id: <String>[]};
-      _invalidate();
-      // People are kept across scans, so their results restart from zero.
-      _recalculate();
+      _useBill(await _scanner(await file.readAsBytes()));
     } catch (error) {
       _error = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
       _errorReason = error is ScanFailure ? error.reason : null;
       _uploadState = UploadState.idle;
       notifyListeners();
     }
+  }
+
+  /// Uses a bill read some other way, such as from the live camera's text,
+  /// with no photo to scan.
+  void useScannedBill(ParsedBill bill) {
+    _imageFile = null;
+    _error = null;
+    _errorReason = null;
+    _clearAssignments();
+    _selectedForSumming.clear();
+    _useBill(bill);
+  }
+
+  void _useBill(ParsedBill bill) {
+    _parsedBill = bill;
+    _uploadState = UploadState.ready;
+    _originalScannedItems = List<BillItem>.from(bill.items);
+    _itemAssignments = {for (final item in bill.items) item.id: <String>[]};
+    _invalidate();
+    // People are kept across scans, so their results restart from zero.
+    _recalculate();
   }
 
   void cancelScanning() {

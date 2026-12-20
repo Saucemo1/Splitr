@@ -105,6 +105,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
     if (result == null) return;
     if (result.cameraUnavailable) return _showCameraPermissionDialog();
+    final bill = result.bill;
+    if (bill != null) return _controller.useScannedBill(bill);
     if (result.captureFailed) {
       _controller.showError(
         "Couldn't take the photo. Please try again.",

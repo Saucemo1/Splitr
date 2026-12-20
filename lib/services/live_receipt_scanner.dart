@@ -94,6 +94,7 @@ class LiveReading {
     required this.itemsTotal,
     required this.matches,
     required this.currency,
+    this.bill,
   });
 
   factory LiveReading.from(ParsedBill bill) {
@@ -118,6 +119,7 @@ class LiveReading {
       itemsTotal: items,
       matches: matches,
       currency: bill.currency,
+      bill: bill,
     );
   }
 
@@ -125,6 +127,10 @@ class LiveReading {
   final double itemsTotal;
   final bool matches;
   final String currency;
+
+  /// The whole bill read from the frame: items, quantities, prices,
+  /// charges and total.
+  final ParsedBill? bill;
 }
 
 /// Steadies the readings, which change from frame to frame as the camera
@@ -170,6 +176,18 @@ class LiveTotalTracker {
   /// The reading to show, or null for none yet.
   LiveReading? get reading => _shown;
 
+  /// The latest frame whose items, subtotal and total all agree.
+  LiveReading? get lastMatch => _lastMatch;
+  LiveReading? _lastMatch;
+
+  /// The latest frame with a total, matching or not.
+  LiveReading? get lastWithTotal => _lastWithTotal;
+  LiveReading? _lastWithTotal;
+
+  /// The latest frame with any items.
+  LiveReading? get lastWithItems => _lastWithItems;
+  LiveReading? _lastWithItems;
+
   /// Whether the total is in view and the text has stopped moving: the
   /// last frames showed it still, or the camera has gone quiet since.
   bool get isStill =>
@@ -196,6 +214,11 @@ class LiveTotalTracker {
     final before = _shown;
     final now = _clock();
     final frame = lines.isEmpty ? null : LiveReading.from(_parser.parse(lines));
+    if (frame != null) {
+      if (frame.matches) _lastMatch = frame;
+      if (frame.total != null) _lastWithTotal = frame;
+      if (frame.bill?.items.isNotEmpty ?? false) _lastWithItems = frame;
+    }
     final still = _isStill(_previous, lines);
     _previous = lines;
     _lastFrameAt = now;

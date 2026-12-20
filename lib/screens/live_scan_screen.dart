@@ -4,48 +4,65 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
+import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
 import '../services/live_receipt_scanner.dart';
 import '../services/on_device_scanner.dart';
 import '../services/receipt_text_parser.dart';
 
-/// What the viewfinder ended with: a photo, the camera being off limits, or
-/// nothing (closed).
+/// What the viewfinder ended with: the bill read live, a photo to scan,
+/// the camera being off limits, nothing to use, or nothing at all (closed).
 class LiveScanResult {
+  const LiveScanResult.bill(ParsedBill this.bill)
+    : photo = null,
+      cameraUnavailable = false,
+      captureFailed = false;
   const LiveScanResult.photo(Uint8List this.photo)
-    : cameraUnavailable = false,
+    : bill = null,
+      cameraUnavailable = false,
       captureFailed = false;
   const LiveScanResult.cameraUnavailable()
-    : photo = null,
+    : bill = null,
+      photo = null,
       cameraUnavailable = true,
       captureFailed = false;
   const LiveScanResult.captureFailed()
-    : photo = null,
+    : bill = null,
+      photo = null,
       cameraUnavailable = false,
       captureFailed = true;
 
+  /// The bill read from the camera's live text.
+  final ParsedBill? bill;
+
+  /// A photo for the usual scan, when the live text wasn't enough.
   final Uint8List? photo;
   final bool cameraUnavailable;
 
-  /// The photo couldn't be taken, even after trying again.
+  /// Neither a reading nor a photo could be had.
   final bool captureFailed;
 }
 
 /// What the viewfinder tells the user, if anything.
-enum LiveScanHint { aim, holdSteady }
+enum LiveScanHint { aim, fitWholeReceipt, holdSteady }
 
-/// A live camera that takes the receipt photo by itself; the user only
-/// aims. The total floats over the camera as soon as it's read, so the user
-/// can see it was read right.
+/// A live camera that reads the receipt as the user aims and builds the bill
+/// from what it reads; the user only aims.
 ///
-/// The photo is taken the moment the items in view add up to the total and
-/// the phone isn't moving, or after the phone has been still for a moment
-/// when they don't add up (a long receipt, or a misread). The photo is then
-/// scanned as usual.
+/// It finishes by itself the moment everything matches: the items add up to
+/// the subtotal, and the subtotal with the charges to the total, with the
+/// phone still. That reading, checked by the receipt's own sums, becomes
+/// the bill: no photo is needed.
 ///
-/// It says nothing unless something keeps the photo from being taken: then
-/// it asks to aim at the total, or, when the gyroscope shows shaking, to
-/// hold the phone steady.
+/// While the sums don't match it keeps reading, and after a few seconds
+/// asks to fit the whole receipt in the frame. Only as a last resort, still
+/// with no match after [lastResortAfter], does it try a photo for the usual
+/// scan, and failing that it uses its best reading (the list's own check
+/// then shows the difference).
+///
+/// It says nothing unless something keeps it from finishing: then it asks
+/// to aim at the total, to fit the whole receipt, or, when the gyroscope
+/// shows shaking, to hold the phone steady.
 class LiveScanScreen extends StatefulWidget {
   const LiveScanScreen({
     super.key,
@@ -58,23 +75,19 @@ class LiveScanScreen extends StatefulWidget {
   /// Supplied by tests.
   final DateTime Function()? clock;
 
-  /// How long the phone must be still when the items don't add up.
-  static const holdWhenNotMatching = Duration(milliseconds: 1600);
-
-  /// When no total can be read live (an odd layout, faded print), the
-  /// photo is taken anyway this long after opening, once the receipt has
-  /// been still for [fallbackStill]; the full scan then reads it.
-  static const fallbackAfter = Duration(seconds: 5);
-  static const fallbackStill = Duration(seconds: 2);
+  /// With no match by then, and the phone still for [lastResortStill], it
+  /// takes what it can get.
+  static const lastResortAfter = Duration(seconds: 8);
+  static const lastResortStill = Duration(seconds: 2);
 
   /// How long to wait for the camera to take a photo.
-  static const captureTimeout = Duration(seconds: 5);
+  static const captureTimeout = Duration(seconds: 4);
 
-  /// How long without a photo before a hint shows.
+  /// How long before a hint shows.
   static const hintAfter = Duration(seconds: 3);
 
-  /// Turning slower than this (radians a second) is still enough for a
-  /// sharp photo; a steady hand trembles at about 0.05–0.15.
+  /// Turning slower than this (radians a second) is still; a steady hand
+  /// trembles at about 0.05–0.15.
   static const stillBelow = 0.3;
 
   /// Turning faster than this most of the time is shaking.
@@ -102,20 +115,17 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
   /// The last 2 seconds of gyroscope readings.
   final _conditions = <(DateTime, ScanConditions)>[];
   DateTime? _stillSince;
-  bool _capturing = false;
+  bool _tryingPhoto = false;
 
   /// Set once the screen starts closing, so it stops acting.
   bool _closing = false;
-  int _failures = 0;
-  DateTime? _retryAfter;
 
   @override
   void initState() {
     super.initState();
     _openedAt;
     _events = widget.scanner.events.listen((event) {
-      if (!mounted) return;
-      if (_closing) return;
+      if (!mounted || _closing) return;
       if (event.unavailable) {
         _close(const LiveScanResult.cameraUnavailable());
         return;
@@ -148,35 +158,16 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     }
   }
 
-  /// Whether the phone is still: the text isn't moving, and the gyroscope
-  /// (where there is one) agrees.
-  bool get _still =>
-      _tracker.isStill && (_conditions.isEmpty || _stillSince != null);
-
-  Duration get _stillFor {
-    final text = _tracker.steadyFor;
-    final since = _stillSince;
-    if (_conditions.isEmpty || since == null) return text;
-    final gyro = _now().difference(since);
-    return gyro < text ? gyro : text;
-  }
-
+  /// How long the gyroscope (where there is one) has read still.
   Duration get _gyroStillFor {
     final since = _stillSince;
     if (_conditions.isEmpty) return const Duration(days: 1);
     return since == null ? Duration.zero : _now().difference(since);
   }
 
-  bool get _ready {
-    final reading = _tracker.reading;
-    if (reading?.total != null && _still) {
-      return reading!.matches ||
-          _stillFor >= LiveScanScreen.holdWhenNotMatching;
-    }
-    return _now().difference(_openedAt) >= LiveScanScreen.fallbackAfter &&
-        _tracker.textSteadyFor >= LiveScanScreen.fallbackStill &&
-        _gyroStillFor >= LiveScanScreen.fallbackStill;
-  }
+  /// Whether the phone is still: the text isn't moving, and the gyroscope
+  /// agrees.
+  bool get _still => _tracker.isStill && _gyroStillFor > Duration.zero;
 
   /// What the screen shows, to redraw only when it changes.
   Object? _shown;
@@ -185,6 +176,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     if (_closing) return; // Only once: a second pop closes the app's screen.
     _closing = true;
     _ticker.cancel();
+    if (result?.bill != null || result?.photo != null) {
+      HapticFeedback.mediumImpact();
+    }
     Navigator.of(context).pop(result);
   }
 
@@ -202,46 +196,53 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       _shown = shown;
       setState(() {});
     }
-    final retryAfter = _retryAfter;
-    if (_ready &&
-        !_capturing &&
-        (retryAfter == null || _now().isAfter(retryAfter))) {
-      _capture();
+    if (_tryingPhoto) return;
+
+    // Everything matches: the checked reading is the bill.
+    final match = _tracker.lastMatch?.bill;
+    if ((reading?.matches ?? false) && _still && match != null) {
+      _close(LiveScanResult.bill(match));
+      return;
+    }
+
+    // The last resort: no match for a while, the phone held still.
+    final held =
+        _tracker.textSteadyFor >= LiveScanScreen.lastResortStill &&
+        _gyroStillFor >= LiveScanScreen.lastResortStill;
+    if (_now().difference(_openedAt) >= LiveScanScreen.lastResortAfter &&
+        held) {
+      _lastResort();
     }
   }
 
-  Future<void> _capture() async {
-    _capturing = true;
+  /// Tries a photo for the usual scan; failing that, the best reading.
+  Future<void> _lastResort() async {
+    _tryingPhoto = true;
+    Uint8List? photo;
     try {
-      // A capture that never answers (the camera stuck) counts as failed.
-      final photo = await widget.scanner.capture().timeout(
+      photo = await widget.scanner.capture().timeout(
         LiveScanScreen.captureTimeout,
       );
-      if (!mounted || _closing) return; // Closed while it was taken.
-      if (photo != null) {
-        HapticFeedback.mediumImpact();
-        _close(LiveScanResult.photo(photo));
-        return;
-      }
     } on PlatformException catch (error) {
-      debugPrint('Live scan: capture failed: ${error.code} ${error.message}');
+      debugPrint('Live scan: photo failed: ${error.code} ${error.message}');
     } on TimeoutException {
-      debugPrint('Live scan: capture timed out');
+      debugPrint('Live scan: photo timed out');
     }
-    if (!mounted || _closing) return;
-    _capturing = false;
-    if (++_failures >= 3) {
-      _close(const LiveScanResult.captureFailed());
-    } else {
-      _retryAfter = _now().add(const Duration(seconds: 1));
-    }
+    if (!mounted || _closing) return; // Closed while it was tried.
+    if (photo != null) return _close(LiveScanResult.photo(photo));
+    final best = (_tracker.lastWithTotal ?? _tracker.lastWithItems)?.bill;
+    _close(
+      best != null && best.items.isNotEmpty
+          ? LiveScanResult.bill(best)
+          : const LiveScanResult.captureFailed(),
+    );
   }
 
   /// What to tell the user: nothing while things are going well.
   LiveScanHint? get _hint {
     final now = _now();
     if (now.difference(_openedAt) < LiveScanScreen.hintAfter) return null;
-    final noTotal = _tracker.reading?.total == null;
+    final reading = _tracker.reading;
 
     final recent = [
       for (final (at, c) in _conditions)
@@ -253,7 +254,8 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     if (recent.length >= 3 && shaking * 2 >= recent.length) {
       return LiveScanHint.holdSteady;
     }
-    return noTotal ? LiveScanHint.aim : null;
+    if (reading?.total == null) return LiveScanHint.aim;
+    return reading!.matches ? null : LiveScanHint.fitWholeReceipt;
   }
 
   @override
@@ -318,6 +320,10 @@ class _HintBanner extends StatelessWidget {
     final l10n = context.l10n;
     final (IconData icon, String text) = switch (hint) {
       LiveScanHint.aim => (Icons.center_focus_weak, l10n.liveScanAim),
+      LiveScanHint.fitWholeReceipt => (
+        Icons.fit_screen_outlined,
+        l10n.liveScanFitWhole,
+      ),
       LiveScanHint.holdSteady => (
         Icons.back_hand_outlined,
         l10n.liveScanHoldSteady,

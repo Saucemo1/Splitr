@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:split_the_check/controllers/bill_split_controller.dart';
+import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/screens/live_scan_screen.dart';
 import 'package:split_the_check/services/live_receipt_scanner.dart';
 import 'package:split_the_check/services/receipt_text_parser.dart';
@@ -85,6 +87,9 @@ class FakeScanner extends LiveReceiptScanner {
     if (answer == later) return pending.future;
     return Future.value(Uint8List.fromList([7]));
   }
+
+  @override
+  Future<bool> isSupported() async => true;
 
   @override
   Widget preview() => const ColoredBox(color: Colors.black);
@@ -275,7 +280,7 @@ void main() {
     Future<void> run(
       WidgetTester tester,
       Duration duration, {
-      List<TextLine> Function(int i)? lines,
+      List<TextLine>? Function(int i)? lines,
       ScanConditions Function(int i)? conditions,
     }) async {
       for (var i = 0; i * 250 < duration.inMilliseconds; i++) {
@@ -296,6 +301,24 @@ void main() {
 
     const calm = ScanConditions(motion: 0.05);
 
+    Future<void> frames(WidgetTester tester, int count) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    final noItems = frame([
+      ['Thank', 'you'],
+      ['Come', 'again'],
+      ['Visit', 'us'],
+    ]);
+
+    final noTotal = frame([
+      ['Burger', '12.00'],
+      ['Fries', '6.00'],
+      ['Cola', '3.00'],
+    ]);
+
     testWidgets('has no button to press', (tester) async {
       await open(tester);
       expect(find.byType(FilledButton), findsNothing);
@@ -306,7 +329,7 @@ void main() {
     testWidgets('says nothing at first, then asks to aim at the total', (
       tester,
     ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
+      await open(tester);
       await run(tester, const Duration(seconds: 2), conditions: (_) => calm);
       expect(
         find.text("Point the camera at the receipt's total"),
@@ -323,7 +346,9 @@ void main() {
       );
     });
 
-    testWidgets('takes the photo at once when the sums match', (tester) async {
+    testWidgets('when everything matches, builds the bill from what it read', (
+      tester,
+    ) async {
       await open(tester);
       await run(
         tester,
@@ -331,7 +356,7 @@ void main() {
         lines: (_) => whole,
         conditions: (_) => calm,
       );
-      expect(scanner.captures, 0); // One frame isn't enough to trust.
+      expect(closed(), isFalse); // One frame isn't enough to trust.
       await run(
         tester,
         const Duration(milliseconds: 250),
@@ -339,53 +364,77 @@ void main() {
         conditions: (_) => calm,
       );
       await settle(tester);
-      expect(scanner.captures, 1);
-      expect(result()?.photo, [7]);
+      final bill = result()?.bill;
+      expect(bill?.items.map((i) => i.description), ['Burger', 'Fries']);
+      expect(bill?.items.map((i) => i.totalPrice), [12.0, 6.0]);
+      expect(bill?.subtotal, 18.0);
+      expect(bill?.taxes.single.amount, 1.8);
+      expect(bill?.grandTotal, 19.8);
+      expect(scanner.captures, 0); // No photo needed.
     });
 
-    testWidgets('shows the total floating while it waits', (tester) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
+    testWidgets('keeps quantities and unit prices from what it read', (
+      tester,
+    ) async {
+      final withQuantity = frame([
+        ['2 x Beer', '10.00'],
+        ['Chips', '4.00'],
+        ['Subtotal', '14.00'],
+        ['Total', '14.00'],
+      ]);
+      await open(tester);
       await run(
         tester,
         const Duration(milliseconds: 500),
+        lines: (_) => withQuantity,
+        conditions: (_) => calm,
+      );
+      await settle(tester);
+      final beer = result()?.bill?.items.first;
+      expect(beer?.description, 'Beer');
+      expect(beer?.quantity, 2);
+      expect(beer?.unitPrice, 5.0);
+    });
+
+    testWidgets("while the sums don't match, it keeps reading and asks to "
+        'fit the whole receipt', (tester) async {
+      await open(tester);
+      await run(
+        tester,
+        const Duration(seconds: 2),
         lines: (_) => onlyTheEnd,
         conditions: (_) => calm,
       );
       expect(find.text(r'Total: $19.80'), findsOneWidget);
       expect(find.text(r'Items add up to $6.00'), findsOneWidget);
-      expect(find.textContaining('Hold'), findsNothing);
-    });
+      expect(find.text('Fit the whole receipt in the frame'), findsNothing);
+      await run(tester, const Duration(seconds: 2), conditions: (_) => calm);
+      expect(find.text('Fit the whole receipt in the frame'), findsOneWidget);
+      expect(closed(), isFalse);
 
-    testWidgets("waits for the phone to be still when the sums don't match, "
-        'with no new camera reports', (tester) async {
-      await open(tester);
+      // The whole receipt comes into view: it matches and finishes.
       await run(
         tester,
         const Duration(milliseconds: 500),
-        lines: (_) => onlyTheEnd,
+        lines: (_) => whole,
         conditions: (_) => calm,
       );
-      expect(scanner.captures, 0);
-      // Held still: the camera stops reporting text; conditions go on.
-      await run(tester, const Duration(seconds: 1), conditions: (_) => calm);
-      expect(scanner.captures, 0);
-      await run(tester, const Duration(seconds: 1), conditions: (_) => calm);
       await settle(tester);
-      expect(result()?.photo, [7]);
+      expect(result()?.bill?.grandTotal, 19.8);
+      expect(result()?.bill?.items, hasLength(2));
     });
 
     testWidgets('waits while the gyroscope says the phone is turning', (
       tester,
     ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
+      await open(tester);
       await run(
         tester,
         const Duration(seconds: 2),
         lines: (_) => whole,
         conditions: (_) => const ScanConditions(motion: 0.45),
       );
-      expect(scanner.captures, 0);
-      // Turning, but not shaking hard: no hint.
+      expect(closed(), isFalse);
       expect(find.text('Hold the phone steady'), findsNothing);
     });
 
@@ -408,9 +457,8 @@ void main() {
         conditions: (_) => shaking,
       );
       expect(find.text('Hold the phone steady'), findsOneWidget);
-      expect(scanner.captures, 0);
+      expect(closed(), isFalse);
 
-      // Steadied: the hint goes and the photo is taken.
       await run(
         tester,
         const Duration(seconds: 1),
@@ -418,66 +466,101 @@ void main() {
         conditions: (_) => calm,
       );
       await settle(tester);
-      expect(scanner.captures, 1);
+      expect(result()?.bill?.grandTotal, 19.8);
     });
 
-    testWidgets('takes the photo anyway when no total can be read live', (
+    testWidgets('finishes when the camera goes quiet after a last move', (
       tester,
     ) async {
-      final noTotal = frame([
-        ['Burger', '12.00'],
-        ['Fries', '6.00'],
-        ['Cola', '3.00'],
-      ]);
       await open(tester);
       await run(
         tester,
-        const Duration(seconds: 4),
-        lines: (_) => noTotal,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
+        conditions: (_) => const ScanConditions(motion: 0.8),
+      );
+      expect(closed(), isFalse); // Still moving.
+      await run(
+        tester,
+        const Duration(milliseconds: 250),
+        lines: (_) => frame(wholeRows, dy: 0.03),
+        conditions: (_) => calm,
+      );
+      await run(tester, const Duration(seconds: 1), conditions: (_) => calm);
+      await settle(tester);
+      expect(result()?.bill?.grandTotal, 19.8);
+    });
+
+    testWidgets('as a last resort, takes a photo for the usual scan', (
+      tester,
+    ) async {
+      await open(tester);
+      await run(
+        tester,
+        const Duration(seconds: 6),
+        lines: (_) => onlyTheEnd,
         conditions: (_) => calm,
       );
       expect(scanner.captures, 0);
-      await run(tester, const Duration(seconds: 2), conditions: (_) => calm);
+      await run(tester, const Duration(seconds: 3), conditions: (_) => calm);
       await settle(tester);
       expect(scanner.captures, 1);
       expect(result()?.photo, [7]);
+    });
+
+    testWidgets('if the photo fails, uses its best reading', (tester) async {
+      await open(tester, answers: const [FakeScanner.fails]);
+      await run(
+        tester,
+        const Duration(seconds: 9),
+        lines: (i) => i < 4 ? onlyTheEnd : null,
+        conditions: (_) => calm,
+      );
+      await settle(tester);
+      expect(scanner.captures, 1);
+      final bill = result()?.bill;
+      expect(bill?.grandTotal, 19.8);
+      expect(bill?.items.map((i) => i.totalPrice), [6.0]);
+    });
+
+    testWidgets('if the photo never answers, uses its best reading', (
+      tester,
+    ) async {
+      await open(tester, answers: const [FakeScanner.hangs]);
+      await run(
+        tester,
+        const Duration(seconds: 9),
+        lines: (i) => i < 4 ? noTotal : null,
+        conditions: (_) => calm,
+      );
+      expect(closed(), isFalse); // Waiting on the photo.
+      await run(tester, const Duration(seconds: 5), conditions: (_) => calm);
+      await settle(tester);
+      expect(result()?.bill?.items, hasLength(3));
+    });
+
+    testWidgets('with nothing read and no photo, says so', (tester) async {
+      await open(tester, answers: const [FakeScanner.fails]);
+      await run(
+        tester,
+        const Duration(seconds: 10),
+        lines: (i) => i < 4 ? noItems : null,
+        conditions: (_) => calm,
+      );
+      await settle(tester);
+      expect(closed(), isTrue);
+      expect(result()?.captureFailed, isTrue);
     });
 
     testWidgets('no photo of an empty view', (tester) async {
       await open(tester);
-      await run(tester, const Duration(seconds: 8), conditions: (_) => calm);
+      await run(tester, const Duration(seconds: 12), conditions: (_) => calm);
       expect(scanner.captures, 0);
-    });
-
-    testWidgets('a failed photo is tried again', (tester) async {
-      await open(tester, answers: const [FakeScanner.fails, 'photo']);
-      await run(
-        tester,
-        const Duration(seconds: 2),
-        lines: (_) => whole,
-        conditions: (_) => calm,
-      );
-      await settle(tester);
-      expect(scanner.captures, 2);
-      expect(result()?.photo, [7]);
-    });
-
-    testWidgets('closes after three failed photos', (tester) async {
-      await open(tester, answers: const [FakeScanner.fails]);
-      await run(
-        tester,
-        const Duration(seconds: 4),
-        lines: (_) => whole,
-        conditions: (_) => calm,
-      );
-      await settle(tester);
-      expect(scanner.captures, 3);
-      expect(closed(), isTrue);
-      expect(result()?.captureFailed, isTrue); // Not a silent close.
+      expect(closed(), isFalse);
     });
 
     testWidgets('motion reports keep the total up', (tester) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
+      await open(tester);
       await run(
         tester,
         const Duration(milliseconds: 500),
@@ -487,20 +570,14 @@ void main() {
       expect(find.text(r'Total: $19.80'), findsOneWidget);
     });
 
-    Future<void> frames(WidgetTester tester, int count) async {
-      for (var i = 0; i < count; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-    }
-
     testWidgets('closing while a photo is taken closes only the camera', (
       tester,
     ) async {
       await open(tester, answers: const [FakeScanner.later]);
       await run(
         tester,
-        const Duration(milliseconds: 500),
-        lines: (_) => whole,
+        const Duration(seconds: 9),
+        lines: (i) => i < 4 ? onlyTheEnd : null,
         conditions: (_) => calm,
       );
       expect(scanner.captures, 1);
@@ -518,8 +595,8 @@ void main() {
       await open(tester, answers: const [FakeScanner.later]);
       await run(
         tester,
-        const Duration(milliseconds: 500),
-        lines: (_) => whole,
+        const Duration(seconds: 9),
+        lines: (i) => i < 4 ? onlyTheEnd : null,
         conditions: (_) => calm,
       );
       scanner.pending.complete(Uint8List.fromList([7]));
@@ -530,51 +607,6 @@ void main() {
       expect(result()?.photo, [7]);
     });
 
-    testWidgets('captures when the camera goes quiet after a last move', (
-      tester,
-    ) async {
-      await open(tester);
-      await run(
-        tester,
-        const Duration(milliseconds: 500),
-        lines: (_) => whole,
-        conditions: (_) => const ScanConditions(motion: 0.8),
-      );
-      expect(scanner.captures, 0); // Still moving.
-      await run(
-        tester,
-        const Duration(milliseconds: 250),
-        lines: (_) => frame(wholeRows, dy: 0.03),
-        conditions: (_) => calm,
-      );
-      // Held still: no more text reports, only calm gyroscope readings.
-      await run(tester, const Duration(seconds: 1), conditions: (_) => calm);
-      await settle(tester);
-      expect(scanner.captures, 1);
-      expect(result()?.photo, [7]);
-    });
-
-    testWidgets('a capture that never answers is tried again, then reported', (
-      tester,
-    ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
-      await run(
-        tester,
-        const Duration(milliseconds: 500),
-        lines: (_) => whole,
-        conditions: (_) => calm,
-      );
-      expect(scanner.captures, 1);
-      await run(tester, const Duration(seconds: 6), conditions: (_) => calm);
-      expect(scanner.captures, 2); // Gave up on the first after 5 s.
-      expect(closed(), isFalse);
-      await run(tester, const Duration(seconds: 12), conditions: (_) => calm);
-      await settle(tester);
-      expect(scanner.captures, 3);
-      expect(closed(), isTrue);
-      expect(result()?.captureFailed, isTrue);
-    });
-
     testWidgets('closes when the camera is off limits', (tester) async {
       await open(tester);
       scanner.controller.add(const LiveScanEvent.unavailable());
@@ -582,5 +614,37 @@ void main() {
       expect(closed(), isTrue);
       expect(result()?.cameraUnavailable, isTrue);
     });
+  });
+
+  testWidgets('Camera in the app: a matching receipt comes back as the bill', (
+    tester,
+  ) async {
+    final scanner = FakeScanner();
+    final controller = BillSplitController(
+      scanner: (_) async => throw StateError('no photo scan expected'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BillSplitterScreen(controller: controller, liveScanner: scanner),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.camera_alt).first);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(LiveScanScreen), findsOneWidget);
+
+    scanner.controller.add(LiveScanEvent.lines(whole));
+    await tester.pump(const Duration(milliseconds: 250));
+    scanner.controller.add(LiveScanEvent.lines(whole));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byType(LiveScanScreen), findsNothing);
+    expect(controller.parsedBill?.grandTotal, 19.8);
+    expect(controller.parsedBill?.items, hasLength(2));
+    expect(controller.error, isNull);
+    expect(find.text('Add people to start assigning items.'), findsOneWidget);
   });
 }

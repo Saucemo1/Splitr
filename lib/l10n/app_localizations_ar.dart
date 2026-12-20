@@ -439,4 +439,7 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errorCaptureFailed =>
       'تعذّر التقاط الصورة. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String get liveScanFitWhole => 'اجعل الفاتورة كاملة داخل الإطار';
 }

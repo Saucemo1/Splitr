@@ -159,6 +159,7 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
       return
     }
     attachToParent()
+    NSLog("SPLITR_START available=%d parent=%d", DataScannerViewController.isAvailable ? 1 : 0, scanner.parent != nil ? 1 : 0)
     guard DataScannerViewController.isAvailable else {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
       return
@@ -189,16 +190,20 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
   }
 
   func capture(_ result: @escaping FlutterResult) {
+    NSLog("SPLITR_CAPTURE start scanning=%d parent=%d window=%d", scanner.isScanning ? 1 : 0, scanner.parent != nil ? 1 : 0, container.window != nil ? 1 : 0)
     Task { @MainActor in
       do {
         let photo = try await scanner.capturePhoto()
+        NSLog("SPLITR_CAPTURE photo %.0fx%.0f", photo.size.width, photo.size.height)
         let data = await Task.detached { Self.jpeg(photo) }.value
+        NSLog("SPLITR_CAPTURE jpeg %d bytes", data?.count ?? -1)
         guard let data else {
           result(FlutterError(code: "capture-failed", message: "The photo could not be saved.", details: nil))
           return
         }
         result(FlutterStandardTypedData(bytes: data))
       } catch {
+        NSLog("SPLITR_CAPTURE error %@", String(describing: error))
         result(FlutterError(code: "capture-failed", message: error.localizedDescription, details: nil))
       }
     }

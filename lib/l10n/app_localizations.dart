@@ -784,6 +784,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t take the photo. Please try again.'**
   String get errorCaptureFailed;
+
+  /// No description provided for @liveScanFitWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit the whole receipt in the frame'**
+  String get liveScanFitWhole;
 }
 
 class _AppLocalizationsDelegate
