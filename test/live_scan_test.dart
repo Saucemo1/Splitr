@@ -206,6 +206,18 @@ void main() {
       expect(tracker.steadyFor, const Duration(milliseconds: 750));
     });
 
+    test('counts a camera that went quiet as still, even after a move', () {
+      step(whole);
+      step(whole);
+      step(frame(wholeRows, dy: 0.03)); // Settling: the last report moved.
+      expect(tracker.isStill, isFalse);
+      now = now.add(const Duration(milliseconds: 300));
+      expect(tracker.isStill, isFalse); // Too soon to tell.
+      now = now.add(const Duration(milliseconds: 200));
+      expect(tracker.isStill, isTrue); // No report since: nothing moved.
+      expect(tracker.steadyFor, const Duration(milliseconds: 500));
+    });
+
     test('is zero with no total in view', () {
       final items = frame([
         ['Burger', '12.00'],
@@ -380,7 +392,7 @@ void main() {
     testWidgets('asks to hold steady only after shaking for a while', (
       tester,
     ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
+      await open(tester);
       const shaking = ScanConditions(motion: 1.2);
       await run(
         tester,
@@ -516,6 +528,51 @@ void main() {
       await frames(tester, 20);
       expect(find.text('open'), findsOneWidget);
       expect(result()?.photo, [7]);
+    });
+
+    testWidgets('captures when the camera goes quiet after a last move', (
+      tester,
+    ) async {
+      await open(tester);
+      await run(
+        tester,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
+        conditions: (_) => const ScanConditions(motion: 0.8),
+      );
+      expect(scanner.captures, 0); // Still moving.
+      await run(
+        tester,
+        const Duration(milliseconds: 250),
+        lines: (_) => frame(wholeRows, dy: 0.03),
+        conditions: (_) => calm,
+      );
+      // Held still: no more text reports, only calm gyroscope readings.
+      await run(tester, const Duration(seconds: 1), conditions: (_) => calm);
+      await settle(tester);
+      expect(scanner.captures, 1);
+      expect(result()?.photo, [7]);
+    });
+
+    testWidgets('a capture that never answers is tried again, then reported', (
+      tester,
+    ) async {
+      await open(tester, answers: const [FakeScanner.hangs]);
+      await run(
+        tester,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
+        conditions: (_) => calm,
+      );
+      expect(scanner.captures, 1);
+      await run(tester, const Duration(seconds: 6), conditions: (_) => calm);
+      expect(scanner.captures, 2); // Gave up on the first after 5 s.
+      expect(closed(), isFalse);
+      await run(tester, const Duration(seconds: 12), conditions: (_) => calm);
+      await settle(tester);
+      expect(scanner.captures, 3);
+      expect(closed(), isTrue);
+      expect(result()?.captureFailed, isTrue);
     });
 
     testWidgets('closes when the camera is off limits', (tester) async {

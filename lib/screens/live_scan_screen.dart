@@ -67,6 +67,9 @@ class LiveScanScreen extends StatefulWidget {
   static const fallbackAfter = Duration(seconds: 5);
   static const fallbackStill = Duration(seconds: 2);
 
+  /// How long to wait for the camera to take a photo.
+  static const captureTimeout = Duration(seconds: 5);
+
   /// How long without a photo before a hint shows.
   static const hintAfter = Duration(seconds: 3);
 
@@ -210,7 +213,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
   Future<void> _capture() async {
     _capturing = true;
     try {
-      final photo = await widget.scanner.capture();
+      // A capture that never answers (the camera stuck) counts as failed.
+      final photo = await widget.scanner.capture().timeout(
+        LiveScanScreen.captureTimeout,
+      );
       if (!mounted || _closing) return; // Closed while it was taken.
       if (photo != null) {
         HapticFeedback.mediumImpact();
@@ -219,6 +225,8 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       }
     } on PlatformException catch (error) {
       debugPrint('Live scan: capture failed: ${error.code} ${error.message}');
+    } on TimeoutException {
+      debugPrint('Live scan: capture timed out');
     }
     if (!mounted || _closing) return;
     _capturing = false;

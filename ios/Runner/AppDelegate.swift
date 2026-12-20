@@ -129,6 +129,7 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
       } else {
         self?.scanner.stopScanning()
         self?.sensors.stop()
+        self?.detachFromParent()
       }
     }
   }
@@ -157,6 +158,7 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
       return
     }
+    attachToParent()
     guard DataScannerViewController.isAvailable else {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
       return
@@ -167,6 +169,23 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
     } catch {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
     }
+  }
+
+  /// The scanner's view is shown inside Flutter's, but the scanner itself
+  /// must also be a child of Flutter's view controller: the camera needs
+  /// its appear and disappear calls to take photos.
+  private func attachToParent() {
+    guard scanner.parent == nil,
+      let parent = container.window?.rootViewController
+    else { return }
+    parent.addChild(scanner)
+    scanner.didMove(toParent: parent)
+  }
+
+  private func detachFromParent() {
+    guard scanner.parent != nil else { return }
+    scanner.willMove(toParent: nil)
+    scanner.removeFromParent()
   }
 
   func capture(_ result: @escaping FlutterResult) {
