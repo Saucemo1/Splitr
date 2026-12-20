@@ -371,5 +371,6 @@
     }
   },
   "liveScanClose": "Close",
-  "liveScanHoldSteady": "Hold the phone steady"
+  "liveScanHoldSteady": "Hold the phone steady",
+  "errorCaptureFailed": "Couldn't take the photo. Please try again."
 }

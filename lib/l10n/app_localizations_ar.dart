@@ -435,4 +435,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveScanHoldSteady => 'ثبّت الهاتف';
+
+  @override
+  String get errorCaptureFailed =>
+      'تعذّر التقاط الصورة. يُرجى المحاولة مرة أخرى.';
 }

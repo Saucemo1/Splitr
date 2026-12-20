@@ -113,5 +113,6 @@
   "liveScanMatches": "مطابق لمجموع الأصناف",
   "liveScanItemsAddUp": "مجموع الأصناف {amount}",
   "liveScanClose": "إغلاق",
-  "liveScanHoldSteady": "ثبّت الهاتف"
+  "liveScanHoldSteady": "ثبّت الهاتف",
+  "errorCaptureFailed": "تعذّر التقاط الصورة. يُرجى المحاولة مرة أخرى."
 }

@@ -778,6 +778,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hold the phone steady'**
   String get liveScanHoldSteady;
+
+  /// No description provided for @errorCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t take the photo. Please try again.'**
+  String get errorCaptureFailed;
 }
 
 class _AppLocalizationsDelegate

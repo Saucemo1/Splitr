@@ -461,7 +461,7 @@ void main() {
       await settle(tester);
       expect(scanner.captures, 3);
       expect(closed(), isTrue);
-      expect(result(), isNull);
+      expect(result()?.captureFailed, isTrue); // Not a silent close.
     });
 
     testWidgets('motion reports keep the total up', (tester) async {

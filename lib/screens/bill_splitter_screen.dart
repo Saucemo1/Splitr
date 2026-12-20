@@ -105,6 +105,13 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     );
     if (result == null) return;
     if (result.cameraUnavailable) return _showCameraPermissionDialog();
+    if (result.captureFailed) {
+      _controller.showError(
+        "Couldn't take the photo. Please try again.",
+        reason: 'capture-failed',
+      );
+      return;
+    }
     final folder = await Directory.systemTemp.createTemp('receipt');
     final file = File('${folder.path}/receipt.jpg');
     await file.writeAsBytes(result.photo!);
@@ -266,6 +273,7 @@ String _errorMessage(AppLocalizations l10n, String? reason, String message) {
   return switch (reason) {
     'no-file' => l10n.errorNoFile,
     'image-unreadable' => l10n.couldNotOpenImage,
+    'capture-failed' => l10n.errorCaptureFailed,
     'unsupported' => l10n.errorUnsupported,
     'on-device-failed' || 'scan-failed' => l10n.errorUnreadable,
     'no-items' => l10n.errorNoItems,

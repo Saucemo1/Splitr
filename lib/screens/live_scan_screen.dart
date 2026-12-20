@@ -12,13 +12,23 @@ import '../services/receipt_text_parser.dart';
 /// What the viewfinder ended with: a photo, the camera being off limits, or
 /// nothing (closed).
 class LiveScanResult {
-  const LiveScanResult.photo(Uint8List this.photo) : cameraUnavailable = false;
+  const LiveScanResult.photo(Uint8List this.photo)
+    : cameraUnavailable = false,
+      captureFailed = false;
   const LiveScanResult.cameraUnavailable()
     : photo = null,
-      cameraUnavailable = true;
+      cameraUnavailable = true,
+      captureFailed = false;
+  const LiveScanResult.captureFailed()
+    : photo = null,
+      cameraUnavailable = false,
+      captureFailed = true;
 
   final Uint8List? photo;
   final bool cameraUnavailable;
+
+  /// The photo couldn't be taken, even after trying again.
+  final bool captureFailed;
 }
 
 /// What the viewfinder tells the user, if anything.
@@ -207,13 +217,13 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
         _close(LiveScanResult.photo(photo));
         return;
       }
-    } on PlatformException {
-      // Tried again below.
+    } on PlatformException catch (error) {
+      debugPrint('Live scan: capture failed: ${error.code} ${error.message}');
     }
     if (!mounted || _closing) return;
     _capturing = false;
     if (++_failures >= 3) {
-      _close();
+      _close(const LiveScanResult.captureFailed());
     } else {
       _retryAfter = _now().add(const Duration(seconds: 1));
     }
