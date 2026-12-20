@@ -1,6 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'controllers/bill_split_controller.dart';
+import 'l10n/l10n.dart';
+
 import 'screens/bill_splitter_screen.dart';
+import 'services/app_language.dart';
+import 'services/app_scanner.dart';
+import 'services/bill_processor.dart';
+import 'services/firebase_setup.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
@@ -13,6 +20,9 @@ void main() async {
     debugPrint('Flutter Error: ${details.exception}');
     debugPrint('Stack trace: ${details.stack}');
   };
+
+  // AI scanning needs Firebase; without it receipts are read on the phone.
+  configureAppScanner(aiEnabled: await initFirebase());
 
   // Catch any errors during app initialization
   try {
@@ -50,7 +60,13 @@ void main() async {
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 class BillSplitterApp extends StatefulWidget {
-  const BillSplitterApp({super.key});
+  const BillSplitterApp({super.key, this.language, this.controller});
+
+  /// Supplied by tests; the app creates its own otherwise.
+  final AppLanguage? language;
+
+  /// Supplied by tests; the screen creates its own otherwise.
+  final BillSplitController? controller;
 
   @override
   State<BillSplitterApp> createState() => _BillSplitterAppState();
@@ -58,6 +74,8 @@ class BillSplitterApp extends StatefulWidget {
 
 class _BillSplitterAppState extends State<BillSplitterApp>
     with WidgetsBindingObserver {
+  late final AppLanguage _language = widget.language ?? AppLanguage();
+
   @override
   void initState() {
     super.initState();
@@ -67,6 +85,7 @@ class _BillSplitterAppState extends State<BillSplitterApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (widget.language == null) _language.dispose();
     super.dispose();
   }
 
@@ -91,12 +110,38 @@ class _BillSplitterAppState extends State<BillSplitterApp>
   }
 
   @override
+  void didChangeLocales(List<Locale>? locales) {
+    // The phone's language decides when nothing else has.
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return AppLanguageScope(
+      language: _language,
+      child: ListenableBuilder(
+        listenable: _language,
+        builder: (context, _) {
+          // Amounts are written the Arabic way (14.50 ر.س) in Arabic.
+          BillProcessor.arabicStyle = _language.isArabic;
+          return _buildApp();
+        },
+      ),
+    );
+  }
+
+  Widget _buildApp() {
     return MaterialApp(
       title: 'Splitr',
       navigatorKey: appNavigatorKey,
+      locale: _language.locale,
+      supportedLocales: AppLanguage.supported,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       theme: AppTheme.softLight,
-      home: const BillSplitterScreen(),
+      home: BillSplitterScreen(controller: widget.controller),
       debugShowCheckedModeBanner: false,
       // Add error handling for widget tree errors
       builder: (context, widget) {
@@ -109,10 +154,10 @@ class _BillSplitterAppState extends State<BillSplitterApp>
                 children: [
                   const Icon(Icons.error, size: 64, color: Colors.red),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Something went wrong.\nPlease restart the app.',
+                  Text(
+                    context.l10n.appErrorMessage,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 18),
+                    style: const TextStyle(fontSize: 18),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
@@ -125,7 +170,7 @@ class _BillSplitterAppState extends State<BillSplitterApp>
                         (route) => false,
                       );
                     },
-                    child: const Text('Restart'),
+                    child: Text(context.l10n.restart),
                   ),
                 ],
               ),

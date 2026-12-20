@@ -12,13 +12,8 @@
 - Search for "Xcode"
 - Install (takes ~10GB, 30+ minutes)
 
-### 3. Get Gemini API Key
-1. Go to https://makersuite.google.com/app/apikey
-2. Create a new API key
-3. Pass the key at run time (never commit it):
-```bash
-flutter run --dart-define=GEMINI_API_KEY=your_api_key_here
-```
+### 3. Scanning
+`flutter run` reads receipts on the phone with Apple Vision. To test AI scanning, pass the Firebase settings and an App Check debug token as described in [backend.md](backend.md#connect-the-app). No API key is needed.
 
 ## iPhone Setup
 

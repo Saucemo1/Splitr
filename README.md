@@ -26,15 +26,11 @@ Splitr is an iOS app for splitting a restaurant bill. Take a photo of the receip
 flutter pub get
 ```
 
-Bill scanning needs a Gemini API key. It is **never** stored in the repository; pass it at run time:
-
 ```bash
-flutter run --dart-define=GEMINI_API_KEY=your_key
+flutter run
 ```
 
-Without a key the app runs, but scanning shows "Bill scanning is temporarily unavailable".
-
-> Any key compiled into an app binary can be extracted. Production builds should call Gemini through a backend; see [SECURITY.md](SECURITY.md).
+With no other settings the app reads receipts on the phone with Apple Vision (free, offline). For AI scanning through the backend, pass the Firebase app settings at build time; see [docs/backend.md](docs/backend.md#connect-the-app). The app never holds an AI key.
 
 ## Development
 
@@ -51,11 +47,14 @@ CI runs all three on every push and pull request, plus an unsigned iOS build. `m
 ```
 lib/
   main.dart                    app entry, error screen
-  config/api_config.dart       reads GEMINI_API_KEY from --dart-define
+  config/firebase_config.dart  Firebase settings from --dart-define
   models/                      bill, item, person and split data types
+  controllers/                 bill state and rules (BillSplitController, unit tested)
   services/bill_processor.dart split calculation (pure Dart, unit tested)
-  services/gemini_service.dart receipt scanning
-  screens/                     main screen
+  services/smart_scanner.dart  AI scan via the backend, else on the phone
+  services/receipt_text_parser.dart  turns Apple Vision text into a bill
+  ios/Runner/AppDelegate.swift Apple Vision text recognition
+  screens/                     main screen; its sections in screens/bill_splitter/
   widgets/, ui/, theme/        UI components and styling
 test/                          tests
 functions/                     backend: scanReceipt Cloud Function (TypeScript)

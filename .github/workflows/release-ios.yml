@@ -15,7 +15,7 @@ env:
 jobs:
   testflight:
     name: Build & upload to TestFlight
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     environment: production
     steps:
@@ -46,7 +46,11 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
           DIST_CERT_P12_PASSWORD: ${{ secrets.DIST_CERT_P12_PASSWORD }}
-          # Optional and temporary: any key compiled into the app can be
-          # extracted. Leave unset once Gemini is called through a backend.
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Firebase app settings for AI scanning, from repository variables
+          # (they identify the project; they are not secrets). If unset, the
+          # build reads receipts on the phone only.
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
         run: bundle exec fastlane ios beta

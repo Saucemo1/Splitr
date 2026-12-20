@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +85,7 @@ class UploadPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Upload a bill to get started',
+                  context.l10n.uploadPrompt,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -93,7 +95,7 @@ class UploadPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Take a photo or select from gallery',
+                  context.l10n.uploadHint,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -125,7 +127,7 @@ class UploadPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Processing bill...',
+                  context.l10n.readingReceipt,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
@@ -143,7 +145,7 @@ class UploadPanel extends StatelessWidget {
                       color: Theme.of(context).colorScheme.error,
                     ),
                     label: Text(
-                      'Cancel',
+                      context.l10n.cancel,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                         fontWeight: FontWeight.w500,
@@ -206,7 +208,7 @@ class UploadPanel extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: onRetryTap,
                       icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Retry'),
+                      label: Text(context.l10n.retry),
                     ),
                   ],
                 ),
