@@ -22,7 +22,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get restart => 'إعادة التشغيل';
 
   @override
-  String get couldNotOpenImage => 'تعذّر فتح هذه الصورة. جرّب صورة أخرى.';
+  String get couldNotOpenImage =>
+      'تعذّر فتح هذه الصورة. يُرجى اختيار صورة أخرى.';
 
   @override
   String get cameraPermissionTitle => 'يلزم الوصول إلى الكاميرا';
@@ -42,10 +43,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newBillBody =>
-      'سيُمسح الحساب الحالي: الفاتورة والأشخاص وكل ما وُزِّع.';
+      'سيُحذف كل ما في الفاتورة الحالية: الأصناف والأشخاص وما وُزِّع.';
 
   @override
-  String get keepBill => 'الإبقاء على الحساب';
+  String get keepBill => 'متابعة الفاتورة الحالية';
 
   @override
   String get startOver => 'البدء من جديد';
@@ -57,7 +58,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addBillStep => 'إضافة الفاتورة';
 
   @override
-  String get upload => 'من الصور';
+  String get upload => 'اختيار صورة';
 
   @override
   String get camera => 'الكاميرا';
@@ -66,7 +67,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get uploadPrompt => 'أضف الفاتورة للبدء';
 
   @override
-  String get uploadHint => 'صوّرها أو اخترها من الصور';
+  String get uploadHint => 'التقط صورة للفاتورة أو اخترها من مكتبة الصور';
 
   @override
   String get readingReceipt => 'جارٍ قراءة الفاتورة…';
@@ -75,7 +76,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get retry => 'إعادة القراءة';
 
   @override
-  String get tryAgain => 'حاول مرة أخرى';
+  String get tryAgain => 'إعادة المحاولة';
 
   @override
   String get errorNoFile => 'لم تُختر أي صورة.';
@@ -85,11 +86,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorUnreadable =>
-      'تعذّرت قراءة الفاتورة. جرّب صورة أوضح بإضاءة جيدة.';
+      'تعذّرت قراءة الفاتورة. يُرجى استخدام صورة أوضح بإضاءة كافية.';
 
   @override
   String get errorNoItems =>
-      'لم نجد أصنافًا في الفاتورة. صوّرها مفرودة بإضاءة جيدة وتظهر فيها الأسعار.';
+      'تعذّر العثور على أصناف. يُرجى تصوير الفاتورة مسطّحةً بإضاءة كافية بحيث تظهر الأسعار بوضوح.';
 
   @override
   String get errorNetwork => 'تعذّر الاتصال. تحقّق من الإنترنت وحاول مرة أخرى.';
@@ -98,7 +99,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorGeneric => 'حدث خطأ ما. حاول مرة أخرى.';
 
   @override
-  String get addPeopleStep => 'مَن معك؟';
+  String get addPeopleStep => 'إضافة الأشخاص';
 
   @override
   String get personNameHint => 'اسم الشخص';
@@ -120,7 +121,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get undo => 'تراجع';
 
   @override
-  String get assignStep => 'مَن طلب ماذا؟';
+  String get assignStep => 'توزيع الأصناف';
 
   @override
   String get addPeopleFirst => 'أضف الأشخاص أولًا لتوزيع الأصناف.';
@@ -157,10 +158,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get edited => 'معدّل';
 
   @override
-  String get longPressTip => 'اضغط مطولًا لتقسيم الكمية.';
+  String get longPressTip => 'للتقسيم، اضغط مع الاستمرار على الصنف.';
 
   @override
-  String get billTotal => 'الحساب';
+  String get billTotal => 'المبلغ الإجمالي';
 
   @override
   String get items => 'الأصناف';
@@ -219,13 +220,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get resultsStep => 'نصيب كل شخص';
+  String get resultsStep => 'النتائج';
 
   @override
   String get shareWithGroup => 'مشاركة مع المجموعة';
 
   @override
-  String get ourBill => 'حسابنا';
+  String get ourBill => 'إجمالي الفاتورة';
 
   @override
   String get hideSummary => 'إخفاء التفاصيل';
@@ -256,12 +257,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String shareSubject(String name) {
-    return 'نصيب $name من الحساب';
+    return 'حصة $name من الفاتورة';
   }
 
   @override
   String nothingAssignedYet(String name) {
-    return 'لا شيء على $name حتى الآن';
+    return 'لا مبلغ مستحق على $name حتى الآن';
   }
 
   @override
@@ -272,13 +273,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectPeopleCombined => 'اختر الأشخاص للحساب المشترك';
 
   @override
-  String get done => 'تم';
+  String get done => 'حفظ';
 
   @override
   String get clearAll => 'مسح الكل';
 
   @override
-  String get combinedTotal => 'حساب مشترك';
+  String get combinedTotal => 'المبلغ المشترك';
 
   @override
   String combinedTotalValue(String amount, int selected, int total) {
@@ -359,7 +360,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String shareHeader(String name) {
-    return '💰 نصيب $name من الحساب';
+    return '💰 حصة $name من الفاتورة';
   }
 
   @override
@@ -386,7 +387,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareSharedCosts => 'تكاليف مشتركة';
 
   @override
-  String get shareFooter => 'قُسِّم بتطبيق Splitr 📱';
+  String get shareFooter => 'تم التقسيم باستخدام تطبيق Splitr 📱';
 
   @override
   String quantitySuffix(int quantity) {
@@ -395,7 +396,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String groupOurBill(String amount) {
-    return '🧾 حسابنا: $amount';
+    return '🧾 المبلغ الإجمالي: $amount';
   }
 
   @override
@@ -405,7 +406,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get groupFooter =>
-      'يشمل نصيب كل شخص من الضريبة والخدمة · قُسِّم بتطبيق Splitr';
+      'يشمل نصيب كل شخص من الضريبة والخدمة · تم التقسيم باستخدام تطبيق Splitr';
 
   @override
   String get listSeparator => '، ';

@@ -130,10 +130,10 @@ void main() {
         notAssigned: c.remainingToAssign,
         l10n: ar,
       );
-      expect(text, startsWith('🧾 حسابنا: 20.70 ر.س'));
+      expect(text, startsWith('🧾 المبلغ الإجمالي: 20.70 ر.س'));
       expect(text, contains('• سارة: 10.35 ر.س'));
       expect(text, contains('2× شاي، فلافل'));
-      expect(text, endsWith('قُسِّم بتطبيق Splitr'));
+      expect(text, endsWith('تم التقسيم باستخدام تطبيق Splitr'));
     });
   });
 
@@ -163,10 +163,10 @@ void main() {
     await tester.pump();
 
     expect(find.text('إضافة الفاتورة'), findsOneWidget);
-    expect(find.text('مَن معك؟'), findsOneWidget);
+    expect(find.text('إضافة الأشخاص'), findsOneWidget);
     expect(find.text('20.70 ر.س'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.text('مَن معك؟'))),
+      Directionality.of(tester.element(find.text('إضافة الأشخاص'))),
       TextDirection.rtl,
     );
 
