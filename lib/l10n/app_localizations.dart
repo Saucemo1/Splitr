@@ -778,6 +778,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get liveScanClose;
+
+  /// No description provided for @liveScanHoldStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold still…'**
+  String get liveScanHoldStill;
 }
 
 class _AppLocalizationsDelegate

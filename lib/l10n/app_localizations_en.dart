@@ -431,4 +431,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveScanClose => 'Close';
+
+  @override
+  String get liveScanHoldStill => 'Hold still…';
 }

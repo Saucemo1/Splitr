@@ -24,23 +24,40 @@ class LiveScanResult {
 /// A live camera with the receipt's total floating over it, so the user can
 /// see it was read right before taking the photo. The photo is then scanned
 /// as usual; the live total is only a check.
+///
+/// The photo takes itself once the total is in view and the phone is held
+/// still, so a shaky tap on Capture doesn't blur it: sooner when the items
+/// in view add up to the total, a little later when they don't.
 class LiveScanScreen extends StatefulWidget {
-  const LiveScanScreen({super.key, this.scanner = const LiveReceiptScanner()});
+  const LiveScanScreen({
+    super.key,
+    this.scanner = const LiveReceiptScanner(),
+    this.clock,
+  });
 
   final LiveReceiptScanner scanner;
+
+  /// Supplied by tests.
+  final DateTime Function()? clock;
+
+  /// How long to hold still before the photo takes itself.
+  static const holdWhenMatching = Duration(milliseconds: 800);
+  static const holdOtherwise = Duration(milliseconds: 1600);
 
   @override
   State<LiveScanScreen> createState() => _LiveScanScreenState();
 }
 
 class _LiveScanScreenState extends State<LiveScanScreen> {
-  final _tracker = LiveTotalTracker(
+  late final _tracker = LiveTotalTracker(
     parser: ReceiptTextParser(
       fallbackCurrency: OnDeviceScanner.localCurrency(),
     ),
+    clock: widget.clock,
   );
   StreamSubscription<LiveScanEvent>? _events;
   bool _capturing = false;
+  bool _autoCaptureFailed = false; // Then only the button takes photos.
 
   @override
   void initState() {
@@ -49,10 +66,25 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       if (!mounted) return;
       if (event.unavailable) {
         Navigator.of(context).pop(const LiveScanResult.cameraUnavailable());
-      } else if (_tracker.add(event.lines)) {
+      } else {
+        _tracker.add(event.lines);
         setState(() {});
+        if (_holdProgress >= 1 && !_capturing && !_autoCaptureFailed) {
+          _capture(auto: true);
+        }
       }
     });
+  }
+
+  /// How far along the hold-still countdown is, from 0 to 1.
+  double get _holdProgress {
+    final reading = _tracker.reading;
+    if (reading?.total == null) return 0;
+    final hold = reading!.matches
+        ? LiveScanScreen.holdWhenMatching
+        : LiveScanScreen.holdOtherwise;
+    final progress = _tracker.steadyFor.inMilliseconds / hold.inMilliseconds;
+    return progress.clamp(0.0, 1.0);
   }
 
   @override
@@ -61,7 +93,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     super.dispose();
   }
 
-  Future<void> _capture() async {
+  Future<void> _capture({bool auto = false}) async {
     setState(() => _capturing = true);
     try {
       final photo = await widget.scanner.capture();
@@ -74,12 +106,15 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     } on PlatformException {
       // Stay on the camera so the user can try again.
     }
+    if (auto) _autoCaptureFailed = true;
     if (mounted) setState(() => _capturing = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final progress = _holdProgress;
+    final holding = progress > 0 && !_capturing;
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -113,15 +148,23 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
                     width: double.infinity,
                     height: 56,
                     child: FilledButton.icon(
-                      onPressed: _capturing ? null : _capture,
-                      icon: _capturing
-                          ? const SizedBox.square(
+                      onPressed: _capturing ? null : () => _capture(),
+                      icon: _capturing || holding
+                          ? SizedBox.square(
                               dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(end: _capturing ? 1 : progress),
+                                duration: const Duration(milliseconds: 250),
+                                builder: (context, value, _) =>
+                                    CircularProgressIndicator(
+                                      value: _capturing ? null : value,
+                                      strokeWidth: 2.5,
+                                    ),
+                              ),
                             )
                           : const Icon(Icons.camera_alt_outlined),
                       label: Text(
-                        l10n.liveScanCapture,
+                        holding ? l10n.liveScanHoldStill : l10n.liveScanCapture,
                         style: const TextStyle(fontSize: 17),
                       ),
                     ),

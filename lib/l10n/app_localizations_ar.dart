@@ -435,4 +435,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get liveScanClose => 'إغلاق';
+
+  @override
+  String get liveScanHoldStill => 'ثبّت الهاتف…';
 }

@@ -102,6 +102,10 @@ class LiveReading {
 /// Steadies the readings, which change from frame to frame as the camera
 /// moves: a new total shows once two frames in a row agree on it, and a
 /// total stays up for a moment after it leaves the frame.
+///
+/// Also tells how long the phone has been held still on the total
+/// ([steadyFor]), from how far the text moves between frames, so the photo
+/// can be taken by itself before a shaky hand blurs it.
 class LiveTotalTracker {
   LiveTotalTracker({
     ReceiptTextParser? parser,
@@ -117,15 +121,34 @@ class LiveTotalTracker {
   LiveReading? _candidate;
   LiveReading? _shown;
   DateTime? _shownAt;
+  List<TextLine> _previous = const [];
+  DateTime? _steadySince;
+  DateTime? _lastFrameAt;
 
   /// The reading to show, or null for none yet.
   LiveReading? get reading => _shown;
+
+  /// How long the total has been in view with the phone held still, as of
+  /// the last frame.
+  Duration get steadyFor {
+    final since = _steadySince, last = _lastFrameAt;
+    return since == null || last == null
+        ? Duration.zero
+        : last.difference(since);
+  }
+
+  /// How far the text may move between frames, as a share of the view,
+  /// for the phone to count as still.
+  static const stillWithin = 0.012;
 
   /// Takes a frame's lines; returns whether [reading] changed.
   bool add(List<TextLine> lines) {
     final before = _shown;
     final now = _clock();
     final frame = lines.isEmpty ? null : LiveReading.from(_parser.parse(lines));
+    final still = _isStill(_previous, lines);
+    _previous = lines;
+    _lastFrameAt = now;
 
     if (frame?.total == null) {
       _candidate = null;
@@ -141,7 +164,39 @@ class LiveTotalTracker {
     } else {
       _candidate = frame;
     }
+    final onTotal = frame?.total != null && _same(frame, _shown);
+    if (!onTotal || !still) {
+      _steadySince = onTotal ? now : null;
+    } else {
+      _steadySince ??= now;
+    }
     return !_same(before, _shown);
+  }
+
+  /// Whether the text that shows in both frames stayed put.
+  static bool _isStill(List<TextLine> before, List<TextLine> after) {
+    final centres = <String, (double, double)>{};
+    final repeated = <String>{};
+    for (final line in before) {
+      final key = line.text.trim();
+      if (!centres.containsKey(key)) {
+        centres[key] = ((line.left + line.right) / 2, line.centerY);
+      } else {
+        repeated.add(key);
+      }
+    }
+    var compared = 0;
+    var moved = 0.0;
+    for (final line in after) {
+      final key = line.text.trim();
+      final was = centres[key];
+      if (was == null || repeated.contains(key)) continue;
+      final dx = ((line.left + line.right) / 2 - was.$1).abs();
+      final dy = (line.centerY - was.$2).abs();
+      moved += dx > dy ? dx : dy;
+      compared++;
+    }
+    return compared >= 3 && moved / compared <= stillWithin;
   }
 
   static bool _same(LiveReading? a, LiveReading? b) => a == null || b == null

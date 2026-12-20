@@ -5,7 +5,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
-- Live total in the camera: on iPhone XS / XR and later, the camera shows the receipt's total floating over the viewfinder, and whether the items add up to it, before the photo is taken.
+- Live total in the camera: on iPhone XS / XR and later, the camera shows the receipt's total floating over the viewfinder, and whether the items add up to it, before the photo is taken. The photo takes itself once the phone is held still, so a shaky tap doesn't blur it.
 
 ### Changed
 - Requires iOS 16 or later.

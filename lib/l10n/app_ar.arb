@@ -113,5 +113,6 @@
   "liveScanMatches": "مطابق لمجموع الأصناف",
   "liveScanItemsAddUp": "مجموع الأصناف {amount}",
   "liveScanCapture": "التقاط",
-  "liveScanClose": "إغلاق"
+  "liveScanClose": "إغلاق",
+  "liveScanHoldStill": "ثبّت الهاتف…"
 }
