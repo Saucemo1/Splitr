@@ -1,7 +1,12 @@
+import '../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 enum AlertType { error, success, info }
 
+/// A soft, calm notice card: a tinted background, a small icon, the message,
+/// and an optional "Try again" link under it. The close button sits in the
+/// top corner. Colours are kept light so a failed scan doesn't feel alarming.
 class AlertMessage extends StatelessWidget {
   final String message;
   final AlertType type;
@@ -18,109 +23,92 @@ class AlertMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    Color backgroundColor;
-    Color borderColor;
-    Color textColor;
-    Color retryButtonColor;
-
-    switch (type) {
-      case AlertType.error:
-        backgroundColor = colorScheme.errorContainer;
-        borderColor = colorScheme.error;
-        textColor = colorScheme.onErrorContainer;
-        retryButtonColor = colorScheme.error.withValues(alpha: 0.2);
-        break;
-      case AlertType.success:
-        backgroundColor = Colors.green.shade100;
-        borderColor = Colors.green.shade400;
-        textColor = Colors.green.shade700;
-        retryButtonColor = Colors.green.shade200;
-        break;
-      case AlertType.info:
-        backgroundColor = Colors.blue.shade100;
-        borderColor = Colors.blue.shade400;
-        textColor = Colors.blue.shade700;
-        retryButtonColor = Colors.blue.shade200;
-        break;
-    }
+    final (background, border, foreground, icon) = switch (type) {
+      AlertType.error => (
+        const Color(0xFFFDF1F1),
+        const Color(0xFFF6D4D4),
+        const Color(0xFF9F2D2D),
+        Icons.info_outline_rounded,
+      ),
+      AlertType.success => (
+        const Color(0xFFF0FBF4),
+        const Color(0xFFCDEBD8),
+        const Color(0xFF1F6B3A),
+        Icons.check_circle_outline_rounded,
+      ),
+      AlertType.info => (
+        const Color(0xFFF0F6FF),
+        const Color(0xFFD3E3FA),
+        const Color(0xFF1F4E8C),
+        Icons.info_outline_rounded,
+      ),
+    };
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 20.0),
-      padding: const EdgeInsets.all(20.0),
+      margin: const EdgeInsets.only(bottom: 16.0),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        16.0,
+        14.0,
+        onDismiss != null ? 6.0 : 16.0,
+        onRetry != null ? 6.0 : 14.0,
+      ),
       decoration: BoxDecoration(
-        color: backgroundColor,
-        border: Border.all(color: borderColor.withValues(alpha: 0.6), width: 2),
+        color: background,
+        border: Border.all(color: border),
         borderRadius: BorderRadius.circular(16.0),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 20.0,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: borderColor.withValues(alpha: 0.15),
-            blurRadius: 30.0,
-            offset: const Offset(0, 12),
-          ),
-        ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 15.0,
-                fontWeight: FontWeight.w500,
-                height: 1.4,
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 1.0),
+            child: Icon(icon, size: 20.0, color: foreground),
           ),
-          if (onRetry != null || onDismiss != null) ...[
-            const SizedBox(width: 16.0),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+          const SizedBox(width: 10.0),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 14.0,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                  ),
+                ),
                 if (onRetry != null)
                   TextButton(
                     onPressed: onRetry,
                     style: TextButton.styleFrom(
-                      backgroundColor: retryButtonColor,
-                      foregroundColor: textColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12.0,
-                        vertical: 4.0,
-                      ),
+                      foregroundColor: foreground,
+                      padding: const EdgeInsets.symmetric(horizontal: 0),
+                      minimumSize: const Size(0, 36),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
-                    child: const Text(
-                      'Try Again',
-                      style: TextStyle(
-                        fontSize: 12.0,
-                        fontWeight: FontWeight.w600,
+                    child: Text(
+                      context.l10n.tryAgain,
+                      style: const TextStyle(
+                        fontSize: 14.0,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                if (onDismiss != null) ...[
-                  if (onRetry != null) const SizedBox(width: 8.0),
-                  IconButton(
-                    onPressed: onDismiss,
-                    icon: const Icon(Icons.close),
-                    color: textColor,
-                    iconSize: 20.0,
-                    constraints: const BoxConstraints(
-                      minWidth: 32.0,
-                      minHeight: 32.0,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                ],
               ],
             ),
-          ],
+          ),
+          if (onDismiss != null)
+            IconButton(
+              onPressed: onDismiss,
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              icon: const Icon(Icons.close_rounded),
+              color: foreground.withValues(alpha: 0.7),
+              iconSize: 18.0,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: EdgeInsets.zero,
+            ),
         ],
       ),
     );

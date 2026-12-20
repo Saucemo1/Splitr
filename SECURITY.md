@@ -6,8 +6,9 @@ Please do not open a public issue. Report it privately through GitHub: **Securit
 
 ## Secrets
 
-- The Gemini API key is passed at build time with `--dart-define=GEMINI_API_KEY=...` and is never committed.
+- The app holds no AI key. AI scans go through the `scanReceipt` Cloud Function, which calls Gemini on Vertex AI with the project's own service account and accepts only signed-in calls from the genuine app (App Check). See [docs/backend.md](docs/backend.md).
+- The Firebase settings passed at build time (`FIREBASE_API_KEY` and others) identify the project; they are not secrets.
 - Release signing uses GitHub environment secrets (see [docs/ci-cd.md](docs/ci-cd.md)). `.p8`, `.p12`, `.mobileprovision`, `.env` and `secrets.json` files are blocked by `.gitignore`.
-- A key compiled into an app binary can be extracted by anyone who downloads the app. The long-term fix is to call Gemini from a backend (for example Firebase AI Logic with App Check) so no key ships in the app.
+- Revoke any Gemini API key that was shipped in an earlier build: a key compiled into an app binary can be extracted by anyone who downloads the app.
 
 If a secret is ever committed: revoke it first, then remove it from history.

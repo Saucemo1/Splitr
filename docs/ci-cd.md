@@ -21,9 +21,10 @@ Add these in GitHub: **Settings → Environments → New environment `production
 | `ASC_PRIVATE_KEY` | The full contents of the downloaded `AuthKey_XXXX.p8` file (it can only be downloaded once). |
 | `DIST_CERT_P12_BASE64` | In Keychain Access, export your **Apple Distribution** certificate with its private key as a `.p12`, then run `base64 -i cert.p12 \| pbcopy` and paste. |
 | `DIST_CERT_P12_PASSWORD` | The password you set when exporting the `.p12`. |
-| `GEMINI_API_KEY` | **Optional and temporary.** Any key compiled into the app can be extracted by users. Leave it unset once Gemini is called through a backend. |
 
 Never commit `.p8`, `.p12` or `.mobileprovision` files; `.gitignore` blocks them.
+
+For AI scanning, release builds also read the repository **variables** `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID` and `FIREBASE_SENDER_ID` (see [backend.md](backend.md#connect-the-app)). They are not secrets. Without them the build reads receipts on the phone only. Delete the old `GEMINI_API_KEY` secret if it exists.
 
 ## Releasing
 

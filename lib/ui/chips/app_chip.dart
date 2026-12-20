@@ -175,10 +175,24 @@ class AppChip extends StatelessWidget {
       );
     }
 
+    void handleTap() {
+      // Trigger haptic feedback if this is a selection change to selected state
+      if (onSelectionChanged != null && !isSelected) {
+        HapticFeedback.lightImpact();
+      }
+      onTap?.call();
+    }
+
+    // One node per chip: its own label (not the label twice, which VoiceOver
+    // read as "AliceAlice"), its selected state, and a tap action, so the chip
+    // is no longer announced as a disabled checkbox.
     return Semantics(
       button: true,
-      toggled: isSelected,
+      selected: isSelected,
+      enabled: !isDisabled,
       label: semanticsLabel ?? label,
+      onTap: isDisabled ? null : handleTap,
+      excludeSemantics: true,
       child: AnimatedScale(
         scale: isDisabled ? 1.0 : (isSelected ? 1.02 : 1.0),
         duration: const Duration(milliseconds: 140),
@@ -220,15 +234,7 @@ class AppChip extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
               splashColor: textColor.withValues(alpha: 0.1),
               highlightColor: Colors.transparent,
-              onTap: isDisabled
-                  ? null
-                  : () {
-                      // Trigger haptic feedback if this is a selection change to selected state
-                      if (onSelectionChanged != null && !isSelected) {
-                        HapticFeedback.lightImpact();
-                      }
-                      onTap?.call();
-                    },
+              onTap: isDisabled ? null : handleTap,
               child: Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: leading != null && label.isEmpty
@@ -243,7 +249,7 @@ class AppChip extends StatelessWidget {
                       if (label
                           .isNotEmpty) // Only add right padding if there's text
                         Padding(
-                          padding: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsetsDirectional.only(end: 8),
                           child: leading!,
                         )
                       else
