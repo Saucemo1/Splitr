@@ -288,6 +288,91 @@ void main() {
     expect(bill.grandTotal, 12.0);
   });
 
+  group('an 8 misread as a 0, or a 0 as an 8', () {
+    test('an item is fixed when the subtotal and total agree', () {
+      final bill = parse([
+        ['Burger', '18.00'],
+        ['Fries', '10.00'], // Printed 18.00.
+        ['Subtotal', '36.00'],
+        ['Tax', '3.60'],
+        ['Total', '39.60'],
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [18.0, 18.0]);
+      expect(bill.subtotal, 36.0);
+      expect(bill.grandTotal, 39.6);
+    });
+
+    test('the subtotal is fixed when the items and total agree', () {
+      final bill = parse([
+        ['Burger', '12.00'],
+        ['Fries', '6.00'],
+        ['Subtotal', '10.00'], // Printed 18.00.
+        ['Tax', '1.80'],
+        ['Total', '19.80'],
+      ]);
+      expect(bill.subtotal, 18.0);
+      expect(bill.grandTotal, 19.8);
+    });
+
+    test('the total is fixed when it is the only one off', () {
+      final bill = parse([
+        ['Burger', '12.00'],
+        ['Fries', '6.00'],
+        ['Subtotal', '18.00'],
+        ['Tax', '2.00'],
+        ['Total', '28.00'], // Printed 20.00.
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [12.0, 6.0]);
+      expect(bill.grandTotal, 20.0);
+    });
+
+    test('an item is fixed against the total when there is no subtotal', () {
+      final bill = parse([
+        ['Coffee', '3.00'],
+        ['Cake', '0.50'], // Printed 8.50.
+        ['Total', '11.50'],
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [3.0, 8.5]);
+      expect(bill.grandTotal, 11.5);
+    });
+
+    test('nothing is guessed when two items could be the misread one', () {
+      final bill = parse([
+        ['Tea', '10.00'],
+        ['Juice', '10.00'],
+        ['Subtotal', '28.00'],
+        ['Total', '28.00'],
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [10.0, 10.0]);
+      expect(bill.subtotal, 28.0);
+    });
+
+    test('sums that are off by something else are left alone', () {
+      final bill = parse([
+        ['Burger', '12.00'],
+        ['Fries', '5.00'],
+        ['Subtotal', '19.00'],
+        ['Total', '19.00'],
+      ]);
+      expect(bill.items.map((i) => i.totalPrice), [12.0, 5.0]);
+      expect(bill.subtotal, 19.0);
+      expect(bill.grandTotal, 19.0);
+    });
+
+    test('a fixed item with a quantity gets its unit price back', () {
+      final bill = parse([
+        ['2 x Beer', '10.00'], // Printed 18.00.
+        ['Chips', '4.00'],
+        ['Subtotal', '22.00'],
+        ['Total', '22.00'],
+      ]);
+      final beer = bill.items.first;
+      expect(beer.totalPrice, 18.0);
+      expect(beer.quantity, 2);
+      expect(beer.unitPrice, 9.0);
+    });
+  });
+
   group('Arabic receipts', () {
     /// Rows laid out right to left: the name on the right, the price on the
     /// left, as Vision returns them for an Arabic receipt.
