@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -42,8 +44,9 @@ class SplitResultsSection extends StatelessWidget {
           currency: controller.parsedBill!.currency,
           billTotal: controller.effectiveTotals.grandTotal,
           notAssigned: controller.remainingToAssign,
+          l10n: buttonContext.l10n,
         ),
-        subject: 'Our bill',
+        subject: buttonContext.l10n.ourBill,
         sharePositionOrigin: origin,
       ),
     );
@@ -56,7 +59,7 @@ class SplitResultsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 40),
-        const SectionHeader(step: 4, title: 'Split Results'),
+        SectionHeader(step: 4, title: context.l10n.resultsStep),
         const SizedBox(height: 24),
         for (final split in splits)
           _SplitCard(
@@ -73,7 +76,7 @@ class SplitResultsSection extends StatelessWidget {
               builder: (buttonContext) => FilledButton.icon(
                 onPressed: () => _shareWithGroup(buttonContext),
                 icon: const Icon(Icons.ios_share),
-                label: const Text('Share with the group'),
+                label: Text(context.l10n.shareWithGroup),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -187,7 +190,7 @@ class _SplitCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: SizedBox(
               width: double.infinity,
               child: TextButton(
@@ -198,7 +201,9 @@ class _SplitCard extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
-                  isExpanded ? 'Hide Summary' : 'View Summary',
+                  isExpanded
+                      ? context.l10n.hideSummary
+                      : context.l10n.viewSummary,
                   style: TextStyle(fontSize: 12, color: colors.primary),
                 ),
               ),
@@ -231,8 +236,8 @@ class _SplitBreakdownPanel extends StatelessWidget {
 
     SharePlus.instance.share(
       ShareParams(
-        text: buildShareText(split, currency),
-        subject: 'Bill Split Details - ${split.personName}',
+        text: buildShareText(split, currency, l10n: buttonContext.l10n),
+        subject: buttonContext.l10n.shareSubject(split.personName),
         sharePositionOrigin: origin,
       ),
     );
@@ -242,6 +247,7 @@ class _SplitBreakdownPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final breakdown = split.breakdown;
     final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final headingStyle = Theme.of(context).textTheme.titleSmall
         ?.copyWith(color: colors.onSurface, fontWeight: FontWeight.bold);
     final hasFees =
@@ -263,7 +269,7 @@ class _SplitBreakdownPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (breakdown.items.isNotEmpty) ...[
-            Text('Assigned Items', style: headingStyle),
+            Text(l10n.assignedItems, style: headingStyle),
             const SizedBox(height: 8),
             for (final item in breakdown.items)
               Padding(
@@ -293,21 +299,21 @@ class _SplitBreakdownPanel extends StatelessWidget {
               ),
             const SizedBox(height: 16),
           ] else ...[
-            const _NoItemsNote(),
+            _NoItemsNote(name: split.personName),
             const SizedBox(height: 16),
           ],
           if (hasFees) ...[
-            Text('Fees & Charges', style: headingStyle),
+            Text(l10n.feesAndCharges, style: headingStyle),
             const SizedBox(height: 8),
             if (breakdown.taxShare > 0)
-              _FeeRow('Tax', breakdown.taxShare, currency),
+              _FeeRow(l10n.tax, breakdown.taxShare, currency),
             if (breakdown.serviceChargeShare > 0)
-              _FeeRow('Service Fee', breakdown.serviceChargeShare, currency),
+              _FeeRow(l10n.serviceFee, breakdown.serviceChargeShare, currency),
             if (breakdown.otherChargesShare > 0)
-              _FeeRow('Other Charges', breakdown.otherChargesShare, currency),
+              _FeeRow(l10n.otherCharges, breakdown.otherChargesShare, currency),
             if (breakdown.discountShare > 0)
               _FeeRow(
-                'Discount',
+                l10n.discount,
                 -breakdown.discountShare,
                 currency,
                 isDiscount: true,
@@ -321,7 +327,7 @@ class _SplitBreakdownPanel extends StatelessWidget {
               builder: (buttonContext) => ElevatedButton.icon(
                 onPressed: () => _share(buttonContext),
                 icon: const Icon(Icons.share),
-                label: const Text('Share Details'),
+                label: Text(l10n.shareDetails),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.primary,
                   foregroundColor: colors.onPrimary,
@@ -336,7 +342,9 @@ class _SplitBreakdownPanel extends StatelessWidget {
 }
 
 class _NoItemsNote extends StatelessWidget {
-  const _NoItemsNote();
+  const _NoItemsNote({required this.name});
+
+  final String name;
 
   @override
   Widget build(BuildContext context) {
@@ -360,7 +368,7 @@ class _NoItemsNote extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Nothing assigned yet',
+                  context.l10n.nothingAssignedYet(name),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -372,7 +380,7 @@ class _NoItemsNote extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.',
+            context.l10n.nothingAssignedBody,
             style: TextStyle(
               fontSize: 10,
               color: colors.onSurfaceVariant,
@@ -443,7 +451,7 @@ class _CombinedTotalSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Select People for Combined Total',
+            context.l10n.selectPeopleCombined,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 16),
@@ -463,7 +471,7 @@ class _CombinedTotalSheet extends StatelessWidget {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
+                  child: Text(context.l10n.done),
                 ),
               ),
               const SizedBox(width: 12),
@@ -473,7 +481,7 @@ class _CombinedTotalSheet extends StatelessWidget {
                     controller.clearSumSelection();
                     Navigator.pop(context);
                   },
-                  child: const Text('Clear All'),
+                  child: Text(context.l10n.clearAll),
                 ),
               ),
             ],

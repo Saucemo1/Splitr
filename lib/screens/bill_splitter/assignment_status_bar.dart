@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
@@ -29,14 +31,15 @@ class AssignmentStatusBar extends StatelessWidget {
     final itemCount = controller.unassignedItemCount;
     final total = money(controller.effectiveTotals.grandTotal);
 
+    final l10n = context.l10n;
     final title = covered
-        ? 'Everything is covered'
-        : '${money(remaining)} not assigned yet';
+        ? l10n.everythingCovered
+        : l10n.notAssignedYet(money(remaining));
     final detail = covered
-        ? 'Everyone\'s shares add up to $total'
+        ? l10n.sharesAddUp(total)
         : itemCount == 0
-        ? 'of $total'
-        : '$itemCount ${itemCount == 1 ? 'item' : 'items'} left · of $total';
+        ? l10n.ofTotal(total)
+        : l10n.itemsLeftOfTotal(itemCount, total);
 
     final background = covered ? Colors.green.shade50 : colors.primaryContainer;
     final foreground = covered

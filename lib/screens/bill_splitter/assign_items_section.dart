@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,19 +30,19 @@ class AssignItemsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 40),
-        const SectionHeader(step: 3, title: 'Assign Items'),
+        SectionHeader(step: 3, title: context.l10n.assignStep),
         const SizedBox(height: 24),
         if (controller.people.isEmpty && bill.items.isNotEmpty)
           Center(
             child: Text(
-              'Add people to start assigning items.',
+              context.l10n.addPeopleFirst,
               style: TextStyle(color: hint),
             ),
           )
         else if (bill.items.isEmpty)
           Center(
             child: Text(
-              'No items were found in the bill.',
+              context.l10n.noItemsFound,
               style: TextStyle(color: hint),
             ),
           )
@@ -83,7 +85,7 @@ class _ItemCard extends StatelessWidget {
     HapticFeedback.lightImpact();
     showUndoSnackBar(
       context,
-      message: 'Deleted ${item.description}',
+      message: context.l10n.deletedItem(item.description),
       controller: controller,
       snapshot: snapshot,
     );
@@ -123,12 +125,12 @@ class _ItemCard extends StatelessWidget {
       background: const _SwipeBackground(
         color: Colors.red,
         icon: Icons.delete,
-        alignment: Alignment.centerLeft,
+        atStart: true,
       ),
       secondaryBackground: const _SwipeBackground(
         color: Colors.blue,
         icon: Icons.edit,
-        alignment: Alignment.centerRight,
+        atStart: false,
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) return true;
@@ -162,7 +164,13 @@ class _ItemCard extends StatelessWidget {
                               ),
                         ),
                         Text(
-                          '${item.quantity} x ${BillProcessor.formatCurrency(item.totalPrice / item.quantity, currency)}',
+                          context.l10n.quantityTimesPrice(
+                            item.quantity,
+                            BillProcessor.formatCurrency(
+                              item.totalPrice / item.quantity,
+                              currency,
+                            ),
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             color: controller.isUnitPriceEdited(item)
@@ -265,8 +273,8 @@ class _PersonChips extends StatelessWidget {
         AppChip(
           label: '',
           semanticsLabel: isAllSelected
-              ? 'Unassign everyone from ${item.description}'
-              : 'Assign ${item.description} to everyone',
+              ? context.l10n.unassignEveryone(item.description)
+              : context.l10n.assignToEveryone(item.description),
           isSelected: isAllSelected,
           variant: AppChipVariant.utility,
           leading: Icon(
@@ -318,7 +326,7 @@ class _PersonChips extends StatelessWidget {
             ? '${person.name} • $unitCount'
             : person.name,
         semanticsLabel: isInUnitMode && unitCount > 0
-            ? '${person.name}, $unitCount of ${item.quantity}'
+            ? context.l10n.personUnits(person.name, unitCount, item.quantity)
             : person.name,
         isSelected: isSelected,
         variant: AppChipVariant.tonal,
@@ -336,24 +344,27 @@ class _SwipeBackground extends StatelessWidget {
   const _SwipeBackground({
     required this.color,
     required this.icon,
-    required this.alignment,
+    required this.atStart,
   });
 
   final Color color;
   final IconData icon;
-  final Alignment alignment;
+
+  /// At the leading edge (left in English, right in Arabic) or the end.
+  final bool atStart;
 
   @override
   Widget build(BuildContext context) {
-    final isLeft = alignment == Alignment.centerLeft;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(12),
       ),
-      alignment: alignment,
-      padding: EdgeInsets.only(left: isLeft ? 20 : 0, right: isLeft ? 0 : 20),
+      alignment: atStart
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.centerEnd,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Icon(icon, color: Colors.white, size: 24),
     );
   }
@@ -370,9 +381,9 @@ class _EditedBadge extends StatelessWidget {
         color: Colors.orange,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Text(
-        'EDITED',
-        style: TextStyle(
+      child: Text(
+        context.l10n.edited,
+        style: const TextStyle(
           color: Colors.white,
           fontSize: 10,
           fontWeight: FontWeight.bold,
@@ -400,7 +411,7 @@ class _LongPressTip extends StatelessWidget {
           Icon(Icons.info_outline, size: 16, color: colors.onPrimaryContainer),
           const SizedBox(width: 8),
           Text(
-            'Long press to assign units.',
+            context.l10n.longPressTip,
             style: TextStyle(fontSize: 12, color: colors.onPrimaryContainer),
           ),
         ],

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
@@ -61,7 +63,7 @@ class _AddPeopleSectionState extends State<AddPeopleSection> {
     controller.removePerson(person.id);
     showUndoSnackBar(
       context,
-      message: 'Removed ${person.name}',
+      message: context.l10n.removedPerson(person.name),
       controller: controller,
       snapshot: snapshot,
     );
@@ -76,15 +78,17 @@ class _AddPeopleSectionState extends State<AddPeopleSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 40),
-        const SectionHeader(step: 2, title: 'Add People'),
+        SectionHeader(step: 2, title: context.l10n.addPeopleStep),
         const SizedBox(height: 24),
         TextField(
           controller: _nameController,
           focusNode: _nameFocusNode,
           decoration: InputDecoration(
-            hintText: "Enter person's name",
+            hintText: context.l10n.personNameHint,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            errorText: controller.addPersonError,
+            errorText: controller.addPersonError == null
+                ? null
+                : context.l10n.duplicateName,
           ),
           textInputAction: TextInputAction.done,
           textCapitalization: TextCapitalization.words,
@@ -122,7 +126,7 @@ class _AddPeopleSectionState extends State<AddPeopleSection> {
                     size: 16,
                     color: Theme.of(context).colorScheme.error,
                   ),
-                  semanticsLabel: 'Remove ${person.name}',
+                  semanticsLabel: context.l10n.removePersonLabel(person.name),
                   onTap: () => _removePerson(person),
                   onSelectionChanged: () {}, // No haptic for remove action
                 ),

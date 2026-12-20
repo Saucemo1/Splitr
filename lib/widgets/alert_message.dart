@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 enum AlertType { error, success, info }
@@ -96,9 +98,9 @@ class AlertMessage extends StatelessWidget {
                         vertical: 4.0,
                       ),
                     ),
-                    child: const Text(
-                      'Try Again',
-                      style: TextStyle(
+                    child: Text(
+                      context.l10n.tryAgain,
+                      style: const TextStyle(
                         fontSize: 12.0,
                         fontWeight: FontWeight.w600,
                       ),

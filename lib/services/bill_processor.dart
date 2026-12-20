@@ -256,17 +256,47 @@ class BillProcessor {
     ];
   }
 
+  /// Writes amounts the Arabic way, "14.50 ر.س", for Arab currencies.
+  /// Set by the app from its language; the digits stay 0–9.
+  static bool arabicStyle = false;
+
+  /// Currencies divided into 1000 fils or baisa, shown with 3 decimals.
+  static const _threeDecimals = {
+    'KWD',
+    'BHD',
+    'OMR',
+    'JOD',
+    'TND',
+    'IQD',
+    'LYD',
+  };
+
+  static const _arabicSymbols = {
+    'SAR': 'ر.س', 'AED': 'د.إ', 'KWD': 'د.ك', 'QAR': 'ر.ق', 'OMR': 'ر.ع', //
+    'BHD': 'د.ب', 'JOD': 'د.أ', 'EGP': 'ج.م', 'LBP': 'ل.ل', 'SYP': 'ل.س',
+    'IQD': 'د.ع', 'LYD': 'د.ل', 'TND': 'د.ت', 'DZD': 'د.ج', 'MAD': 'د.م',
+  };
+
   static String formatCurrency(double? amount, String currency) {
     if (amount == null) return 'N/A';
 
+    final code = currency.toUpperCase();
+    final decimals = _threeDecimals.contains(code) ? 3 : 2;
+    final arabicSymbol = arabicStyle ? _arabicSymbols[code] : null;
+    if (arabicSymbol != null) {
+      final number = NumberFormat('#,##0.${'0' * decimals}', 'en_US');
+      return '${number.format(amount)} $arabicSymbol';
+    }
+
     try {
       final formatter = NumberFormat.currency(
+        locale: 'en_US',
         symbol: _getCurrencySymbol(currency),
+        decimalDigits: decimals,
       );
       return formatter.format(amount);
     } catch (error) {
-      // print('Invalid currency code \'$currency\' provided. Using fallback formatting.');
-      final formatter = NumberFormat('#,##0.00');
+      final formatter = NumberFormat('#,##0.00', 'en_US');
       return '${_getCurrencySymbol(currency)} ${formatter.format(amount)}';
     }
   }

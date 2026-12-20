@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../services/bill_processor.dart';
@@ -30,9 +32,12 @@ class CombinedTotalRow extends StatelessWidget {
     const isVeryCompactMode = false;
 
     return Semantics(
-      label: 'Combined total',
-      value:
-          '${BillProcessor.formatCurrency(amount, currency)}, $selectedCount of $totalCount people selected',
+      label: context.l10n.combinedTotal,
+      value: context.l10n.combinedTotalValue(
+        BillProcessor.formatCurrency(amount, currency),
+        selectedCount,
+        totalCount,
+      ),
       button: true,
       enabled: isEnabled,
       child: Card(
@@ -81,13 +86,13 @@ class CombinedTotalRow extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Container(
-      padding: const EdgeInsets.only(right: 16),
+      padding: const EdgeInsetsDirectional.only(end: 16),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           // "X of Y" text
           Text(
-            '$selectedCount of $totalCount',
+            context.l10n.selectedOfTotal(selectedCount, totalCount),
             style: TextStyle(
               color: isEnabled
                   ? colorScheme.onSurface
