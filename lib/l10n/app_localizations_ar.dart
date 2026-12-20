@@ -410,4 +410,29 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listSeparator => '، ';
+
+  @override
+  String get liveScanTitle => 'مسح الفاتورة';
+
+  @override
+  String get liveScanAim => 'وجّه الكاميرا إلى إجمالي الفاتورة';
+
+  @override
+  String liveScanTotal(String amount) {
+    return 'الإجمالي: $amount';
+  }
+
+  @override
+  String get liveScanMatches => 'مطابق لمجموع الأصناف';
+
+  @override
+  String liveScanItemsAddUp(String amount) {
+    return 'مجموع الأصناف $amount';
+  }
+
+  @override
+  String get liveScanCapture => 'التقاط';
+
+  @override
+  String get liveScanClose => 'إغلاق';
 }

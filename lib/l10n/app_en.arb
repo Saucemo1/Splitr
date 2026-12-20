@@ -350,5 +350,26 @@
   "listSeparator": ", ",
   "@listSeparator": {
     "description": "Between items in a list."
-  }
+  },
+  "liveScanTitle": "Scan receipt",
+  "liveScanAim": "Point the camera at the receipt's total",
+  "liveScanTotal": "Total: {amount}",
+  "@liveScanTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveScanMatches": "Matches the items",
+  "liveScanItemsAddUp": "Items add up to {amount}",
+  "@liveScanItemsAddUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveScanCapture": "Capture",
+  "liveScanClose": "Close"
 }

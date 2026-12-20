@@ -4,6 +4,12 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+- Live total in the camera: on iPhone XS / XR and later, the camera shows the receipt's total floating over the viewfinder, and whether the items add up to it, before the photo is taken.
+
+### Changed
+- Requires iOS 16 or later.
+
 ### Fixed
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.
 - On receipts with total, price and quantity columns, an item whose total was misread, or whose name sat slightly below its prices on a tilted photo, was dropped; prices and quantities no longer end up in item names, and a missing quantity is worked out from the price.

@@ -736,6 +736,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **', '**
   String get listSeparator;
+
+  /// No description provided for @liveScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan receipt'**
+  String get liveScanTitle;
+
+  /// No description provided for @liveScanAim.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the receipt\'s total'**
+  String get liveScanAim;
+
+  /// No description provided for @liveScanTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {amount}'**
+  String liveScanTotal(String amount);
+
+  /// No description provided for @liveScanMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches the items'**
+  String get liveScanMatches;
+
+  /// No description provided for @liveScanItemsAddUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Items add up to {amount}'**
+  String liveScanItemsAddUp(String amount);
+
+  /// No description provided for @liveScanCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture'**
+  String get liveScanCapture;
+
+  /// No description provided for @liveScanClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get liveScanClose;
 }
 
 class _AppLocalizationsDelegate
