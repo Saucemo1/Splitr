@@ -93,16 +93,71 @@ void main() {
     expect(find.text('View Summary'), findsOneWidget);
   });
 
-  testWidgets('Reset returns to the empty start screen', (tester) async {
+  testWidgets('Starting a new bill asks first, then clears everything', (
+    tester,
+  ) async {
     final controller = await pumpScannedScreen(tester);
     controller.addPerson('Alice');
     await tester.pump();
 
-    await tester.ensureVisible(find.text('Reset'));
-    await tester.tap(find.text('Reset'));
-    await tester.pump();
+    await tester.ensureVisible(find.text('Start a new bill'));
+    await tester.tap(find.text('Start a new bill'));
+    await tester.pumpAndSettle();
+    expect(controller.parsedBill, isNotNull);
+
+    await tester.tap(find.text('Start over'));
+    await tester.pumpAndSettle();
 
     expect(controller.parsedBill, isNull);
     expect(find.text('Add People'), findsNothing);
+  });
+
+  testWidgets('the bottom bar shows what is left, then that all is covered', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    expect(find.textContaining('not assigned yet'), findsNothing);
+
+    controller.addPerson('Alice');
+    await tester.pump();
+    expect(find.text('\$25.00 not assigned yet'), findsOneWidget);
+
+    controller.selectAll('beer');
+    controller.selectAll('burger');
+    await tester.pumpAndSettle();
+    expect(find.text('Everything is covered'), findsOneWidget);
+  });
+
+  testWidgets('swiping an item away offers Undo, which brings it back', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller.addPerson('Alice');
+    await tester.pump();
+
+    await tester.ensureVisible(find.text('Burger'));
+    await tester.drag(find.text('Burger'), const Offset(600, 0));
+    await tester.pumpAndSettle();
+    expect(controller.effectiveItems.map((i) => i.id), ['beer']);
+    expect(find.text('Deleted Burger'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
+  });
+
+  testWidgets('removing a person offers Undo', (tester) async {
+    final controller = await pumpScannedScreen(tester);
+    controller.addPerson('Alice');
+    await tester.pump();
+
+    await tester.ensureVisible(find.bySemanticsLabel('Remove Alice'));
+    await tester.tap(find.bySemanticsLabel('Remove Alice'));
+    await tester.pumpAndSettle();
+    expect(controller.people, isEmpty);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(controller.people.map((p) => p.name), ['Alice']);
   });
 }

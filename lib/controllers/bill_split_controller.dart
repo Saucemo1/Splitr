@@ -29,6 +29,32 @@ class EffectiveTotals {
   });
 }
 
+/// What the user changed on the current bill (people, assignments, edits,
+/// deletions), saved so a removal can be undone.
+class BillSnapshot {
+  const BillSnapshot._({
+    required this.bill,
+    required this.people,
+    required this.itemAssignments,
+    required this.itemUnitModes,
+    required this.unitAssignments,
+    required this.editedItems,
+    required this.deletedItems,
+    required this.selectedForSumming,
+    required this.expandedSplitCards,
+  });
+
+  final ParsedBill? bill;
+  final List<Person> people;
+  final ItemAssignments itemAssignments;
+  final Map<String, bool> itemUnitModes;
+  final Map<String, Map<String, int>> unitAssignments;
+  final Map<String, BillItem> editedItems;
+  final Set<String> deletedItems;
+  final List<String> selectedForSumming;
+  final Set<String> expandedSplitCards;
+}
+
 /// Holds the state of one bill split and the rules for changing it:
 /// scanning, people, item assignments, edits and the resulting splits.
 ///
@@ -147,6 +173,30 @@ class BillSplitController extends ChangeNotifier {
           sum(bill.discounts),
       itemsTotal: itemsTotal,
     );
+  }
+
+  /// Whether some or all of an item still has nobody paying for it.
+  bool isUnassigned(String itemId) {
+    final item = itemById(itemId);
+    if (item == null) return false;
+    if (isInUnitMode(itemId)) return totalAssignedUnits(itemId) < item.quantity;
+    return costAssignmentFor(itemId).isEmpty;
+  }
+
+  /// Items that still have an unpaid part.
+  int get unassignedItemCount =>
+      effectiveItems.where((item) => isUnassigned(item.id)).length;
+
+  /// What everyone owes together.
+  double get assignedTotal =>
+      _splitCalculations.fold<double>(0.0, (sum, s) => sum + s.totalOwed);
+
+  /// How much of the bill total nobody is paying yet, to the cent.
+  double get remainingToAssign {
+    if (_parsedBill == null) return 0;
+    final remaining = effectiveTotals.grandTotal - assignedTotal;
+    final cents = (remaining * 100).round();
+    return cents <= 0 ? 0 : cents / 100;
   }
 
   bool isDescriptionEdited(BillItem item) {
@@ -437,6 +487,70 @@ class BillSplitController extends ChangeNotifier {
     }
     _invalidate();
     _recalculate();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Undo
+  // ---------------------------------------------------------------------------
+
+  static ItemAssignments _copyAssignments(ItemAssignments source) => {
+    for (final entry in source.entries)
+      entry.key: switch (entry.value) {
+        final List<String> ids => List<String>.from(ids),
+        final Map<String, int> units => Map<String, int>.from(units),
+        final other => other,
+      },
+  };
+
+  static Map<String, Map<String, int>> _copyUnits(
+    Map<String, Map<String, int>> source,
+  ) => {
+    for (final entry in source.entries)
+      entry.key: Map<String, int>.from(entry.value),
+  };
+
+  /// Saves the current people, assignments and edits. Take one just before
+  /// removing a person or deleting an item, and pass it to [restore] to undo.
+  BillSnapshot snapshot() => BillSnapshot._(
+    bill: _parsedBill,
+    people: List<Person>.from(_people),
+    itemAssignments: _copyAssignments(_itemAssignments),
+    itemUnitModes: Map<String, bool>.from(_itemUnitModes),
+    unitAssignments: _copyUnits(_unitAssignments),
+    editedItems: Map<String, BillItem>.from(_editedItems),
+    deletedItems: Set<String>.from(_deletedItems),
+    selectedForSumming: List<String>.from(_selectedForSumming),
+    expandedSplitCards: Set<String>.from(_expandedSplitCards),
+  );
+
+  /// Puts back a [snapshot]. Returns false, changing nothing, if a different
+  /// bill has been loaded or the screen was reset since.
+  bool restore(BillSnapshot snapshot) {
+    if (snapshot.bill == null || !identical(snapshot.bill, _parsedBill)) {
+      return false;
+    }
+    _people
+      ..clear()
+      ..addAll(snapshot.people);
+    _itemAssignments = _copyAssignments(snapshot.itemAssignments);
+    _itemUnitModes = Map<String, bool>.from(snapshot.itemUnitModes);
+    _unitAssignments = _copyUnits(snapshot.unitAssignments);
+    _editedItems
+      ..clear()
+      ..addAll(snapshot.editedItems);
+    _deletedItems
+      ..clear()
+      ..addAll(snapshot.deletedItems);
+    _selectedForSumming
+      ..clear()
+      ..addAll(snapshot.selectedForSumming);
+    _expandedSplitCards
+      ..clear()
+      ..addAll(snapshot.expandedSplitCards);
+    _addPersonError = null;
+    _invalidate();
+    _recalculate();
+    return true;
   }
 
   // ---------------------------------------------------------------------------
