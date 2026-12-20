@@ -410,4 +410,36 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listSeparator => '، ';
+
+  @override
+  String get liveScanTitle => 'مسح الفاتورة';
+
+  @override
+  String get liveScanAim => 'وجّه الكاميرا إلى إجمالي الفاتورة';
+
+  @override
+  String liveScanTotal(String amount) {
+    return 'الإجمالي: $amount';
+  }
+
+  @override
+  String get liveScanMatches => 'مطابق لمجموع الأصناف';
+
+  @override
+  String liveScanItemsAddUp(String amount) {
+    return 'مجموع الأصناف $amount';
+  }
+
+  @override
+  String get liveScanClose => 'إغلاق';
+
+  @override
+  String get liveScanHoldSteady => 'ثبّت الهاتف';
+
+  @override
+  String get errorCaptureFailed =>
+      'تعذّر التقاط الصورة. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String get liveScanFitWhole => 'اجعل الفاتورة كاملة داخل الإطار';
 }

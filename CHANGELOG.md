@@ -4,6 +4,12 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+### Added
+- Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
+
+### Changed
+- Requires iOS 16 or later.
+
 ### Fixed
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.
 - On receipts with total, price and quantity columns, an item whose total was misread, or whose name sat slightly below its prices on a tilted photo, was dropped; prices and quantities no longer end up in item names, and a missing quantity is worked out from the price.

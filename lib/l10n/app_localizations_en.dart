@@ -406,4 +406,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listSeparator => ', ';
+
+  @override
+  String get liveScanTitle => 'Scan receipt';
+
+  @override
+  String get liveScanAim => 'Point the camera at the receipt\'s total';
+
+  @override
+  String liveScanTotal(String amount) {
+    return 'Total: $amount';
+  }
+
+  @override
+  String get liveScanMatches => 'Matches the items';
+
+  @override
+  String liveScanItemsAddUp(String amount) {
+    return 'Items add up to $amount';
+  }
+
+  @override
+  String get liveScanClose => 'Close';
+
+  @override
+  String get liveScanHoldSteady => 'Hold the phone steady';
+
+  @override
+  String get errorCaptureFailed =>
+      'Couldn\'t take the photo. Please try again.';
+
+  @override
+  String get liveScanFitWhole => 'Fit the whole receipt in the frame';
 }

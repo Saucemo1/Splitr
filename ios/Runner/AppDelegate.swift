@@ -1,6 +1,9 @@
 import Flutter
 import UIKit
 import Vision
+import VisionKit
+import AVFoundation
+import CoreMotion
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -16,6 +19,296 @@ import Vision
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReceiptTextRecognizer") {
       ReceiptTextRecognizer.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LiveReceiptScanner") {
+      LiveReceiptScanner.register(with: registrar)
+    }
+  }
+}
+
+/// A live camera viewfinder that reads receipt text as the user aims, with
+/// VisionKit's DataScannerViewController (iOS 16, A12 chip or later).
+///
+/// - Platform view `splitr/live_scanner_view`: the camera, with the text it
+///   reads highlighted.
+/// - Event channel `splitr/live_scanner/events`: a few times a second,
+///   `{"lines": [{"text", "left", "top", "right", "bottom"}]}` with boxes
+///   from 0 to 1 in the view (top-left origin), the same shape
+///   `recognizeText` returns; or `{"error": "camera-unavailable"}`.
+/// - Method channel `splitr/live_scanner`: `isSupported` (bool), and
+///   `capture`, a JPEG of the receipt at full resolution.
+final class LiveReceiptScanner: NSObject, FlutterPlugin, FlutterStreamHandler {
+  static weak var active: LiveScannerPlatformView?
+  static var sink: FlutterEventSink?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let plugin = LiveReceiptScanner()
+    let channel = FlutterMethodChannel(
+      name: "splitr/live_scanner",
+      binaryMessenger: registrar.messenger()
+    )
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+    FlutterEventChannel(
+      name: "splitr/live_scanner/events",
+      binaryMessenger: registrar.messenger()
+    ).setStreamHandler(plugin)
+    registrar.register(LiveScannerViewFactory(), withId: "splitr/live_scanner_view")
+  }
+
+  // Flutter calls plugins on the main thread.
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    MainActor.assumeIsolated {
+      switch call.method {
+      case "isSupported":
+        result(DataScannerViewController.isSupported)
+      case "capture":
+        guard let view = Self.active else {
+          result(FlutterError(code: "no-scanner", message: "The camera isn't open.", details: nil))
+          return
+        }
+        view.capture(result)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    Self.sink = events
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    Self.sink = nil
+    return nil
+  }
+}
+
+final class LiveScannerViewFactory: NSObject, FlutterPlatformViewFactory {
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    MainActor.assumeIsolated {
+      let view = LiveScannerPlatformView(frame: frame)
+      LiveReceiptScanner.active = view
+      return view
+    }
+  }
+}
+
+/// Starts the camera when its view is on screen and stops it when it
+/// leaves, and passes on what the scanner reads.
+final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerViewControllerDelegate {
+  private let scanner: DataScannerViewController
+  private let container: ScannerContainerView
+  private var lastSent = Date.distantPast
+  private var pendingSend = false
+  private var latest: [RecognizedItem] = []
+  private let sensors = ScanConditions()
+
+  init(frame: CGRect) {
+    let wanted = DataScannerViewController.supportedTextRecognitionLanguages.filter {
+      $0.hasPrefix("en") || $0.hasPrefix("ar")
+    }
+    scanner = DataScannerViewController(
+      recognizedDataTypes: [.text(languages: wanted)],
+      qualityLevel: .accurate,
+      recognizesMultipleItems: true,
+      isHighFrameRateTrackingEnabled: false,
+      isPinchToZoomEnabled: true,
+      isGuidanceEnabled: false,
+      isHighlightingEnabled: true
+    )
+    container = ScannerContainerView(frame: frame)
+    super.init()
+    scanner.delegate = self
+    scanner.view.frame = container.bounds
+    scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    container.addSubview(scanner.view)
+    container.onWindowChange = { [weak self] inWindow in
+      if inWindow {
+        self?.start()
+      } else {
+        self?.scanner.stopScanning()
+        self?.sensors.stop()
+        self?.detachFromParent()
+      }
+    }
+  }
+
+  func view() -> UIView { container }
+
+  private func start() {
+    // The scanner counts as unavailable until camera access is granted,
+    // so ask first; only a refusal (or a restriction) is final.
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      break
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { granted in
+        DispatchQueue.main.async { [weak self] in
+          guard let self else { return }
+          if granted {
+            if self.container.window != nil { self.start() }
+          } else {
+            LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+          }
+        }
+      }
+      return
+    default:
+      LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+      return
+    }
+    attachToParent()
+    guard DataScannerViewController.isAvailable else {
+      LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+      return
+    }
+    do {
+      try scanner.startScanning()
+      sensors.start()
+    } catch {
+      LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+    }
+  }
+
+  /// The scanner's view is shown inside Flutter's, but the scanner itself
+  /// must also be a child of Flutter's view controller: the camera needs
+  /// its appear and disappear calls to take photos.
+  private func attachToParent() {
+    guard scanner.parent == nil,
+      let parent = container.window?.rootViewController
+    else { return }
+    parent.addChild(scanner)
+    scanner.didMove(toParent: parent)
+  }
+
+  private func detachFromParent() {
+    guard scanner.parent != nil else { return }
+    scanner.willMove(toParent: nil)
+    scanner.removeFromParent()
+  }
+
+  func capture(_ result: @escaping FlutterResult) {
+    Task { @MainActor in
+      do {
+        let photo = try await scanner.capturePhoto()
+        let data = await Task.detached { Self.jpeg(photo) }.value
+        guard let data else {
+          result(FlutterError(code: "capture-failed", message: "The photo could not be saved.", details: nil))
+          return
+        }
+        result(FlutterStandardTypedData(bytes: data))
+      } catch {
+        result(FlutterError(code: "capture-failed", message: error.localizedDescription, details: nil))
+      }
+    }
+  }
+
+  /// The photo upright, at most 2400 points on its long side.
+  nonisolated private static func jpeg(_ photo: UIImage) -> Data? {
+    let longSide = max(photo.size.width, photo.size.height)
+    let scale = min(1, 2400 / max(longSide, 1))
+    let size = CGSize(width: photo.size.width * scale, height: photo.size.height * scale)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let upright = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+      photo.draw(in: CGRect(origin: .zero, size: size))
+    }
+    return upright.jpegData(compressionQuality: 0.85)
+  }
+
+  // Updates come many times a second; at most about four are sent.
+  func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+    send(allItems)
+  }
+
+  func dataScanner(_ dataScanner: DataScannerViewController, didUpdate updatedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+    send(allItems)
+  }
+
+  func dataScanner(_ dataScanner: DataScannerViewController, didRemove removedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+    send(allItems)
+  }
+
+  func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+    LiveReceiptScanner.sink?(["error": "camera-unavailable"])
+  }
+
+  private func send(_ items: [RecognizedItem]) {
+    latest = items
+    let wait = 0.25 - Date().timeIntervalSince(lastSent)
+    if wait > 0 {
+      guard !pendingSend else { return }
+      pendingSend = true
+      DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+        guard let self else { return }
+        self.pendingSend = false
+        self.send(self.latest)
+      }
+      return
+    }
+    lastSent = Date()
+    let size = scanner.view.bounds.size
+    guard size.width > 0, size.height > 0 else { return }
+    let lines: [[String: Any]] = items.compactMap { item in
+      guard case .text(let text) = item else { return nil }
+      let b = text.bounds
+      let xs = [b.topLeft.x, b.topRight.x, b.bottomLeft.x, b.bottomRight.x]
+      let ys = [b.topLeft.y, b.topRight.y, b.bottomLeft.y, b.bottomRight.y]
+      return [
+        "text": text.transcript,
+        "left": Double(xs.min()! / size.width),
+        "top": Double(ys.min()! / size.height),
+        "right": Double(xs.max()! / size.width),
+        "bottom": Double(ys.max()! / size.height),
+      ]
+    }
+    LiveReceiptScanner.sink?(["lines": lines])
+  }
+}
+
+/// How the phone is being held, sent four times a second as
+/// `{"conditions": {"motion"}}`: the fastest the phone turned since the
+/// last report, in radians a second, from the gyroscope. Turning is what
+/// blurs a photo.
+final class ScanConditions {
+  private let motion = CMMotionManager()
+  private var peak = 0.0
+  private var timer: Timer?
+
+  func start() {
+    guard timer == nil else { return }
+    if motion.isDeviceMotionAvailable {
+      motion.deviceMotionUpdateInterval = 1.0 / 30
+      motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+        guard let self, let r = data?.rotationRate else { return }
+        self.peak = max(self.peak, (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot())
+      }
+    }
+    timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+      self?.report()
+    }
+  }
+
+  func stop() {
+    timer?.invalidate()
+    timer = nil
+    motion.stopDeviceMotionUpdates()
+  }
+
+  private func report() {
+    LiveReceiptScanner.sink?(["conditions": ["motion": peak]])
+    peak = 0
+  }
+}
+
+/// Tells its owner when it is added to or taken off the screen.
+final class ScannerContainerView: UIView {
+  var onWindowChange: ((Bool) -> Void)?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    onWindowChange?(window != nil)
   }
 }
 

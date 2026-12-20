@@ -350,5 +350,28 @@
   "listSeparator": ", ",
   "@listSeparator": {
     "description": "Between items in a list."
-  }
+  },
+  "liveScanTitle": "Scan receipt",
+  "liveScanAim": "Point the camera at the receipt's total",
+  "liveScanTotal": "Total: {amount}",
+  "@liveScanTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveScanMatches": "Matches the items",
+  "liveScanItemsAddUp": "Items add up to {amount}",
+  "@liveScanItemsAddUp": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "liveScanClose": "Close",
+  "liveScanHoldSteady": "Hold the phone steady",
+  "errorCaptureFailed": "Couldn't take the photo. Please try again.",
+  "liveScanFitWhole": "Fit the whole receipt in the frame"
 }

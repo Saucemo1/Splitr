@@ -8,21 +8,30 @@ import '../controllers/bill_split_controller.dart';
 import '../l10n/l10n.dart';
 import '../models/bill_models.dart';
 import '../services/app_language.dart';
+import '../services/live_receipt_scanner.dart';
 import '../widgets/alert_message.dart';
 import 'bill_splitter/add_bill_section.dart';
 import 'bill_splitter/add_people_section.dart';
 import 'bill_splitter/assign_items_section.dart';
 import 'bill_splitter/assignment_status_bar.dart';
 import 'bill_splitter/split_results_section.dart';
+import 'live_scan_screen.dart';
 
 /// The app's single screen: add a bill, add people, assign items, see the
 /// split. State and rules live in [BillSplitController]; this widget lays
 /// out the sections and handles the image picker.
 class BillSplitterScreen extends StatefulWidget {
-  const BillSplitterScreen({super.key, this.controller});
+  const BillSplitterScreen({
+    super.key,
+    this.controller,
+    this.liveScanner = const LiveReceiptScanner(),
+  });
 
   /// Supplied by tests; the screen creates its own otherwise.
   final BillSplitController? controller;
+
+  /// The live viewfinder the Camera button opens where it's supported.
+  final LiveReceiptScanner liveScanner;
 
   @override
   State<BillSplitterScreen> createState() => _BillSplitterScreenState();
@@ -59,6 +68,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   }
 
   Future<void> _pickImage(ImageSource source) async {
+    if (source == ImageSource.camera &&
+        await widget.liveScanner.isSupported()) {
+      return _scanLive();
+    }
     try {
       final image = await _imagePicker.pickImage(
         source: source,
@@ -78,6 +91,33 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         );
       }
     }
+  }
+
+  /// Opens the live viewfinder, which shows the receipt's total before the
+  /// photo is taken, then scans the photo as usual.
+  Future<void> _scanLive() async {
+    if (!mounted) return;
+    final result = await Navigator.of(context).push<LiveScanResult>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => LiveScanScreen(scanner: widget.liveScanner),
+      ),
+    );
+    if (result == null) return;
+    if (result.cameraUnavailable) return _showCameraPermissionDialog();
+    final bill = result.bill;
+    if (bill != null) return _controller.useScannedBill(bill);
+    if (result.captureFailed) {
+      _controller.showError(
+        "Couldn't take the photo. Please try again.",
+        reason: 'capture-failed',
+      );
+      return;
+    }
+    final folder = await Directory.systemTemp.createTemp('receipt');
+    final file = File('${folder.path}/receipt.jpg');
+    await file.writeAsBytes(result.photo!);
+    await _controller.useImage(file);
   }
 
   void _showCameraPermissionDialog() {
@@ -235,6 +275,7 @@ String _errorMessage(AppLocalizations l10n, String? reason, String message) {
   return switch (reason) {
     'no-file' => l10n.errorNoFile,
     'image-unreadable' => l10n.couldNotOpenImage,
+    'capture-failed' => l10n.errorCaptureFailed,
     'unsupported' => l10n.errorUnsupported,
     'on-device-failed' || 'scan-failed' => l10n.errorUnreadable,
     'no-items' => l10n.errorNoItems,

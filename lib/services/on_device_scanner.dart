@@ -12,7 +12,7 @@ import 'scan_failure.dart';
 class OnDeviceScanner {
   OnDeviceScanner({MethodChannel? channel, ReceiptTextParser? parser})
     : _channel = channel ?? const MethodChannel('splitr/text_recognition'),
-      _parser = parser ?? ReceiptTextParser(fallbackCurrency: _localCurrency());
+      _parser = parser ?? ReceiptTextParser(fallbackCurrency: localCurrency());
 
   final MethodChannel _channel;
   final ReceiptTextParser _parser;
@@ -50,7 +50,8 @@ class OnDeviceScanner {
     return bill;
   }
 
-  static String _localCurrency() {
+  /// The currency of the phone's region, for receipts that show none.
+  static String localCurrency() {
     try {
       final locale = PlatformDispatcher.instance.locale.toLanguageTag();
       final name = NumberFormat.simpleCurrency(

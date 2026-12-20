@@ -106,5 +106,14 @@
   "groupOurBill": "🧾 المبلغ الإجمالي: {amount}",
   "groupNotAssigned": "لم يُوزَّع بعد: {amount}",
   "groupFooter": "يشمل نصيب كل شخص من الضريبة والخدمة · تم التقسيم باستخدام تطبيق Splitr",
-  "listSeparator": "، "
+  "listSeparator": "، ",
+  "liveScanTitle": "مسح الفاتورة",
+  "liveScanAim": "وجّه الكاميرا إلى إجمالي الفاتورة",
+  "liveScanTotal": "الإجمالي: {amount}",
+  "liveScanMatches": "مطابق لمجموع الأصناف",
+  "liveScanItemsAddUp": "مجموع الأصناف {amount}",
+  "liveScanClose": "إغلاق",
+  "liveScanHoldSteady": "ثبّت الهاتف",
+  "errorCaptureFailed": "تعذّر التقاط الصورة. يُرجى المحاولة مرة أخرى.",
+  "liveScanFitWhole": "اجعل الفاتورة كاملة داخل الإطار"
 }
