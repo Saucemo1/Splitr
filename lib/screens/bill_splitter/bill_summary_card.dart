@@ -66,7 +66,11 @@ class BillSummaryCard extends StatelessWidget {
           // Items over the receipt's subtotal get no line: the edits or the
           // misread price already show in the items above.
           if (bill.subtotal case final subtotal?
-              when !_itemsOverReceipt(totals.itemsTotal, subtotal, hasEdits)) ...[
+              when !_itemsOverReceipt(
+                totals.itemsTotal,
+                subtotal,
+                hasEdits,
+              )) ...[
             const SizedBox(height: 8),
             _ReceiptCheck(
               itemsTotal: totals.itemsTotal,

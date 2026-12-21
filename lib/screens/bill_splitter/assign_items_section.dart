@@ -445,11 +445,7 @@ void showUnitSelector(
 }
 
 class _PersonChips extends StatelessWidget {
-  const _PersonChips({
-    super.key,
-    required this.controller,
-    required this.item,
-  });
+  const _PersonChips({super.key, required this.controller, required this.item});
 
   final BillSplitController controller;
   final BillItem item;
