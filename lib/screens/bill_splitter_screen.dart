@@ -120,6 +120,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     await _controller.useImage(file);
   }
 
+  /// Starts an empty bill and asks for its first item.
+  void _typeItIn() {
+    _controller.startManualBill();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showAddItemSheet(context, _controller);
+    });
+  }
+
   void _showCameraPermissionDialog() {
     if (!mounted) return;
     showDialog<void>(
@@ -243,7 +251,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                 ? _controller.retryScan
                 : null,
           ),
-        AddBillSection(controller: _controller, onPickImage: _pickImage),
+        AddBillSection(
+          controller: _controller,
+          onPickImage: _pickImage,
+          onTypeIn: _typeItIn,
+        ),
         const SizedBox(height: 12),
         if (hasBill) ...[
           AddPeopleSection(controller: _controller),

@@ -17,14 +17,6 @@
   "keepBill": "Keep this bill",
   "startOver": "Start over",
   "startNewBill": "Start a new bill",
-  "addBillStep": "Add Bill",
-  "upload": "Upload",
-  "@upload": {
-    "description": "Pick a receipt photo from the photo library."
-  },
-  "camera": "Camera",
-  "uploadPrompt": "Upload a bill to get started",
-  "uploadHint": "Take a photo or select from gallery",
   "readingReceipt": "Reading the receipt…",
   "retry": "Retry",
   "@retry": {
@@ -373,5 +365,40 @@
   "liveScanClose": "Close",
   "liveScanHoldSteady": "Hold the phone steady",
   "errorCaptureFailed": "Couldn't take the photo. Please try again.",
-  "liveScanFitWhole": "Fit the whole receipt in the frame"
+  "liveScanFitWhole": "Fit the whole receipt in the frame",
+  "editAction": "Edit",
+  "deleteAction": "Delete",
+  "splitABill": "Split a bill",
+  "scanPrompt": "Point the camera at the receipt. We will read every item.",
+  "scanReceipt": "Scan receipt",
+  "scanReceiptHint": "Hold it up, it finishes by itself",
+  "fromPhotos": "From photos",
+  "typeItIn": "Type it in",
+  "readingTitle": "Reading receipt",
+  "readingHint": "This takes a second or two.",
+  "yourReceipt": "Your receipt",
+  "receiptItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@receiptItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanned": "Scanned",
+  "typedIn": "Typed in",
+  "scanAgain": "Scan again",
+  "addItem": "Add item",
+  "manualBillEmpty": "Add each item from the receipt.",
+  "stepProgress": "Step {step} of {total}",
+  "@stepProgress": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }
