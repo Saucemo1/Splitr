@@ -9,6 +9,7 @@ import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter/face_tile.dart';
 import 'package:split_the_check/screens/bill_splitter/people_section.dart';
 import 'package:split_the_check/screens/bill_splitter/person_face.dart';
+import 'package:split_the_check/screens/bill_splitter/undo_snack_bar.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
 import 'package:split_the_check/widgets/edit_item_sheet.dart';
@@ -455,6 +456,29 @@ void main() {
     expect(find.byType(PinnedPeopleCard), findsNothing);
   });
 
+  testWidgets('"Shared" is only a label: it never opens the item', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller
+      ..addPerson('Alice')
+      ..addPerson('Bob');
+    await tester.pump();
+    final shared = find.text('Shared').last;
+
+    await tapVisible(tester, shared);
+    await tester.pumpAndSettle();
+    expect(find.text('Who had it'), findsNothing);
+
+    // With someone picked it claims the item, like the rest of the card.
+    await tester.tap(find.bySemanticsLabel(RegExp('^Alice')).first);
+    await tester.pump();
+    await tapVisible(tester, shared);
+    await tester.pumpAndSettle();
+    expect(find.text('Who had it'), findsNothing);
+    expect(controller.claimersOf('burger').map((p) => p.name), ['Alice']);
+  });
+
   testWidgets('with nobody picked, tapping an item opens it with every name', (
     tester,
   ) async {
@@ -770,6 +794,36 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(controller.people.map((p) => p.name), ['Alice', 'Bob']);
+  });
+
+  testWidgets('the undo bar has round ends and fades after 2 seconds', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller
+      ..addPerson('Alice')
+      ..addPerson('Bob');
+    await tester.pump();
+    await tester.tap(find.text('2 people'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove Alice'));
+    await tester.pumpAndSettle();
+
+    final bar = find.byType(SnackBar);
+    expect(bar, findsOneWidget);
+    expect(tester.widget<SnackBar>(bar).shape, undoBarShape);
+    final height = tester.getSize(bar).height;
+    final material = find.descendant(of: bar, matching: find.byType(Material));
+    final shape = tester.widget<Material>(material.first).shape!;
+    final rrect = shape.getOuterPath(Offset.zero & const Size(300, 48));
+    expect(rrect.contains(const Offset(1, 24)), isTrue); // 80%, not a pill
+    expect(height, greaterThan(0));
+
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(bar, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('a person can be renamed from the list', (tester) async {

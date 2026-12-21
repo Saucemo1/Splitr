@@ -292,27 +292,45 @@ class _ItemCardState extends State<_ItemCard> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Semantics(
-                          button: true,
-                          label: l10n.itemNames(item.description, names),
-                          excludeSemantics: true,
-                          onTap: _toggleExpanded,
-                          child: GestureDetector(
-                            // The faces always open the item, even while
-                            // people are picked, to see every name.
+                        if (claimers.isEmpty)
+                          // "Shared" only says so: it never opens the item.
+                          // With someone picked it claims, like the card.
+                          Semantics(
+                            label: l10n.itemNames(item.description, names),
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              onTap: () {
+                                if (controller.claim(item.id)) {
+                                  HapticFeedback.selectionClick();
+                                }
+                              },
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: _SharedPill(warning: unpaid),
+                              ),
+                            ),
+                          )
+                        else
+                          Semantics(
+                            button: true,
+                            label: l10n.itemNames(item.description, names),
+                            excludeSemantics: true,
                             onTap: _toggleExpanded,
-                            behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: claimers.isEmpty
-                                  ? _SharedPill(warning: unpaid)
-                                  : FaceStack(
-                                      people: claimers,
-                                      initials: widget.initials,
-                                    ),
+                            child: GestureDetector(
+                              // The faces always open the item, even while
+                              // people are picked, to see every name.
+                              onTap: _toggleExpanded,
+                              behavior: HitTestBehavior.opaque,
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: FaceStack(
+                                  people: claimers,
+                                  initials: widget.initials,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
                         const SizedBox(width: 10),
                         ConstrainedBox(
                           constraints: BoxConstraints(

@@ -12,6 +12,9 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ### Changed
 - Sliding an item toward the start of the line now shows Edit and Delete side by side at its end, like Mail. They pull out of the card like a liquid drop, split apart and settle as two card-style buttons, Edit in orange and Delete in red. The slide stops once both show, and nothing happens until one is tapped; a long swipe no longer deletes. In Arabic the slide goes the other way and Delete stays the outer button.
 - Item cards sit closer together, and the "Items" title above them is gone.
+- "Shared" on an item is only a label now: tapping it no longer opens the item (with someone picked it still claims the item, like the rest of the card).
+- The undo bar after deleting an item or removing a person has rounded ends and fades away after 2 seconds. Fixed: it used to stay on screen until something replaced it.
+- Fixed: scrolling back up with the people card pinned, a strip of the card in the page no longer shows under the pinned one.
 - Fixed: editing an item now turns the parts you changed orange again (its name, its quantity and price line, and its total). It never did after the screen was split into parts.
 - The item sheet puts quantity and price side by side, shows the line total as you type, and points out each problem under its own field instead of one message for all.
 - A price can use a comma as the decimal mark ("5,50"), as comma-decimal keyboards type it.
