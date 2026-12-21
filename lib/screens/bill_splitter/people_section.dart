@@ -261,7 +261,9 @@ class PeopleSectionState extends State<PeopleSection> {
         10;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      // Faces slide edge to edge inside the card, never over its border.
+      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(20),
@@ -283,7 +285,7 @@ class PeopleSectionState extends State<PeopleSection> {
           FoldAway(
             shown: shown,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
               child: Row(
                 children: [
                   Expanded(
@@ -310,46 +312,65 @@ class PeopleSectionState extends State<PeopleSection> {
           ),
           SizedBox(
             height: stripHeight,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              // Room for the selection ring.
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              clipBehavior: Clip.none,
-              children: [
-                for (final person in people)
-                  FaceTile(
-                    key: ValueKey(person.id),
-                    person: person,
-                    initials: initials[person.id]!,
-                    selected: _c.isSelected(person.id),
-                    dimmed:
-                        _c.selectedPeople.isNotEmpty &&
-                        !_c.isSelected(person.id),
-                    share: shareTextOf(_c, person.id),
-                    onTap: () => _c.toggleSelected(person.id),
-                    onLongPress: () => _name(person),
-                    faceSize: face,
-                    minWidth: 52,
-                    fontSize: 11.5,
-                    nameShown: shown,
-                  ),
-                _AddTile(
-                  onTap: addNumbered,
-                  onLongPress: startAdding,
-                  labelShown: shown,
+            child: ShaderMask(
+              // Faces fade out at the card's sides as they slide, which
+              // also hints that there are more.
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => LinearGradient(
+                colors: const [
+                  Color(0x00000000),
+                  Color(0xFF000000),
+                  Color(0xFF000000),
+                  Color(0x00000000),
+                ],
+                stops: [0, 12 / bounds.width, 1 - 12 / bounds.width, 1],
+              ).createShader(bounds),
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                // Room for the selection ring, and lined up with the title.
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
                 ),
-                for (final name in _suggestions().take(8))
-                  _SavedFace(
-                    key: ValueKey('saved_$name'),
-                    name: name,
-                    onTap: () => _addSaved(name),
-                    onLongPress: () => _editSaved(name),
+                children: [
+                  for (final person in people)
+                    FaceTile(
+                      key: ValueKey(person.id),
+                      person: person,
+                      initials: initials[person.id]!,
+                      selected: _c.isSelected(person.id),
+                      dimmed:
+                          _c.selectedPeople.isNotEmpty &&
+                          !_c.isSelected(person.id),
+                      share: shareTextOf(_c, person.id),
+                      onTap: () => _c.toggleSelected(person.id),
+                      onLongPress: () => _name(person),
+                      faceSize: face,
+                      minWidth: 52,
+                      fontSize: 11.5,
+                      nameShown: shown,
+                    ),
+                  _AddTile(
+                    onTap: addNumbered,
+                    onLongPress: startAdding,
                     labelShown: shown,
                   ),
-              ],
+                  for (final name in _suggestions().take(8))
+                    _SavedFace(
+                      key: ValueKey('saved_$name'),
+                      name: name,
+                      onTap: () => _addSaved(name),
+                      onLongPress: () => _editSaved(name),
+                      labelShown: shown,
+                    ),
+                ],
+              ),
             ),
           ),
-          FacesHintLine(controller: _c),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FacesHintLine(controller: _c),
+          ),
         ],
       ),
     );
