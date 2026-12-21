@@ -33,7 +33,6 @@
   "unassignEveryone": "إلغاء توزيع «{item}» على الجميع",
   "personUnits": "{name}، {count} من {total}",
   "quantityTimesPrice": "{quantity} × {price}",
-  "edited": "معدّل",
   "longPressTip": "للتقسيم، اضغط مع الاستمرار على الصنف.",
   "billTotal": "المبلغ الإجمالي",
   "items": "الأصناف",

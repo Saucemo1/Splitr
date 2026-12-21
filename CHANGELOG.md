@@ -29,6 +29,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Amounts are plain numbers, with no currency symbol anywhere in the app; the receipt's currency only sets the decimals (3 for dinars, none for yen) and the rounding. Messages shared with the group still say the currency once, on the total ("Our bill: 43.40 SAR").
 
 ### Removed
+- The "Edited" label on an edited item, which made its card grow; the changed parts still turn orange.
 - "· tap … again to finish" from the hint while someone is picked; it now just says "Tap what … had".
 - The "Splitting evenly? Skip names, just set how many" link and its headcount control (+ does that now), and "Me" (which stayed Arabic after switching to English).
 - From the bill page: the step bar, the "Your receipt" heading, the "Scanned" / "Typed in" line, the "Adds up to" line (the shares always add up; a warning still shows when units of an item have nobody) and the caption under "Share with the group".

@@ -220,7 +220,6 @@ class _ItemCardState extends State<_ItemCard> {
     final tint = pickedHaveIt
         ? PersonColors.getColorTheme(picked.first.color)['unselected']
         : null;
-    final isEdited = controller.isEdited(item.id);
     final unpaid = controller.isUnassigned(item.id);
     final names = claimers.isEmpty
         ? l10n.sharedByEveryone
@@ -358,13 +357,6 @@ class _ItemCardState extends State<_ItemCard> {
                       const SizedBox(height: 10),
                       const _LongPressTip(),
                     ],
-                  ],
-                  if (isEdited) ...[
-                    const SizedBox(height: 8),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [_EditedBadge()],
-                    ),
                   ],
                 ],
               ),
@@ -667,29 +659,6 @@ class _SwipeAction extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EditedBadge extends StatelessWidget {
-  const _EditedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.orange,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        context.l10n.edited,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
         ),
       ),
     );

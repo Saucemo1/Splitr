@@ -293,12 +293,6 @@ abstract class AppLocalizations {
   /// **'{quantity} x {price}'**
   String quantityTimesPrice(int quantity, String price);
 
-  /// No description provided for @edited.
-  ///
-  /// In en, this message translates to:
-  /// **'EDITED'**
-  String get edited;
-
   /// No description provided for @longPressTip.
   ///
   /// In en, this message translates to:

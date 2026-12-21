@@ -128,9 +128,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get edited => 'معدّل';
-
-  @override
   String get longPressTip => 'للتقسيم، اضغط مع الاستمرار على الصنف.';
 
   @override

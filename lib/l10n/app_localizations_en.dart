@@ -131,9 +131,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get edited => 'EDITED';
-
-  @override
   String get longPressTip => 'Long press to assign units.';
 
   @override
