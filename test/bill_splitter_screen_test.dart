@@ -410,6 +410,51 @@ void main() {
     expect(find.textContaining('Tap what Alice had'), findsNothing);
   });
 
+  testWidgets('while the card is pinned, the one in the page never shows', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller.addPerson('Alice');
+    await tester.pump();
+
+    double pageCard() => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(PeopleSection),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    // Down and back up in small steps, through every stage of the fold.
+    final page = tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position;
+    var pinnedSteps = 0;
+    final end = page.maxScrollExtent;
+    for (final at in [
+      for (var y = 0.0; y <= end; y += 4) y,
+      for (var y = end; y >= 0; y -= 4) y,
+    ]) {
+      page.jumpTo(at);
+      await tester.pump();
+      await tester.pump();
+      final pinned = find.byType(PinnedPeopleCard).evaluate().isNotEmpty;
+      if (pinned) pinnedSteps++;
+      expect(pageCard(), pinned ? 0 : 1);
+    }
+    expect(pinnedSteps, greaterThan(0));
+    expect(find.byType(PinnedPeopleCard), findsNothing);
+  });
+
   testWidgets('with nobody picked, tapping an item opens it with every name', (
     tester,
   ) async {
