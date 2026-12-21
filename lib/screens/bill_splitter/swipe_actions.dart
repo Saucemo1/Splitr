@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -198,25 +199,32 @@ class _SwipeActionsState extends State<SwipeActions>
         CustomSemanticsAction(label: widget.editLabel): widget.onEdit,
         CustomSemanticsAction(label: widget.deleteLabel): widget.onDelete,
       },
+      // The three layers are always there, empty when closed: adding one in
+      // front of the card as a slide began made Flutter rebuild the card
+      // from scratch, which dropped the start of the slide.
       child: Stack(
         children: [
-          if (shown)
-            Positioned.fill(
-              child: _Reveal(
-                reveal: reveal,
-                rtl: rtl,
-                surface: surface,
-                cardColor: widget.cardColor ?? surface,
-                outline: outline,
-                editLabel: widget.editLabel,
-                deleteLabel: widget.deleteLabel,
-                onEdit: () => _tap(widget.onEdit),
-                onDelete: () => _tap(widget.onDelete),
-              ),
-            ),
+          Positioned.fill(
+            child: !shown
+                ? const SizedBox.shrink()
+                : _Reveal(
+                    reveal: reveal,
+                    rtl: rtl,
+                    surface: surface,
+                    cardColor: widget.cardColor ?? surface,
+                    outline: outline,
+                    editLabel: widget.editLabel,
+                    deleteLabel: widget.deleteLabel,
+                    onEdit: () => _tap(widget.onEdit),
+                    onDelete: () => _tap(widget.onDelete),
+                  ),
+          ),
           Transform.translate(
             offset: Offset(reveal * _toStart, 0),
             child: GestureDetector(
+              // Follow the finger from where it touched down, not from
+              // where the slide was recognised, so the card never lags.
+              dragStartBehavior: DragStartBehavior.down,
               onHorizontalDragStart: _dragStart,
               onHorizontalDragUpdate: _dragUpdate,
               onHorizontalDragEnd: _dragEnd,
@@ -225,39 +233,41 @@ class _SwipeActionsState extends State<SwipeActions>
                 children: [
                   card,
                   // While open, a tap on the card only closes it.
-                  if (_pulled > 0 || shown)
-                    Positioned.fill(
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !(_pulled > 0 || shown),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: close,
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
           ),
-          if (shown)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final l = _Layout(reveal, box.maxHeight);
-                    if (l.crisp >= 1) return const SizedBox.shrink();
-                    return CustomPaint(
-                      painter: _LiquidPainter(
-                        layout: l,
-                        rtl: rtl,
-                        fill: surface,
-                        cardColor: widget.cardColor ?? surface,
-                        outline: outline,
-                        opacity: 1 - l.crisp,
-                        seam: true,
-                      ),
-                    );
-                  },
-                ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  if (!shown) return const SizedBox.shrink();
+                  final l = _Layout(reveal, box.maxHeight);
+                  if (l.crisp >= 1) return const SizedBox.shrink();
+                  return CustomPaint(
+                    painter: _LiquidPainter(
+                      layout: l,
+                      rtl: rtl,
+                      fill: surface,
+                      cardColor: widget.cardColor ?? surface,
+                      outline: outline,
+                      opacity: 1 - l.crisp,
+                      seam: true,
+                    ),
+                  );
+                },
               ),
             ),
+          ),
         ],
       ),
     );

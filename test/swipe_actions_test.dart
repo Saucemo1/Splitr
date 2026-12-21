@@ -85,10 +85,65 @@ void main() {
     }
   });
 
+  testWidgets('the card is kept, not rebuilt from scratch, while it slides', (
+    tester,
+  ) async {
+    var made = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SwipeActions(
+            editLabel: 'Edit',
+            deleteLabel: 'Delete',
+            onEdit: () {},
+            onDelete: () {},
+            child: _Counted(onMade: () => made++),
+          ),
+        ),
+      ),
+    );
+    expect(made, 1);
+    final g = await tester.startGesture(tester.getCenter(find.text('Fries')));
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(-8, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // The card followed the finger from the first moves on.
+    expect(find.text('Edit'), findsOneWidget);
+    await g.up();
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(200, 26));
+    await tester.pumpAndSettle();
+    expect(made, 1);
+  });
+
   testWidgets('a short slide springs back closed', (tester) async {
     await pump(tester);
     await tester.drag(find.text('Fries'), const Offset(-30, 0));
     await tester.pumpAndSettle();
     expect(find.text('Edit'), findsNothing);
   });
+}
+
+class _Counted extends StatefulWidget {
+  const _Counted({required this.onMade});
+
+  final VoidCallback onMade;
+
+  @override
+  State<_Counted> createState() => _CountedState();
+}
+
+class _CountedState extends State<_Counted> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onMade();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Card(
+    margin: EdgeInsets.zero,
+    child: SizedBox(height: 52, child: Center(child: Text('Fries'))),
+  );
 }
