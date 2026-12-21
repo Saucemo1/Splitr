@@ -351,18 +351,11 @@ class _ItemCardState extends State<_ItemCard> {
                     ),
                     if (_expanded) ...[
                       const SizedBox(height: 12),
-                      Text(
-                        l10n.whoHadIt,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.onSurfaceVariant,
-                        ),
+                      _PersonChips(
+                        key: const ValueKey('item-people'),
+                        controller: controller,
+                        item: item,
                       ),
-                      const SizedBox(height: 2),
-                      Text(names, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(height: 12),
-                      _PersonChips(controller: controller, item: item),
                       if (item.quantity > 1 &&
                           !controller.isInUnitMode(item.id)) ...[
                         const SizedBox(height: 10),
@@ -452,7 +445,11 @@ void showUnitSelector(
 }
 
 class _PersonChips extends StatelessWidget {
-  const _PersonChips({required this.controller, required this.item});
+  const _PersonChips({
+    super.key,
+    required this.controller,
+    required this.item,
+  });
 
   final BillSplitController controller;
   final BillItem item;
