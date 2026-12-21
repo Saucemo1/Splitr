@@ -370,7 +370,26 @@ void main() {
       expect(bill?.subtotal, 18.0);
       expect(bill?.taxes.single.amount, 1.8);
       expect(bill?.grandTotal, 19.8);
-      expect(scanner.captures, 0); // No photo needed.
+      // One picture of the receipt to keep with the bill.
+      expect(scanner.captures, 1);
+      expect(result()?.photo, [7]);
+    });
+
+    testWidgets('a match closes without its picture if the camera stalls', (
+      tester,
+    ) async {
+      await open(tester, answers: [FakeScanner.hangs]);
+      await run(
+        tester,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
+        conditions: (_) => calm,
+      );
+      expect(closed(), isFalse);
+      await tester.pump(LiveScanScreen.matchPhotoTimeout);
+      await settle(tester);
+      expect(result()?.bill?.grandTotal, 19.8);
+      expect(result()?.photo, isNull);
     });
 
     testWidgets('keeps quantities and unit prices from what it read', (

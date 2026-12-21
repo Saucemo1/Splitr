@@ -59,9 +59,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingReceipt => 'Reading the receipt…';
 
   @override
-  String get retry => 'Retry';
-
-  @override
   String get tryAgain => 'Try Again';
 
   @override
@@ -87,9 +84,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorGeneric => 'Something went wrong. Please try again.';
 
   @override
-  String get addPeopleStep => 'Add People';
-
-  @override
   String get personNameHint => 'Enter person\'s name';
 
   @override
@@ -107,12 +101,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get undo => 'Undo';
-
-  @override
-  String get assignStep => 'Assign Items';
-
-  @override
-  String get addPeopleFirst => 'Add people to start assigning items.';
 
   @override
   String get noItemsFound => 'No items were found in the bill.';
@@ -176,36 +164,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get everythingCovered => 'Everything is covered';
-
-  @override
   String notAssignedYet(String amount) {
     return '$amount not assigned yet';
   }
-
-  @override
-  String sharesAddUp(String total) {
-    return 'Everyone\'s shares add up to $total';
-  }
-
-  @override
-  String ofTotal(String total) {
-    return 'of $total';
-  }
-
-  @override
-  String itemsLeftOfTotal(int count, String total) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count items left',
-      one: '1 item left',
-    );
-    return '$_temp0 · of $total';
-  }
-
-  @override
-  String get resultsStep => 'Split Results';
 
   @override
   String get shareWithGroup => 'Share with the group';
@@ -255,26 +216,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.';
 
   @override
-  String get selectPeopleCombined => 'Select People for Combined Total';
-
-  @override
   String get done => 'Done';
-
-  @override
-  String get clearAll => 'Clear All';
-
-  @override
-  String get combinedTotal => 'Combined total';
-
-  @override
-  String combinedTotalValue(String amount, int selected, int total) {
-    return '$amount, $selected of $total people selected';
-  }
-
-  @override
-  String selectedOfTotal(int selected, int total) {
-    return '$selected of $total';
-  }
 
   @override
   String get editItem => 'Edit Item';
@@ -389,9 +331,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listSeparator => ', ';
-
-  @override
-  String get liveScanTitle => 'Scan receipt';
 
   @override
   String get liveScanAim => 'Point the camera at the receipt\'s total';
@@ -529,9 +468,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get untappedStayShared => 'Untapped items stay shared';
-
-  @override
   String get pickPeopleHint =>
       'Tap a face, then tap what they had. Everything else is shared.';
 
@@ -551,37 +487,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get everyonesShare => 'Everyone\'s share';
-
-  @override
-  String eachAmount(String amount) {
-    return '$amount each';
-  }
-
-  @override
-  String splitEvenlyBetween(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Split evenly between $count',
-      one: 'Just you so far',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String personShare(String name) {
-    return '$name\'s share';
-  }
-
-  @override
-  String togetherNames(String names) {
-    return '$names together';
-  }
-
-  @override
-  String seeAllPeople(int count) {
-    return 'All $count';
-  }
 
   @override
   String addsUpTo(String total) {

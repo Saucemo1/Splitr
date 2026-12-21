@@ -6,7 +6,7 @@ Splitr is an iOS app for splitting a restaurant bill. Take a photo of the receip
 
 ## Features
 
-- Bill scanning with Google Gemini (items, quantities, prices, taxes, discounts, service charges, currency)
+- Receipt reading on the phone with Apple Vision, in English and Arabic: a live camera that finishes by itself, or a photo (items, quantities, prices, taxes, service charges, currency). Nothing leaves the phone.
 - Assign whole items, share an item between people, or assign individual units (2 of 3 beers)
 - Taxes, service charges and discounts split in proportion to what each person had
 - Edit or delete scanned items before splitting
@@ -18,7 +18,7 @@ Splitr is an iOS app for splitting a restaurant bill. Take a photo of the receip
 |---|---|
 | Flutter | **3.50.3** (stable) |
 | Xcode | 16 or newer |
-| iOS deployment target | 15.0 |
+| iOS deployment target | 16.0 |
 
 ## Getting started
 
@@ -30,7 +30,7 @@ flutter pub get
 flutter run
 ```
 
-With no other settings the app reads receipts on the phone with Apple Vision (free, offline). For AI scanning through the backend, pass the Firebase app settings at build time; see [docs/backend.md](docs/backend.md#connect-the-app). The app never holds an AI key.
+The app reads receipts on the phone with Apple Vision: free, offline, with no keys or backend.
 
 ## Development
 
@@ -47,26 +47,19 @@ CI runs all three on every push and pull request, plus an unsigned iOS build. `m
 ```
 lib/
   main.dart                    app entry, error screen
-  config/firebase_config.dart  Firebase settings from --dart-define
   models/                      bill, item, person and split data types
   controllers/                 bill state and rules (BillSplitController, unit tested)
   services/bill_processor.dart split calculation (pure Dart, unit tested)
-  services/smart_scanner.dart  AI scan via the backend, else on the phone
+  services/on_device_scanner.dart  reads a receipt photo on the phone
   services/receipt_text_parser.dart  turns Apple Vision text into a bill
   ios/Runner/AppDelegate.swift Apple Vision text recognition
   screens/                     main screen; its sections in screens/bill_splitter/
   widgets/, ui/, theme/        UI components and styling
 test/                          tests
-functions/                     backend: scanReceipt Cloud Function (TypeScript)
-firestore.rules                who can read and write backend data
 ios/fastlane/                  release lane used by CI
 docs/                          release, testing and App Store guides
 design/app-icons/              source app icon exports
 ```
-
-## Backend
-
-Receipt scanning is moving behind a Firebase Cloud Function so no API key ships in the app. Setup, local emulators and deploys: [docs/backend.md](docs/backend.md).
 
 ## Releasing
 

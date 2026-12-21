@@ -160,12 +160,8 @@ class _ShareRow extends StatelessWidget {
     final l10n = context.l10n;
     final currency = controller.parsedBill!.currency;
     final isExpanded = controller.isExpanded(split.personId);
-    final had = [
-      for (final item in split.breakdown.items)
-        (item.assignedQuantity ?? item.quantity) > 1
-            ? '${item.assignedQuantity ?? item.quantity}× ${item.description}'
-            : item.description,
-    ].join(l10n.listSeparator);
+    final had = [for (final item in split.breakdown.items) itemHadLabel(item)]
+        .join(l10n.listSeparator);
 
     return Column(
       children: [

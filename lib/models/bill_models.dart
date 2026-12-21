@@ -77,10 +77,7 @@ class Charge {
 
 /// How a receipt was read.
 enum ScanSource {
-  /// By AI on the backend (scanReceipt).
-  ai,
-
-  /// By Apple Vision text recognition on the phone; less accurate.
+  /// By Apple Vision text recognition on the phone.
   onDevice,
 
   /// Typed in by the user, item by item.
@@ -109,21 +106,8 @@ class ParsedBill {
     required this.otherCharges,
     this.grandTotal,
     required this.currency,
-    this.source = ScanSource.ai,
+    this.source = ScanSource.onDevice,
   });
-
-  /// The same bill, marked as read on the phone.
-  ParsedBill readOnDevice() => ParsedBill(
-    items: items,
-    subtotal: subtotal,
-    discounts: discounts,
-    taxes: taxes,
-    serviceCharges: serviceCharges,
-    otherCharges: otherCharges,
-    grandTotal: grandTotal,
-    currency: currency,
-    source: ScanSource.onDevice,
-  );
 
   Map<String, dynamic> toJson() {
     return {
@@ -320,124 +304,6 @@ class SharedItemContribution {
     return SharedItemContribution(
       description: json['description'] as String,
       amount: (json['amount'] as num).toDouble(),
-    );
-  }
-}
-
-// For Gemini response structure
-class GeminiBillItem {
-  final String description;
-  final int quantity;
-  final double? unitPrice;
-  final double totalPrice;
-
-  GeminiBillItem({
-    required this.description,
-    required this.quantity,
-    this.unitPrice,
-    required this.totalPrice,
-  });
-
-  Map<String, dynamic> toJson() {
-    return {
-      'description': description,
-      'quantity': quantity,
-      'unitPrice': unitPrice,
-      'totalPrice': totalPrice,
-    };
-  }
-
-  factory GeminiBillItem.fromJson(Map<String, dynamic> json) {
-    return GeminiBillItem(
-      description: json['description']?.toString() ?? '',
-      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
-      unitPrice: (json['unitPrice'] as num?)?.toDouble(),
-      totalPrice: (json['totalPrice'] as num?)?.toDouble() ?? 0.0,
-    );
-  }
-}
-
-class GeminiCharge {
-  final String description;
-  final double amount;
-
-  GeminiCharge({required this.description, required this.amount});
-
-  Map<String, dynamic> toJson() {
-    return {'description': description, 'amount': amount};
-  }
-
-  factory GeminiCharge.fromJson(Map<String, dynamic> json) {
-    return GeminiCharge(
-      description: json['description']?.toString() ?? '',
-      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
-    );
-  }
-}
-
-class GeminiParsedBill {
-  final List<GeminiBillItem> items;
-  final double? subtotal;
-  final List<GeminiCharge> discounts;
-  final List<GeminiCharge> taxes;
-  final List<GeminiCharge> serviceCharges;
-  final List<GeminiCharge> otherCharges;
-  final double? grandTotal;
-  final String currency;
-
-  GeminiParsedBill({
-    required this.items,
-    this.subtotal,
-    required this.discounts,
-    required this.taxes,
-    required this.serviceCharges,
-    required this.otherCharges,
-    this.grandTotal,
-    required this.currency,
-  });
-
-  Map<String, dynamic> toJson() {
-    return {
-      'items': items.map((item) => item.toJson()).toList(),
-      'subtotal': subtotal,
-      'discounts': discounts.map((discount) => discount.toJson()).toList(),
-      'taxes': taxes.map((tax) => tax.toJson()).toList(),
-      'serviceCharges': serviceCharges
-          .map((charge) => charge.toJson())
-          .toList(),
-      'otherCharges': otherCharges.map((charge) => charge.toJson()).toList(),
-      'grandTotal': grandTotal,
-      'currency': currency,
-    };
-  }
-
-  factory GeminiParsedBill.fromJson(Map<String, dynamic> json) {
-    return GeminiParsedBill(
-      items: (json['items'] as List? ?? [])
-          .map((item) => GeminiBillItem.fromJson(item as Map<String, dynamic>))
-          .toList(),
-      subtotal: (json['subtotal'] as num?)?.toDouble(),
-      discounts: (json['discounts'] as List? ?? [])
-          .map(
-            (discount) =>
-                GeminiCharge.fromJson(discount as Map<String, dynamic>),
-          )
-          .toList(),
-      taxes: (json['taxes'] as List? ?? [])
-          .map((tax) => GeminiCharge.fromJson(tax as Map<String, dynamic>))
-          .toList(),
-      serviceCharges: (json['serviceCharges'] as List? ?? [])
-          .map(
-            (charge) => GeminiCharge.fromJson(charge as Map<String, dynamic>),
-          )
-          .toList(),
-      otherCharges: (json['otherCharges'] as List? ?? [])
-          .map(
-            (charge) => GeminiCharge.fromJson(charge as Map<String, dynamic>),
-          )
-          .toList(),
-      grandTotal: (json['grandTotal'] as num?)?.toDouble(),
-      currency: json['currency']?.toString() ?? 'USD',
     );
   }
 }

@@ -56,6 +56,53 @@ void main() {
       expect(c.uploadState, UploadState.idle);
       expect(c.parsedBill, isNull);
     });
+
+    test('a photo that cannot be read keeps the bill being split', () async {
+      var fail = false;
+      final c = BillSplitController(
+        scanner: (_) async =>
+            fail ? throw Exception('No items found') : sampleBill(),
+        random: Random(1),
+      );
+      await c.useImage(receipt);
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob');
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.claim('burger');
+      c.clearSelection();
+      final aliceOwed = owed(c, 'Alice');
+
+      fail = true;
+      final flowers = File('${receipt.parent.path}/flowers.jpg')
+        ..writeAsBytesSync(Uint8List.fromList([9]));
+      await c.useImage(flowers);
+
+      expect(c.error, 'No items found');
+      expect(c.uploadState, UploadState.ready);
+      expect(c.imageFile?.path, receipt.path);
+      expect(c.costAssignmentFor('burger'), [idOf(c, 'Alice')]);
+      expect(owed(c, 'Alice'), aliceOwed);
+
+      // Trying again reads the photo that failed, not the bill's own.
+      fail = false;
+      await c.retryScan();
+      expect(c.error, isNull);
+      expect(c.imageFile?.path, flowers.path);
+    });
+
+    test('a bill from the live camera keeps its picture', () async {
+      final c = BillSplitController(random: Random(1));
+      final bill = sampleBill();
+      c.useScannedBill(bill);
+      c.attachPhoto(receipt, to: bill);
+      expect(c.imageFile?.path, receipt.path);
+
+      // A picture that arrives after another bill took over is dropped.
+      c.useScannedBill(sampleBill());
+      c.attachPhoto(receipt, to: bill);
+      expect(c.imageFile, isNull);
+    });
   });
 
   group('people', () {
@@ -354,6 +401,32 @@ void main() {
       expect(text, isNot(contains('3× Beer')));
       expect(text, contains('Burger'));
       expect(text, contains('Not assigned yet: 10.00'));
+    });
+    test('a count shows only for units that are one person\'s', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob');
+      // Alice has all 3 beers; the burger is shared by everyone.
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.claim('beer');
+      c.clearSelection();
+      String group() => buildGroupShareText(
+        splits: c.splitCalculations,
+        currency: 'USD',
+        billTotal: c.effectiveTotals.grandTotal,
+        notAssigned: c.remainingToAssign,
+      );
+      expect(group(), contains('   3× Beer, Burger'));
+      expect(group(), contains('   Burger'));
+
+      // Shared by both, the 3 beers are nobody's 3 beers.
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.toggleSelected(idOf(c, 'Bob'));
+      c.claim('beer');
+      expect(group(), isNot(contains('×')));
+      final bob = c.splitCalculations.firstWhere((s) => s.personName == 'Bob');
+      expect(buildShareText(bob, 'USD'), isNot(contains('3x')));
     });
   });
 

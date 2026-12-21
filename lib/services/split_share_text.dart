@@ -33,11 +33,10 @@ String buildShareText(
   if (breakdown.items.isNotEmpty) {
     buffer.writeln(l.shareAssignedItems);
     for (final item in breakdown.items) {
-      buffer.writeln(
-        '• ${item.description} '
-        '(${l.quantitySuffix(item.assignedQuantity ?? item.quantity)}) - '
-        '${money(item.totalPrice)}',
-      );
+      // A shared item gets no count: its units aren't this person's alone.
+      final units = item.assignedQuantity;
+      final count = units == null ? '' : ' (${l.quantitySuffix(units)})';
+      buffer.writeln('• ${item.description}$count - ${money(item.totalPrice)}');
     }
     buffer.writeln();
   }
@@ -110,12 +109,7 @@ String buildGroupShareText({
 
   for (final split in splits) {
     final items = [
-      for (final item in split.breakdown.items)
-        // Units given to this person, or the whole item they share.
-        if ((item.assignedQuantity ?? item.quantity) > 1)
-          '${item.assignedQuantity ?? item.quantity}× ${item.description}'
-        else
-          item.description,
+      for (final item in split.breakdown.items) itemHadLabel(item),
     ];
     buffer.writeln('• ${split.personName}: ${money(split.totalOwed)}');
     if (items.isNotEmpty) buffer.writeln('   ${items.join(l.listSeparator)}');
@@ -131,4 +125,12 @@ String buildGroupShareText({
     ..writeln()
     ..write(l.groupFooter);
   return buffer.toString();
+}
+
+/// How one item reads in a person's list: "2× Beer" when they have two or
+/// more units of it, else just its name (also when they share it, since a
+/// share of 2 teas between three people is not 2 teas each).
+String itemHadLabel(BillItem item) {
+  final units = item.assignedQuantity ?? 1;
+  return units > 1 ? '$units× ${item.description}' : item.description;
 }

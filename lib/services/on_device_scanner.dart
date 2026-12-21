@@ -8,7 +8,7 @@ import 'receipt_text_parser.dart';
 import 'scan_failure.dart';
 
 /// Reads receipts on the phone with Apple Vision (see AppDelegate.swift):
-/// free, offline and private, but less accurate than the AI scan.
+/// free, offline and private.
 class OnDeviceScanner {
   OnDeviceScanner({MethodChannel? channel, ReceiptTextParser? parser})
     : _channel = channel ?? const MethodChannel('splitr/text_recognition'),

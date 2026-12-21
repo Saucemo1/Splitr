@@ -185,12 +185,6 @@ abstract class AppLocalizations {
   /// **'Reading the receipt…'**
   String get readingReceipt;
 
-  /// Scan the same receipt again.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get retry;
-
   /// No description provided for @tryAgain.
   ///
   /// In en, this message translates to:
@@ -233,12 +227,6 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get errorGeneric;
 
-  /// Step 2 title: add the people sharing the bill.
-  ///
-  /// In en, this message translates to:
-  /// **'Add People'**
-  String get addPeopleStep;
-
   /// No description provided for @personNameHint.
   ///
   /// In en, this message translates to:
@@ -268,18 +256,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undo'**
   String get undo;
-
-  /// Step 3 title: who ordered what.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign Items'**
-  String get assignStep;
-
-  /// No description provided for @addPeopleFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Add people to start assigning items.'**
-  String get addPeopleFirst;
 
   /// No description provided for @noItemsFound.
   ///
@@ -371,41 +347,11 @@ abstract class AppLocalizations {
   /// **'Items are {difference} more than the receipt ({subtotal}). Check for a misread price.'**
   String itemsMoreThanReceipt(String difference, String subtotal);
 
-  /// No description provided for @everythingCovered.
-  ///
-  /// In en, this message translates to:
-  /// **'Everything is covered'**
-  String get everythingCovered;
-
   /// No description provided for @notAssignedYet.
   ///
   /// In en, this message translates to:
   /// **'{amount} not assigned yet'**
   String notAssignedYet(String amount);
-
-  /// No description provided for @sharesAddUp.
-  ///
-  /// In en, this message translates to:
-  /// **'Everyone\'s shares add up to {total}'**
-  String sharesAddUp(String total);
-
-  /// No description provided for @ofTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'of {total}'**
-  String ofTotal(String total);
-
-  /// No description provided for @itemsLeftOfTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 item left} other{{count} items left}} · of {total}'**
-  String itemsLeftOfTotal(int count, String total);
-
-  /// No description provided for @resultsStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Split Results'**
-  String get resultsStep;
 
   /// No description provided for @shareWithGroup.
   ///
@@ -491,41 +437,11 @@ abstract class AppLocalizations {
   /// **'They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.'**
   String get nothingAssignedBody;
 
-  /// No description provided for @selectPeopleCombined.
-  ///
-  /// In en, this message translates to:
-  /// **'Select People for Combined Total'**
-  String get selectPeopleCombined;
-
   /// No description provided for @done.
   ///
   /// In en, this message translates to:
   /// **'Done'**
   String get done;
-
-  /// No description provided for @clearAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear All'**
-  String get clearAll;
-
-  /// No description provided for @combinedTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Combined total'**
-  String get combinedTotal;
-
-  /// No description provided for @combinedTotalValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount}, {selected} of {total} people selected'**
-  String combinedTotalValue(String amount, int selected, int total);
-
-  /// No description provided for @selectedOfTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'{selected} of {total}'**
-  String selectedOfTotal(int selected, int total);
 
   /// No description provided for @editItem.
   ///
@@ -706,12 +622,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **', '**
   String get listSeparator;
-
-  /// No description provided for @liveScanTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan receipt'**
-  String get liveScanTitle;
 
   /// No description provided for @liveScanAim.
   ///
@@ -923,12 +833,6 @@ abstract class AppLocalizations {
   /// **'Tap what {names} shared'**
   String tapWhatSomeShared(String names);
 
-  /// No description provided for @untappedStayShared.
-  ///
-  /// In en, this message translates to:
-  /// **'Untapped items stay shared'**
-  String get untappedStayShared;
-
   /// No description provided for @pickPeopleHint.
   ///
   /// In en, this message translates to:
@@ -964,36 +868,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Everyone\'s share'**
   String get everyonesShare;
-
-  /// No description provided for @eachAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} each'**
-  String eachAmount(String amount);
-
-  /// No description provided for @splitEvenlyBetween.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Just you so far} other{Split evenly between {count}}}'**
-  String splitEvenlyBetween(int count);
-
-  /// No description provided for @personShare.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}\'s share'**
-  String personShare(String name);
-
-  /// No description provided for @togetherNames.
-  ///
-  /// In en, this message translates to:
-  /// **'{names} together'**
-  String togetherNames(String names);
-
-  /// No description provided for @seeAllPeople.
-  ///
-  /// In en, this message translates to:
-  /// **'All {count}'**
-  String seeAllPeople(int count);
 
   /// No description provided for @addsUpTo.
   ///

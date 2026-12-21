@@ -5,8 +5,7 @@ class ScanFailure implements Exception {
   /// Shown to the user as is.
   final String message;
 
-  /// Machine-readable cause, e.g. `daily-limit`, `no-credits`, `network`,
-  /// `no-items`. For backend errors it is the backend's `details.reason`.
+  /// Machine-readable cause, e.g. `no-items`, `image-unreadable`, `unsupported`.
   final String reason;
 
   @override

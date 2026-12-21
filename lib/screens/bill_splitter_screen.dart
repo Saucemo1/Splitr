@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,7 +162,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     if (result == null) return;
     if (result.cameraUnavailable) return _showCameraPermissionDialog();
     final bill = result.bill;
-    if (bill != null) return _controller.useScannedBill(bill);
+    if (bill != null) {
+      _controller.useScannedBill(bill);
+      final photo = result.photo;
+      if (photo != null) {
+        _controller.attachPhoto(await _savePhoto(photo), to: bill);
+      }
+      return;
+    }
     if (result.captureFailed) {
       _controller.showError(
         "Couldn't take the photo. Please try again.",
@@ -169,10 +177,15 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       );
       return;
     }
+    await _controller.useImage(await _savePhoto(result.photo!));
+  }
+
+  /// Writes a camera photo to a file the bill can keep.
+  Future<File> _savePhoto(Uint8List photo) async {
     final folder = await Directory.systemTemp.createTemp('receipt');
     final file = File('${folder.path}/receipt.jpg');
-    await file.writeAsBytes(result.photo!);
-    await _controller.useImage(file);
+    await file.writeAsBytes(photo);
+    return file;
   }
 
   /// Starts an empty bill and asks for its first item.

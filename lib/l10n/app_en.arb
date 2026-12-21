@@ -18,10 +18,6 @@
   "startOver": "Start over",
   "startNewBill": "Start a new bill",
   "readingReceipt": "Reading the receipt…",
-  "retry": "Retry",
-  "@retry": {
-    "description": "Scan the same receipt again."
-  },
   "tryAgain": "Try Again",
   "errorNoFile": "No file provided for scanning.",
   "errorUnsupported": "Scanning on the phone isn't available on this device.",
@@ -29,10 +25,6 @@
   "errorNoItems": "Couldn't find any items on that receipt. Try a flat, well-lit photo with the prices in view.",
   "errorNetwork": "Couldn't reach the scanner. Check your connection and try again.",
   "errorGeneric": "Something went wrong. Please try again.",
-  "addPeopleStep": "Add People",
-  "@addPeopleStep": {
-    "description": "Step 2 title: add the people sharing the bill."
-  },
   "personNameHint": "Enter person's name",
   "duplicateName": "A person with this name already exists.",
   "removedPerson": "Removed {name}",
@@ -52,11 +44,6 @@
     }
   },
   "undo": "Undo",
-  "assignStep": "Assign Items",
-  "@assignStep": {
-    "description": "Step 3 title: who ordered what."
-  },
-  "addPeopleFirst": "Add people to start assigning items.",
   "noItemsFound": "No items were found in the bill.",
   "deletedItem": "Deleted {item}",
   "@deletedItem": {
@@ -143,7 +130,6 @@
       }
     }
   },
-  "everythingCovered": "Everything is covered",
   "notAssignedYet": "{amount} not assigned yet",
   "@notAssignedYet": {
     "placeholders": {
@@ -152,34 +138,6 @@
       }
     }
   },
-  "sharesAddUp": "Everyone's shares add up to {total}",
-  "@sharesAddUp": {
-    "placeholders": {
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "ofTotal": "of {total}",
-  "@ofTotal": {
-    "placeholders": {
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "itemsLeftOfTotal": "{count, plural, =1{1 item left} other{{count} items left}} · of {total}",
-  "@itemsLeftOfTotal": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "resultsStep": "Split Results",
   "shareWithGroup": "Share with the group",
   "ourBill": "Our bill",
   "hideSummary": "Hide Summary",
@@ -208,35 +166,7 @@
     }
   },
   "nothingAssignedBody": "They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.",
-  "selectPeopleCombined": "Select People for Combined Total",
   "done": "Done",
-  "clearAll": "Clear All",
-  "combinedTotal": "Combined total",
-  "combinedTotalValue": "{amount}, {selected} of {total} people selected",
-  "@combinedTotalValue": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "selected": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "selectedOfTotal": "{selected} of {total}",
-  "@selectedOfTotal": {
-    "placeholders": {
-      "selected": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "editItem": "Edit Item",
   "itemDescription": "Item Description",
   "itemDescriptionHint": "Enter item description",
@@ -336,7 +266,6 @@
   "@listSeparator": {
     "description": "Between items in a list."
   },
-  "liveScanTitle": "Scan receipt",
   "liveScanAim": "Point the camera at the receipt's total",
   "liveScanTotal": "Total: {amount}",
   "@liveScanTotal": {
@@ -431,7 +360,6 @@
       }
     }
   },
-  "untappedStayShared": "Untapped items stay shared",
   "pickPeopleHint": "Tap a face, then tap what they had. Everything else is shared.",
   "sharedByEveryone": "Shared by everyone",
   "shared": "Shared",
@@ -448,46 +376,6 @@
     }
   },
   "everyonesShare": "Everyone's share",
-  "eachAmount": "{amount} each",
-  "@eachAmount": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "splitEvenlyBetween": "{count, plural, =1{Just you so far} other{Split evenly between {count}}}",
-  "@splitEvenlyBetween": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "personShare": "{name}'s share",
-  "@personShare": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "togetherNames": "{names} together",
-  "@togetherNames": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "seeAllPeople": "All {count}",
-  "@seeAllPeople": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "addsUpTo": "Adds up to {total}",
   "@addsUpTo": {
     "placeholders": {
