@@ -78,35 +78,27 @@ class SplitResultsSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Icon(
-              remaining == 0 ? Icons.check_circle : Icons.info_outline,
-              size: 18,
-              color: remaining == 0
-                  ? Colors.green.shade700
-                  : Colors.orange.shade800,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                remaining == 0
-                    ? l10n.addsUpTo(
-                        money(controller.effectiveTotals.grandTotal),
-                      )
-                    : l10n.notAssignedYet(money(remaining)),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: remaining == 0
-                      ? Colors.green.shade800
-                      : Colors.orange.shade900,
+        // The shares always add up when everything is assigned, so only
+        // units nobody has yet get a line.
+        if (remaining > 0) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 18, color: Colors.orange.shade800),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.notAssignedYet(money(remaining)),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.orange.shade900,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
         const SizedBox(height: 20),
         SizedBox(
           width: double.infinity,
@@ -125,14 +117,6 @@ class SplitResultsSection extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Center(
-          child: Text(
-            l10n.shareWithGroupHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         ),
       ],

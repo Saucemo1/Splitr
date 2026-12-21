@@ -393,9 +393,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readingHint => 'يستغرق ذلك ثانية أو ثانيتين.';
 
   @override
-  String get yourReceipt => 'فاتورتك';
-
-  @override
   String receiptItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -414,9 +411,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get scanned => 'ممسوحة';
 
   @override
-  String get typedIn => 'مُدخلة يدويًا';
-
-  @override
   String get scanAgain => 'مسح من جديد';
 
   @override
@@ -424,11 +418,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get manualBillEmpty => 'أضف أصناف الفاتورة واحدًا تلو الآخر.';
-
-  @override
-  String stepProgress(int step, int total) {
-    return 'الخطوة $step من $total';
-  }
 
   @override
   String get whosSplitting => 'من سيتقاسم الفاتورة؟';
@@ -494,14 +483,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get everyonesShare => 'حصة كل شخص';
-
-  @override
-  String addsUpTo(String total) {
-    return 'المجموع $total';
-  }
-
-  @override
-  String get shareWithGroupHint => 'يرسل لكل شخص حصته وما طلبه';
 
   @override
   String get share => 'مشاركة';

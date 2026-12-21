@@ -25,17 +25,6 @@ class AddBillSection extends StatelessWidget {
   final ValueChanged<ImageSource> onPickImage;
   final VoidCallback onTypeIn;
 
-  /// How many of the four steps (bill, people, assign, split) are reached.
-  int get _stepsReached {
-    final hasBill = controller.parsedBill != null;
-    // Everything is shared until claimed, so a bill is split as soon as
-    // there's someone to split it with; the last step is sending it.
-    final hasPeople = hasBill && controller.people.length >= 2;
-    final shared =
-        hasPeople && controller.remainingToAssign == 0 && controller.hasShared;
-    return 1 + (hasBill ? 1 : 0) + (hasPeople ? 1 : 0) + (shared ? 1 : 0);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -44,32 +33,25 @@ class AddBillSection extends StatelessWidget {
     final hasBill = state == UploadState.ready && controller.parsedBill != null;
     final reading = state == UploadState.loading;
 
-    final title = hasBill
-        ? l10n.yourReceipt
-        : reading
-        ? l10n.readingTitle
-        : l10n.splitABill;
-    final subtitle = reading
-        ? l10n.readingHint
-        : hasBill
-        ? null
-        : l10n.scanPrompt;
+    // With a bill, the card names itself; only the start and reading
+    // screens have a title.
+    final title = reading ? l10n.readingTitle : l10n.splitABill;
+    final subtitle = reading ? l10n.readingHint : l10n.scanPrompt;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _StepProgress(reached: _stepsReached, total: 4),
-        const SizedBox(height: 22),
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
-        if (subtitle != null) ...[
+        if (!hasBill) ...[
+          const SizedBox(height: 8),
+          Text(title, style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 6),
           Text(
             subtitle,
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
           ),
+          const SizedBox(height: 18),
         ],
-        const SizedBox(height: 18),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           switchInCurve: Curves.easeOut,
@@ -102,41 +84,6 @@ class AddBillSection extends StatelessWidget {
                 ),
         ),
       ],
-    );
-  }
-}
-
-/// A thin bar of four segments, the reached ones filled.
-class _StepProgress extends StatelessWidget {
-  const _StepProgress({required this.reached, required this.total});
-
-  final int reached;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      label: context.l10n.stepProgress(reached, total),
-      child: ExcludeSemantics(
-        child: Row(
-          children: [
-            for (var i = 0; i < total; i++) ...[
-              if (i > 0) const SizedBox(width: 5),
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: i < reached ? colors.primary : colors.outline,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
@@ -697,11 +644,6 @@ class _ReceiptSummary extends StatelessWidget {
                       l10n.receiptItemCount(count),
                       style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      manual ? l10n.typedIn : l10n.scanned,
-                      style: TextStyle(color: colors.onSurfaceVariant),
                     ),
                   ],
                 ),

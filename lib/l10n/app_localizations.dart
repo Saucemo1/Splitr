@@ -731,12 +731,6 @@ abstract class AppLocalizations {
   /// **'This takes a second or two.'**
   String get readingHint;
 
-  /// No description provided for @yourReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'Your receipt'**
-  String get yourReceipt;
-
   /// No description provided for @receiptItemCount.
   ///
   /// In en, this message translates to:
@@ -748,12 +742,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scanned'**
   String get scanned;
-
-  /// No description provided for @typedIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Typed in'**
-  String get typedIn;
 
   /// No description provided for @scanAgain.
   ///
@@ -772,12 +760,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add each item from the receipt.'**
   String get manualBillEmpty;
-
-  /// No description provided for @stepProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'Step {step} of {total}'**
-  String stepProgress(int step, int total);
 
   /// No description provided for @whosSplitting.
   ///
@@ -868,18 +850,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Everyone\'s share'**
   String get everyonesShare;
-
-  /// No description provided for @addsUpTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Adds up to {total}'**
-  String addsUpTo(String total);
-
-  /// No description provided for @shareWithGroupHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Sends each person their share and what they had'**
-  String get shareWithGroupHint;
 
   /// No description provided for @share.
   ///

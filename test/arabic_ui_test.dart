@@ -152,7 +152,6 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('فاتورتك'), findsOneWidget);
     expect(find.text('من سيتقاسم الفاتورة؟'), findsOneWidget);
     expect(find.text('20.70'), findsWidgets);
     expect(

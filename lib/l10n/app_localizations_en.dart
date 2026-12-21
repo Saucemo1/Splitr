@@ -393,9 +393,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingHint => 'This takes a second or two.';
 
   @override
-  String get yourReceipt => 'Your receipt';
-
-  @override
   String receiptItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -410,9 +407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanned => 'Scanned';
 
   @override
-  String get typedIn => 'Typed in';
-
-  @override
   String get scanAgain => 'Scan again';
 
   @override
@@ -420,11 +414,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualBillEmpty => 'Add each item from the receipt.';
-
-  @override
-  String stepProgress(int step, int total) {
-    return 'Step $step of $total';
-  }
 
   @override
   String get whosSplitting => 'Who\'s splitting?';
@@ -487,15 +476,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get everyonesShare => 'Everyone\'s share';
-
-  @override
-  String addsUpTo(String total) {
-    return 'Adds up to $total';
-  }
-
-  @override
-  String get shareWithGroupHint =>
-      'Sends each person their share and what they had';
 
   @override
   String get share => 'Share';

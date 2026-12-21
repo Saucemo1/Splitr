@@ -146,7 +146,11 @@ class PeopleSectionState extends State<PeopleSection> {
         if (!people.any((p) => p.name.toLowerCase() == name.toLowerCase()))
           name,
     ].take(6).toList();
-    final showField = _adding || people.length < 2;
+    // The field only shows while adding (after + Add); recent names are
+    // one tap away without it while the group still needs people.
+    final showField = _adding;
+    final showSuggestions =
+        suggestions.isNotEmpty && (_adding || people.length < 2);
     final canSetHowMany = _c.isEvenSplit && !_adding;
 
     return Column(
@@ -230,28 +234,24 @@ class PeopleSectionState extends State<PeopleSection> {
             onEditingComplete: _submitName,
             onChanged: (_) => _c.clearAddPersonError(),
           ),
-          if (suggestions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final name in suggestions)
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 16),
-                    label: Text(name),
-                    shape: const StadiumBorder(),
-                    side: BorderSide(color: colors.outline),
-                    backgroundColor: colors.surface,
-                    onPressed: () {
-                      // Stay open so several names can be tapped in a row.
-                      setState(() => _adding = true);
-                      _add(name);
-                    },
-                  ),
-              ],
-            ),
-          ],
+        ],
+        if (showSuggestions) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final name in suggestions)
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 16),
+                  label: Text(name),
+                  shape: const StadiumBorder(),
+                  side: BorderSide(color: colors.outline),
+                  backgroundColor: colors.surface,
+                  onPressed: () => _add(name),
+                ),
+            ],
+          ),
         ],
         if (canSetHowMany) ...[
           const SizedBox(height: 4),

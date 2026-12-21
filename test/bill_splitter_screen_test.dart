@@ -56,6 +56,12 @@ void main() {
   String idOf(BillSplitController c, String name) =>
       c.people.firstWhere((p) => p.name == name).id;
 
+  /// The name field only shows after tapping + Add.
+  Future<void> openNameField(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('Add'));
+    await tester.pump();
+  }
+
   testWidgets('before scanning, only the Add Bill step is shown', (
     tester,
   ) async {
@@ -102,9 +108,7 @@ void main() {
       await addItem(tester, 'Falafel', '8.50');
 
       expect(controller.effectiveItems.map((i) => i.description), ['Falafel']);
-      expect(find.text('Your receipt'), findsOneWidget);
       expect(find.text('1 item'), findsOneWidget);
-      expect(find.text('Typed in'), findsOneWidget);
       // A typed-in item shows before anyone is added.
       await tester.scrollUntilVisible(
         find.text('Falafel'),
@@ -139,7 +143,9 @@ void main() {
       tester,
     ) async {
       final controller = await pumpScannedScreen(tester);
-      expect(find.text('Your receipt'), findsOneWidget);
+      // The card names itself: no heading, no "Scanned".
+      expect(find.text('Your receipt'), findsNothing);
+      expect(find.text('Scanned'), findsNothing);
       expect(
         find.text('${controller.effectiveItems.length} items'),
         findsOneWidget,
@@ -169,18 +175,9 @@ void main() {
       expect(find.text('Split a bill'), findsOneWidget);
     });
 
-    testWidgets('the step bar says how far along the bill is', (tester) async {
-      final controller = await pumpScannedScreen(tester);
-      expect(find.bySemanticsLabel('Step 2 of 4'), findsOneWidget);
-      controller.addPerson('Alice');
-      await tester.pump();
-      expect(find.bySemanticsLabel('Step 2 of 4'), findsOneWidget);
-      controller.addPerson('Bob');
-      await tester.pump();
-      expect(find.bySemanticsLabel('Step 3 of 4'), findsOneWidget);
-      controller.markShared();
-      await tester.pump();
-      expect(find.bySemanticsLabel('Step 4 of 4'), findsOneWidget);
+    testWidgets('one page, so no step bar', (tester) async {
+      await pumpScannedScreen(tester);
+      expect(find.bySemanticsLabel(RegExp(r'^Step \d')), findsNothing);
     });
   });
 
@@ -216,7 +213,9 @@ void main() {
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
+    expect(find.byType(TextField), findsNothing);
 
+    await openNameField(tester);
     await tester.enterText(find.byType(TextField), 'Alice');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
@@ -232,11 +231,13 @@ void main() {
     controller.addPerson('Alice');
     await tester.pump();
 
-    // Alice is already in, so only Noor is offered.
+    // Alice is already in, so only Noor is offered, without the field.
     expect(find.widgetWithText(ActionChip, 'Alice'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     await tapVisible(tester, find.widgetWithText(ActionChip, 'Noor'));
     expect(controller.people.map((p) => p.name), ['Alice', 'Noor']);
 
+    await openNameField(tester);
     await tester.enterText(find.byType(TextField), 'Sam');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
@@ -247,6 +248,7 @@ void main() {
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
+    await openNameField(tester);
     for (final name in ['Alice', 'Bob', 'Cara']) {
       await tester.enterText(find.byType(TextField), name);
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -261,6 +263,7 @@ void main() {
     tester,
   ) async {
     await pumpScannedScreen(tester);
+    await openNameField(tester);
 
     for (var i = 0; i < 2; i++) {
       await tester.enterText(find.byType(TextField), 'Alice');
@@ -282,7 +285,8 @@ void main() {
     await tester.pump();
 
     expect(find.text("Everyone's share"), findsOneWidget);
-    expect(find.text('Adds up to 25.00'), findsWidgets);
+    // It always adds up, so no line says so.
+    expect(find.textContaining('Adds up to'), findsNothing);
     final bob = tester.getTopLeft(find.text('17.50').last);
     final alice = tester.getTopLeft(find.text('7.50').last);
     expect(bob.dy, lessThan(alice.dy));

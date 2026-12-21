@@ -10,6 +10,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- The name field shows only after tapping + Add, with the keyboard up; recent names stay one tap away without it.
 - Requires iOS 16 or later.
 - A new first step: one large "Scan receipt" card for the automatic camera, with "From photos" and "Type it in" beside it, and a thin bar showing how far along the bill is. Once there's a bill, a short summary shows its item count and total. A photo being read stays large under a scanning sweep.
 - Swiping an item: the colour behind it has the card's rounded shape and says "Delete" or "Edit", and the phone ticks when letting go will act.
@@ -20,6 +21,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Amounts are plain numbers, with no currency symbol anywhere in the app; the receipt's currency only sets the decimals (3 for dinars, none for yen) and the rounding. Messages shared with the group still say the currency once, on the total ("Our bill: 43.40 SAR").
 
 ### Removed
+- From the bill page: the step bar, the "Your receipt" heading, the "Scanned" / "Typed in" line, the "Adds up to" line (the shares always add up; a warning still shows when units of an item have nobody) and the caption under "Share with the group".
 - AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
 
 ### Fixed
