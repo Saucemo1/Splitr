@@ -363,7 +363,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanPrompt =>
-      'Point the camera at the receipt. We will read every item.';
+      'Point the camera at the receipt. We read every item.';
 
   @override
   String get scanReceipt => 'Scan receipt';

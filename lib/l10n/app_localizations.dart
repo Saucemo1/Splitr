@@ -674,7 +674,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Point the camera at the receipt. We will read every item.'**
+  /// **'Point the camera at the receipt. We read every item.'**
   String get scanPrompt;
 
   /// No description provided for @scanReceipt.

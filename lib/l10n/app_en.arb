@@ -288,7 +288,7 @@
   "editAction": "Edit",
   "deleteAction": "Delete",
   "splitABill": "Split a bill",
-  "scanPrompt": "Point the camera at the receipt. We will read every item.",
+  "scanPrompt": "Point the camera at the receipt. We read every item.",
   "scanReceipt": "Scan receipt",
   "scanReceiptHint": "Hold it up, it finishes by itself",
   "fromPhotos": "From photos",
