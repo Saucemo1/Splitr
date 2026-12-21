@@ -33,8 +33,6 @@ ParsedBill arabicBill() => ParsedBill(
 );
 
 void main() {
-  tearDown(() => BillProcessor.arabicStyle = false);
-
   group('app language', () {
     AppLanguage language({String device = 'en'}) =>
         AppLanguage(deviceLanguage: () => device);
@@ -95,27 +93,17 @@ void main() {
       expect(ar.itemsLeftOfTotal(100, 'X'), 'بقي 100 صنف · من أصل X');
     });
 
-    test('amounts are written the Arabic way, with digits 0-9', () {
-      BillProcessor.arabicStyle = true;
-      expect(BillProcessor.formatCurrency(1234.5, 'SAR'), '1,234.50 ر.س');
-      expect(BillProcessor.formatCurrency(1.25, 'KWD'), '1.250 د.ك');
-      expect(BillProcessor.formatCurrency(14.5, 'USD'), '\$14.50');
-    });
-
-    test('labels name Arab currencies in Arabic', () {
-      expect(BillProcessor.currencyLabel('SAR'), 'SAR');
-      BillProcessor.arabicStyle = true;
-      expect(BillProcessor.currencyLabel('SAR'), 'ر.س');
-      expect(BillProcessor.currencyLabel('USD'), 'USD');
-    });
-
-    test('English keeps its format; dinars get three decimals', () {
-      expect(BillProcessor.formatCurrency(55.5, 'SAR'), 'SAR55.50');
-      expect(BillProcessor.formatCurrency(1.255, 'KWD'), 'KWD1.255');
+    test('amounts are plain numbers; the currency sets the decimals', () {
+      expect(BillProcessor.formatCurrency(1234.5, 'SAR'), '1,234.50');
+      expect(BillProcessor.formatCurrency(14.5, 'USD'), '14.50');
+      expect(BillProcessor.formatCurrency(1.25, 'KWD'), '1.250');
+      expect(BillProcessor.formatCurrency(1200, 'JPY'), '1,200');
+      expect(BillProcessor.formatCurrency(125430.5, 'EGP'), '125,430.50');
+      expect(BillProcessor.formatCurrency(-0.001, 'USD'), '0.00');
+      expect(BillProcessor.formatWithCode(43.4, 'sar'), '43.40 SAR');
     });
 
     test('the group message is written in Arabic', () async {
-      BillProcessor.arabicStyle = true;
       final c = BillSplitController(scanner: (_) async => arabicBill());
       final dir = await Directory.systemTemp.createTemp('splitr_ar');
       await c.scan(File('${dir.path}/r.jpg')..writeAsBytesSync(Uint8List(3)));
@@ -130,8 +118,8 @@ void main() {
         notAssigned: c.remainingToAssign,
         l10n: ar,
       );
-      expect(text, startsWith('🧾 المبلغ الإجمالي: 20.70 ر.س'));
-      expect(text, contains('• سارة: 10.35 ر.س'));
+      expect(text, startsWith('🧾 المبلغ الإجمالي: 20.70 SAR'));
+      expect(text, contains('• سارة: 10.35'));
       expect(text, contains('2× شاي، فلافل'));
       expect(text, endsWith('تم التقسيم باستخدام تطبيق Splitr'));
     });
@@ -163,17 +151,19 @@ void main() {
     await tester.pump();
 
     expect(find.text('فاتورتك'), findsOneWidget);
-    expect(find.text('إضافة الأشخاص'), findsOneWidget);
-    expect(find.text('20.70 ر.س'), findsWidgets);
+    expect(find.text('من سيتقاسم الفاتورة؟'), findsOneWidget);
+    expect(find.text('20.70'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.text('إضافة الأشخاص'))),
+      Directionality.of(tester.element(find.text('من سيتقاسم الفاتورة؟'))),
       TextDirection.rtl,
     );
+    // The group starts with "Me", named in the receipt's language.
+    expect(controller.people.map((p) => p.name), ['أنا']);
 
     controller.addPerson('سارة');
     await tester.pump();
-    expect(find.text('20.70 ر.س لم تُوزَّع بعد'), findsOneWidget);
-    expect(find.text('بقي صنفان · من أصل 20.70 ر.س'), findsOneWidget);
+    // Each face shows its share as a plain number.
+    expect(find.text('10.35'), findsWidgets);
 
     // The toggle stays in the same corner in both languages.
     final arabicToggle = tester.getRect(find.text('English'));
@@ -186,10 +176,10 @@ void main() {
       tester.getRect(find.text('العربية')).right,
       moreOrLessEquals(englishToggle.right),
     );
-    expect(find.text('Add People'), findsOneWidget);
-    expect(find.text('SAR20.70 not assigned yet'), findsOneWidget);
+    expect(find.text("Who's splitting?"), findsOneWidget);
+    expect(find.text('10.35'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.text('Add People'))),
+      Directionality.of(tester.element(find.text("Who's splitting?"))),
       TextDirection.ltr,
     );
   });

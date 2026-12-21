@@ -297,9 +297,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String unitPrice(String currency) {
-    return 'Unit Price ($currency)';
-  }
+  String get unitPrice => 'Unit price';
 
   @override
   String get unitPriceHint => 'Enter unit price';
@@ -488,4 +486,126 @@ class AppLocalizationsEn extends AppLocalizations {
   String stepProgress(int step, int total) {
     return 'Step $step of $total';
   }
+
+  @override
+  String get whosSplitting => 'Who\'s splitting?';
+
+  @override
+  String get me => 'Me';
+
+  @override
+  String get addPersonButton => 'Add';
+
+  @override
+  String peopleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setHowMany => 'Splitting evenly? Skip names, just set how many';
+
+  @override
+  String get howMany => 'How many people?';
+
+  @override
+  String personNumber(int number) {
+    return 'Person $number';
+  }
+
+  @override
+  String tapWhatOneHad(String name) {
+    return 'Tap what $name had';
+  }
+
+  @override
+  String tapWhatSomeShared(String names) {
+    return 'Tap what $names shared';
+  }
+
+  @override
+  String get untappedStayShared => 'Untapped items stay shared';
+
+  @override
+  String get pickPeopleHint =>
+      'Tap a face, then tap what they had. Everything else is shared.';
+
+  @override
+  String get sharedByEveryone => 'Shared by everyone';
+
+  @override
+  String get shared => 'Shared';
+
+  @override
+  String get whoHadIt => 'Who had it';
+
+  @override
+  String itemNames(String item, String names) {
+    return '$item: $names';
+  }
+
+  @override
+  String get everyonesShare => 'Everyone\'s share';
+
+  @override
+  String eachAmount(String amount) {
+    return '$amount each';
+  }
+
+  @override
+  String splitEvenlyBetween(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Split evenly between $count',
+      one: 'Just you so far',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personShare(String name) {
+    return '$name\'s share';
+  }
+
+  @override
+  String togetherNames(String names) {
+    return '$names together';
+  }
+
+  @override
+  String seeAllPeople(int count) {
+    return 'All $count';
+  }
+
+  @override
+  String addsUpTo(String total) {
+    return 'Adds up to $total';
+  }
+
+  @override
+  String get shareWithGroupHint =>
+      'Sends each person their share and what they had';
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String tapAgainToFinish(String names) {
+    return 'tap $names again to finish';
+  }
+
+  @override
+  String get viewReceiptPhoto => 'View receipt photo';
 }

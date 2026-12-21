@@ -108,25 +108,44 @@ void main() {
         ..addPerson('Alice')
         ..addPerson('Bob');
 
+      // The beer, unclaimed, stays shared: 7.50 each.
       c.tapPerson('burger', idOf(c, 'Alice'));
-      expect(owed(c, 'Alice'), 10);
-      expect(owed(c, 'Bob'), 0);
+      expect(owed(c, 'Alice'), 17.5);
+      expect(owed(c, 'Bob'), 7.5);
 
-      c.tapPerson('burger', idOf(c, 'Alice'));
-      expect(owed(c, 'Alice'), 0);
+      c.tapPerson('burger', idOf(c, 'Alice')); // Back to shared.
+      expect(owed(c, 'Alice'), 12.5);
+      expect(c.isShared('burger'), isTrue);
     });
 
-    test('select all shares an item equally', () async {
+    test('an item nobody claimed is shared by everyone', () async {
       final c = await scannedController();
       c
         ..addPerson('Alice')
         ..addPerson('Bob');
-      c.selectAll('burger');
-      expect(owed(c, 'Alice'), 5);
-      expect(owed(c, 'Bob'), 5);
+      expect(c.isEvenSplit, isTrue);
+      expect(owed(c, 'Alice'), 12.5);
+      expect(owed(c, 'Bob'), 12.5);
 
-      c.clearAssignment('burger');
-      expect(owed(c, 'Alice'), 0);
+      c.tapPerson('burger', idOf(c, 'Bob'));
+      expect(c.isEvenSplit, isFalse);
+      c.selectAll('burger'); // Shared again.
+      expect(c.isShared('burger'), isTrue);
+      expect(owed(c, 'Alice'), 12.5);
+    });
+
+    test('claiming everyone is the same as shared', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob');
+      c.tapPerson('burger', idOf(c, 'Alice'));
+      c.tapPerson('burger', idOf(c, 'Bob'));
+      expect(c.isShared('burger'), isTrue);
+      // So someone added later shares it too.
+      c.addPerson('Cara');
+      expect(c.claimersOf('burger'), isEmpty);
+      expect(owed(c, 'Cara'), closeTo(25 / 3, 0.01));
     });
 
     test(
@@ -142,8 +161,9 @@ void main() {
         expect(c.isInUnitMode('beer'), isTrue);
         expect(c.unitsFor('beer', idOf(c, 'Alice')), 2);
         expect(c.unitsFor('beer', idOf(c, 'Bob')), 1);
-        expect(owed(c, 'Alice'), 10);
-        expect(owed(c, 'Bob'), 5);
+        // Burger, unclaimed, is shared: 5 each.
+        expect(owed(c, 'Alice'), 15);
+        expect(owed(c, 'Bob'), 10);
       },
     );
 
@@ -173,13 +193,12 @@ void main() {
     test('a deleted item disappears from the list and the totals', () async {
       final c = await scannedController();
       c.addPerson('Alice');
-      c.selectAll('burger');
 
       c.deleteItem('burger');
 
       expect(c.effectiveItems.map((i) => i.id), ['beer']);
       expect(c.effectiveTotals.grandTotal, 15);
-      expect(owed(c, 'Alice'), 0);
+      expect(owed(c, 'Alice'), 15);
     });
 
     test('lowering the quantity below assigned units drops them', () async {
@@ -253,18 +272,12 @@ void main() {
   });
 
   group('left to assign', () {
-    test('counts what nobody has been given yet', () async {
+    test('nothing is left once anyone is added: all is shared', () async {
       final c = await scannedController();
-      c.addPerson('Alice');
       expect(c.unassignedItemCount, 2);
       expect(c.remainingToAssign, 25);
 
-      c.selectAll('burger');
-      expect(c.unassignedItemCount, 1);
-      expect(c.remainingToAssign, 15);
-      expect(c.isUnassigned('beer'), isTrue);
-
-      c.selectAll('beer');
+      c.addPerson('Alice');
       expect(c.unassignedItemCount, 0);
       expect(c.remainingToAssign, 0);
     });
@@ -324,18 +337,130 @@ void main() {
       final c = await scannedController();
       c.addPerson('Alice');
       c.addPerson('Bob');
-      c.selectAll('burger');
+      c.addPerson('Cara');
+      // Units of beer left over stay unpaid until given out.
+      c.setUnits('beer', idOf(c, 'Cara'), 1);
       final text = buildGroupShareText(
         splits: c.splitCalculations,
         currency: 'USD',
         billTotal: c.effectiveTotals.grandTotal,
         notAssigned: c.remainingToAssign,
       );
-      expect(text, contains('Our bill: \$25.00'));
-      expect(text, contains('Alice: \$5.00'));
-      expect(text, contains('Bob: \$5.00'));
+      expect(text, contains('Our bill: 25.00 USD'));
+      expect(text, contains('Alice: 3.34'));
+      expect(text, contains('Cara: 8.33'));
+      // Cara had 1 of the 3 beers.
+      expect(text, contains('   Beer, Burger'));
+      expect(text, isNot(contains('3× Beer')));
       expect(text, contains('Burger'));
-      expect(text, contains('Not assigned yet: \$15.00'));
+      expect(text, contains('Not assigned yet: 10.00'));
+    });
+  });
+
+  group('claiming by person', () {
+    test('pick people, then tap what they had; tap again to undo', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob')
+        ..addPerson('Cara');
+      expect(c.claim('burger'), isFalse); // Nobody picked.
+
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.toggleSelected(idOf(c, 'Bob'));
+      expect(c.selectedPeople.map((p) => p.name), ['Alice', 'Bob']);
+      expect(c.claim('burger'), isTrue);
+      expect(c.claimersOf('burger').map((p) => p.name), ['Alice', 'Bob']);
+      expect(owed(c, 'Alice'), 10); // 5 burger + 5 beer.
+      expect(owed(c, 'Cara'), 5);
+
+      c.claim('burger'); // Both have it: unclaims.
+      expect(c.isShared('burger'), isTrue);
+    });
+
+    test('a tap adds the picked person to the others who had it', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob')
+        ..addPerson('Cara');
+      c.tapPerson('burger', idOf(c, 'Alice'));
+      c.toggleSelected(idOf(c, 'Bob'));
+      c.claim('burger');
+      expect(c.claimersOf('burger').map((p) => p.name), ['Alice', 'Bob']);
+    });
+
+    test('claiming an item split by units replaces the units', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob')
+        ..addPerson('Cara');
+      c.setUnits('beer', idOf(c, 'Alice'), 1);
+      c.toggleSelected(idOf(c, 'Bob'));
+      c.claim('beer');
+      expect(c.isInUnitMode('beer'), isFalse);
+      expect(c.claimersOf('beer').map((p) => p.name), ['Bob']);
+    });
+
+    test('removing a person unpicks them', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob');
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.removePerson(idOf(c, 'Alice'));
+      expect(c.selectedPeople, isEmpty);
+    });
+
+    test('shares always add up to the total, largest first', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob')
+        ..addPerson('Cara');
+      c.tapPerson('burger', idOf(c, 'Cara'));
+      final shares = c.splitsLargestFirst;
+      expect(shares.first.personName, 'Cara');
+      final sum = shares.fold<double>(0, (s, x) => s + x.totalOwed);
+      expect(sum, closeTo(25, 0.001));
+    });
+  });
+
+  group('people', () {
+    test('Me is added only to an empty group', () async {
+      final c = await scannedController();
+      c.addMeIfEmpty('Me');
+      c.addMeIfEmpty('Me');
+      expect(c.people.map((p) => p.name), ['Me']);
+    });
+
+    test('headcount adds and removes numbered people only', () async {
+      final c = await scannedController();
+      c.addPerson('Alice');
+      c.setHeadcount(4, (n) => 'Person $n');
+      expect(c.people.map((p) => p.name), [
+        'Alice',
+        'Person 2',
+        'Person 3',
+        'Person 4',
+      ]);
+      expect(owed(c, 'Person 3'), 6.25);
+
+      c.setHeadcount(2, (n) => 'Person $n');
+      expect(c.people.map((p) => p.name), ['Alice', 'Person 2']);
+      c.setHeadcount(1, (n) => 'Person $n');
+      expect(c.people.map((p) => p.name), ['Alice']);
+    });
+
+    test('renaming checks for a taken name', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob');
+      expect(c.renamePerson(idOf(c, 'Bob'), 'alice'), isFalse);
+      expect(c.renamePerson(idOf(c, 'Bob'), 'Bea'), isTrue);
+      expect(c.people.map((p) => p.name), ['Alice', 'Bea']);
     });
   });
 }

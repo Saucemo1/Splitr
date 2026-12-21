@@ -6,7 +6,6 @@ import 'l10n/l10n.dart';
 import 'screens/bill_splitter_screen.dart';
 import 'services/app_language.dart';
 import 'services/app_scanner.dart';
-import 'services/bill_processor.dart';
 import 'services/firebase_setup.dart';
 import 'theme/app_theme.dart';
 
@@ -122,8 +121,6 @@ class _BillSplitterAppState extends State<BillSplitterApp>
       child: ListenableBuilder(
         listenable: _language,
         builder: (context, _) {
-          // Amounts are written the Arabic way (14.50 ر.س) in Arabic.
-          BillProcessor.arabicStyle = _language.isArabic;
           return _buildApp();
         },
       ),

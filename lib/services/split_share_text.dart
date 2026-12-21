@@ -24,7 +24,9 @@ String buildShareText(
   buffer.writeln();
 
   // Total amount
-  buffer.writeln(l.shareTotalAmount(money(split.totalOwed)));
+  buffer.writeln(
+    l.shareTotalAmount(BillProcessor.formatWithCode(split.totalOwed, currency)),
+  );
   buffer.writeln();
 
   // Assigned Items
@@ -32,7 +34,8 @@ String buildShareText(
     buffer.writeln(l.shareAssignedItems);
     for (final item in breakdown.items) {
       buffer.writeln(
-        '• ${item.description} (${l.quantitySuffix(item.quantity)}) - '
+        '• ${item.description} '
+        '(${l.quantitySuffix(item.assignedQuantity ?? item.quantity)}) - '
         '${money(item.totalPrice)}',
       );
     }
@@ -102,15 +105,17 @@ String buildGroupShareText({
   final l = l10n ?? _english;
   String money(double amount) => BillProcessor.formatCurrency(amount, currency);
   final buffer = StringBuffer()
-    ..writeln(l.groupOurBill(money(billTotal)))
+    ..writeln(l.groupOurBill(BillProcessor.formatWithCode(billTotal, currency)))
     ..writeln();
 
   for (final split in splits) {
     final items = [
       for (final item in split.breakdown.items)
-        item.quantity > 1
-            ? '${item.quantity}× ${item.description}'
-            : item.description,
+        // Units given to this person, or the whole item they share.
+        if ((item.assignedQuantity ?? item.quantity) > 1)
+          '${item.assignedQuantity ?? item.quantity}× ${item.description}'
+        else
+          item.description,
     ];
     buffer.writeln('• ${split.personName}: ${money(split.totalOwed)}');
     if (items.isNotEmpty) buffer.writeln('   ${items.join(l.listSeparator)}');

@@ -258,7 +258,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get selectPeopleCombined => 'اختر الأشخاص للحساب المشترك';
 
   @override
-  String get done => 'حفظ';
+  String get done => 'تم';
 
   @override
   String get clearAll => 'مسح الكل';
@@ -297,9 +297,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String unitPrice(String currency) {
-    return 'سعر الواحدة ($currency)';
-  }
+  String get unitPrice => 'سعر الواحدة';
 
   @override
   String get unitPriceHint => 'اكتب سعر الواحدة';
@@ -495,4 +493,131 @@ class AppLocalizationsAr extends AppLocalizations {
   String stepProgress(int step, int total) {
     return 'الخطوة $step من $total';
   }
+
+  @override
+  String get whosSplitting => 'من سيتقاسم الفاتورة؟';
+
+  @override
+  String get me => 'أنا';
+
+  @override
+  String get addPersonButton => 'إضافة';
+
+  @override
+  String peopleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شخص',
+      many: '$count شخصًا',
+      few: '$count أشخاص',
+      two: 'شخصان',
+      one: 'شخص واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setHowMany => 'تقسيم بالتساوي؟ حدّد العدد فقط دون أسماء';
+
+  @override
+  String get howMany => 'كم عدد الأشخاص؟';
+
+  @override
+  String personNumber(int number) {
+    return 'شخص $number';
+  }
+
+  @override
+  String tapWhatOneHad(String name) {
+    return 'اضغط على ما طلبه $name';
+  }
+
+  @override
+  String tapWhatSomeShared(String names) {
+    return 'اضغط على ما تشاركه $names';
+  }
+
+  @override
+  String get untappedStayShared => 'الأصناف التي لا تضغط عليها تبقى مشتركة';
+
+  @override
+  String get pickPeopleHint =>
+      'اضغط على شخص، ثم على ما طلبه. الباقي مشترك بين الجميع.';
+
+  @override
+  String get sharedByEveryone => 'مشترك بين الجميع';
+
+  @override
+  String get shared => 'مشترك';
+
+  @override
+  String get whoHadIt => 'من طلبه';
+
+  @override
+  String itemNames(String item, String names) {
+    return '$item: $names';
+  }
+
+  @override
+  String get everyonesShare => 'حصة كل شخص';
+
+  @override
+  String eachAmount(String amount) {
+    return '$amount لكل شخص';
+  }
+
+  @override
+  String splitEvenlyBetween(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'مقسّمة بالتساوي على $count شخص',
+      many: 'مقسّمة بالتساوي على $count شخصًا',
+      few: 'مقسّمة بالتساوي على $count أشخاص',
+      two: 'مقسّمة بالتساوي على شخصين',
+      one: 'أنت فقط حتى الآن',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personShare(String name) {
+    return 'حصة $name';
+  }
+
+  @override
+  String togetherNames(String names) {
+    return '$names معًا';
+  }
+
+  @override
+  String seeAllPeople(int count) {
+    return 'الكل ($count)';
+  }
+
+  @override
+  String addsUpTo(String total) {
+    return 'المجموع $total';
+  }
+
+  @override
+  String get shareWithGroupHint => 'يرسل لكل شخص حصته وما طلبه';
+
+  @override
+  String get share => 'مشاركة';
+
+  @override
+  String get rename => 'تغيير الاسم';
+
+  @override
+  String get remove => 'إزالة';
+
+  @override
+  String tapAgainToFinish(String names) {
+    return 'اضغط على $names مرة أخرى للإنهاء';
+  }
+
+  @override
+  String get viewReceiptPhoto => 'عرض صورة الفاتورة';
 }

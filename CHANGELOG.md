@@ -5,6 +5,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- Tap the receipt photo to see it full screen: pinch or double-tap to zoom, swipe down to close.
 - Type a bill in item by item, and add an item a scan missed ("Add item" under the items).
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
@@ -12,8 +13,14 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Requires iOS 16 or later.
 - A new first step: one large "Scan receipt" card for the automatic camera, with "From photos" and "Type it in" beside it, and a thin bar showing how far along the bill is. Once there's a bill, a short summary shows its item count and total. A photo being read stays large under a scanning sweep.
 - Swiping an item: the colour behind it has the card's rounded shape and says "Delete" or "Edit", and the phone ticks when letting go will act.
+- After a scan, one page instead of numbered steps. The items show at once, and every item is shared by everyone until someone claims it, so the split always adds up to the receipt (items split by units still flag units nobody has).
+- "Who's splitting?" starts with "Me" and holds any size of group in a sideways strip of faces; faces get two letters when first letters clash. Names stay up for the next one, names from earlier bills are one tap away (kept on the phone), and an even split can skip names and just set how many people there are.
+- Assign by person: pick one or more faces, then tap what they had; tap again to undo. An item shows who had it (three faces, then "+N"); tapping it with nobody picked, or tapping its faces, opens it with every name and per-person choices, including splitting by units.
+- Each face shows what that person pays. Once the faces scroll away they pin under the title as a slim bar, so you can switch who you're assigning for anywhere on the page; tap a picked face again to finish (no Done button). A line under the faces shows only while picking, or when units of an item have nobody. Long amounts widen their face instead of being cut off. Everyone's share is listed largest first, with what each person had and one "Share with the group" button at the end.
+- Amounts are plain numbers, with no currency symbol anywhere in the app; the receipt's currency only sets the decimals (3 for dinars, none for yen) and the rounding. Messages shared with the group still say the currency once, on the total ("Our bill: 43.40 SAR").
 
 ### Fixed
+- The group share text said "3× Beer" for someone given 1 of 3 beers; it now says how many units each person had.
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.
 - On receipts with total, price and quantity columns, an item whose total was misread, or whose name sat slightly below its prices on a tilted photo, was dropped; prices and quantities no longer end up in item names, and a missing quantity is worked out from the price.
 - An 8 that the scan read as a 0 (or a 0 read as an 8) in a price, the subtotal or the total is now corrected when the receipt's own sums show which amount it is.
