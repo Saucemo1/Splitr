@@ -559,6 +559,63 @@ void main() {
     expect(find.text('8.34'), findsWidgets);
   });
 
+  testWidgets('the parts of an item that were edited turn orange', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+
+    expect(colorOf('Beer'), isNot(Colors.orange));
+    expect(colorOf('15.00'), isNot(Colors.orange));
+
+    // A new name: only the name changes colour.
+    controller.editItem(
+      'beer',
+      BillItem(
+        id: 'beer',
+        description: 'Lager',
+        quantity: 3,
+        unitPrice: 5,
+        totalPrice: 15,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(colorOf('Lager'), Colors.orange);
+    expect(colorOf('3 x 5.00'), isNot(Colors.orange));
+    expect(colorOf('15.00'), isNot(Colors.orange));
+
+    // A new price each: the price line and the total too.
+    controller.editItem(
+      'beer',
+      BillItem(
+        id: 'beer',
+        description: 'Lager',
+        quantity: 3,
+        unitPrice: 6,
+        totalPrice: 18,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(colorOf('3 x 6.00'), Colors.orange);
+    expect(colorOf('18.00'), Colors.orange);
+
+    // Put back as it was read: nothing is orange any more.
+    controller.editItem(
+      'beer',
+      BillItem(
+        id: 'beer',
+        description: 'Beer',
+        quantity: 3,
+        unitPrice: 5,
+        totalPrice: 15,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(colorOf('Beer'), isNot(Colors.orange));
+    expect(colorOf('15.00'), isNot(Colors.orange));
+  });
+
   group('sliding an item', () {
     late List<String> haptics;
 

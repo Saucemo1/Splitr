@@ -12,6 +12,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ### Changed
 - Sliding an item toward the start of the line now shows Edit and Delete side by side at its end, like Mail. They pull out of the card like a liquid drop, split apart and settle as two card-style buttons, Edit in orange and Delete in red. The slide stops once both show, and nothing happens until one is tapped; a long swipe no longer deletes. In Arabic the slide goes the other way and Delete stays the outer button.
 - Item cards sit closer together, and the "Items" title above them is gone.
+- Fixed: editing an item now turns the parts you changed orange again (its name, its quantity and price line, and its total). It never did after the screen was split into parts.
 - The item sheet puts quantity and price side by side, shows the line total as you type, and points out each problem under its own field instead of one message for all.
 - A price can use a comma as the decimal mark ("5,50"), as comma-decimal keyboards type it.
 - Quantity is 1–999 and a price up to 9 digits before the decimal; letters, minus signs, "NaN" or "1e9" can't be typed or pasted in.
