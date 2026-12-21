@@ -105,7 +105,6 @@ class _SwipeActionsState extends State<SwipeActions>
     } else if (_wasOpen && value < SwipeActions.openWidth - 24) {
       _wasOpen = false;
     }
-    setState(() {});
   }
 
   void _otherOpened() {
@@ -174,6 +173,16 @@ class _SwipeActionsState extends State<SwipeActions>
 
   @override
   Widget build(BuildContext context) {
+    // The card itself is built once and kept as a drawn layer, so sliding
+    // only moves it; just the liquid and the buttons are rebuilt each frame.
+    final card = RepaintBoundary(child: widget.child);
+    return AnimatedBuilder(
+      animation: _reveal,
+      builder: (context, _) => _frame(context, card),
+    );
+  }
+
+  Widget _frame(BuildContext context, Widget card) {
     final reveal = math.max(0.0, _reveal.value);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final colors = Theme.of(context).colorScheme;
@@ -214,7 +223,7 @@ class _SwipeActionsState extends State<SwipeActions>
               onHorizontalDragCancel: () => _settle(0),
               child: Stack(
                 children: [
-                  widget.child,
+                  card,
                   // While open, a tap on the card only closes it.
                   if (_pulled > 0 || shown)
                     Positioned.fill(
@@ -411,46 +420,42 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: shown,
-      child: Semantics(
-        button: true,
-        label: label,
-        excludeSemantics: true,
-        child: Material(
-          color: surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SwipeActions.radius),
-            side: BorderSide(color: outline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: shown > 0.8 ? onTap : null,
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Transform.scale(
-                      scale: 0.6 + 0.4 * shown,
-                      child: Icon(icon, color: color, size: 21),
+    // Faded through their colours rather than an extra layer each.
+    Color faded(Color c, double t) => c.withValues(alpha: c.a * t);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: faded(surface, shown),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SwipeActions.radius),
+          side: BorderSide(color: faded(outline, shown)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: shown > 0.8 ? onTap : null,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Transform.scale(
+                    scale: 0.6 + 0.4 * shown,
+                    child: Icon(icon, color: faded(color, shown), size: 21),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: faded(color, words),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 3),
-                    Opacity(
-                      opacity: words,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -520,39 +525,39 @@ class _LiquidPainter extends CustomPainter {
       if (l.pillWidth > 0) (pill(l.editCentre), fill),
     ];
 
-    final bounds = (Offset.zero & size).inflate(40);
+    final edge = x(l.reveal);
     if (seam) {
       // A sliver over the card's end border, filled with the neck's cross
       // section taken a few points outside the card, where only the neck is.
-      final edge = x(l.reveal);
+      final shift = rtl ? 2.0 : -2.0;
       canvas.save();
       canvas.clipRect(Rect.fromLTRB(edge - 1.2, 0, edge + 1.2, size.height));
-      canvas.translate(rtl ? 2 : -2, 0);
-      canvas.saveLayer(
-        bounds,
-        Paint()..color = Color.fromRGBO(0, 0, 0, opacity),
+      canvas.translate(shift, 0);
+      // Only what's within the blur's reach of the sliver.
+      final near = Rect.fromLTRB(
+        edge - shift - 24,
+        -20,
+        edge - shift + 24,
+        size.height + 20,
       );
-      _goo(canvas, bounds, [for (final s in shapes) (s.$1, cardColor)]);
-      canvas.restore();
+      _goo(canvas, near, [for (final s in shapes) (s.$1, cardColor)]);
       canvas.restore();
       return;
     }
-    canvas.saveLayer(bounds, Paint()..color = Color.fromRGBO(0, 0, 0, opacity));
+    // Only the strip the liquid can reach: the uncovered end of the line
+    // and the copy of the card's end, plus room for the blur.
+    final strip = rtl
+        ? Rect.fromLTRB(-20, -20, edge + 110, size.height + 20)
+        : Rect.fromLTRB(edge - 110, -20, size.width + 20, size.height + 20);
     // The border: the same liquid one point larger, in the outline colour.
-    _goo(canvas, bounds, [for (final s in shapes) (s.$1.inflate(1), outline)]);
-    _goo(canvas, bounds, shapes);
-    canvas.restore();
+    _goo(canvas, strip, [for (final s in shapes) (s.$1.inflate(1), outline)]);
+    _goo(canvas, strip, shapes);
   }
 
+  /// One layer: what's drawn in it is blurred, cut back to a sharp edge and
+  /// faded, all by a single filter when the layer is put down.
   void _goo(Canvas canvas, Rect bounds, List<(Rect, Color)> shapes) {
-    canvas.saveLayer(
-      bounds,
-      Paint()..colorFilter = const ColorFilter.matrix(_threshold),
-    );
-    canvas.saveLayer(
-      bounds,
-      Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: _blur, sigmaY: _blur),
-    );
+    canvas.saveLayer(bounds, Paint()..imageFilter = _filter);
     for (final (rect, color) in shapes) {
       final r = math.min(SwipeActions.radius, rect.shortestSide / 2);
       canvas.drawRRect(
@@ -561,8 +566,25 @@ class _LiquidPainter extends CustomPainter {
       );
     }
     canvas.restore();
-    canvas.restore();
   }
+
+  late final ui.ImageFilter _filter = ui.ImageFilter.compose(
+    outer: ColorFilter.matrix(<double>[
+      1, 0, 0, 0, 0, //
+      0, 1, 0, 0, 0, //
+      0, 0, 1, 0, 0, //
+      0, 0, 0, opacity, 0,
+    ]),
+    inner: ui.ImageFilter.compose(
+      outer: const ColorFilter.matrix(_threshold),
+      // Outside the layer counts as empty, so its tight edges don't smear.
+      inner: ui.ImageFilter.blur(
+        sigmaX: _blur,
+        sigmaY: _blur,
+        tileMode: TileMode.decal,
+      ),
+    ),
+  );
 
   @override
   bool shouldRepaint(_LiquidPainter old) =>
