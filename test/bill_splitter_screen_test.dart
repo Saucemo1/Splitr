@@ -559,25 +559,7 @@ void main() {
     expect(find.text('8.34'), findsWidgets);
   });
 
-  testWidgets('swiping an item away offers Undo, which brings it back', (
-    tester,
-  ) async {
-    final controller = await pumpScannedScreen(tester);
-    controller.addPerson('Alice');
-    await tester.pump();
-
-    await tester.ensureVisible(find.text('Burger'));
-    await tester.drag(find.text('Burger'), const Offset(600, 0));
-    await tester.pumpAndSettle();
-    expect(controller.effectiveItems.map((i) => i.id), ['beer']);
-    expect(find.text('Deleted Burger'), findsOneWidget);
-
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
-  });
-
-  group('swiping an item', () {
+  group('sliding an item', () {
     late List<String> haptics;
 
     setUp(() {
@@ -596,72 +578,77 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null);
     });
 
-    Future<TestGesture> startSwipe(WidgetTester tester) async {
+    Future<BillSplitController> pumpWithAlice(WidgetTester tester) async {
       final controller = await pumpScannedScreen(tester);
       controller.addPerson('Alice');
       await tester.pump();
       await tester.ensureVisible(find.text('Burger'));
       await tester.pumpAndSettle();
-      return tester.startGesture(tester.getCenter(find.text('Burger')));
+      return controller;
     }
 
-    /// Moves like a finger: in small steps, a frame each.
-    Future<void> slide(WidgetTester tester, TestGesture g, double dx) async {
-      final steps = (dx.abs() / 10).ceil();
-      for (var i = 0; i < steps; i++) {
-        await g.moveBy(Offset(dx / steps, 0));
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-    }
-
-    testWidgets('says what letting go will do, and ticks when it will', (
-      tester,
-    ) async {
-      final gesture = await startSwipe(tester);
-      await slide(tester, gesture, 60);
-      expect(find.text('Delete'), findsOneWidget);
-      expect(haptics, isEmpty); // Not far enough yet.
-
-      await slide(tester, gesture, 300);
-      expect(haptics, ['HapticFeedbackType.selectionClick']);
-
-      await slide(tester, gesture, -320); // Pulled back.
-      expect(haptics, hasLength(2));
-
-      await gesture.up();
+    testWidgets('shows Edit and Delete; Delete offers Undo', (tester) async {
+      final controller = await pumpWithAlice(tester);
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Burger'), findsOneWidget); // Nothing happened.
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(controller.effectiveItems, hasLength(2)); // Nothing yet.
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(controller.effectiveItems.map((i) => i.id), ['beer']);
+      expect(find.text('Deleted Burger'), findsOneWidget);
+      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
     });
 
-    testWidgets('deleting taps firmly; editing opens the sheet', (
+    testWidgets('a long slide never deletes: it stops at the buttons', (
       tester,
     ) async {
-      final gesture = await startSwipe(tester);
-      await slide(tester, gesture, 400);
-      await gesture.up();
+      final controller = await pumpWithAlice(tester);
+      final before = tester.getTopLeft(find.text('Burger')).dx;
+      await tester.drag(find.text('Burger'), const Offset(-600, 0));
       await tester.pumpAndSettle();
-      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
-      expect(find.text('Deleted Burger'), findsOneWidget);
+      expect(controller.effectiveItems, hasLength(2));
+      final moved = before - tester.getTopLeft(find.text('Burger')).dx;
+      expect(moved, closeTo(146, 1));
+      expect(
+        haptics.where((h) => h == 'HapticFeedbackType.selectionClick'),
+        hasLength(1),
+      );
+    });
 
-      haptics.clear();
-      await tester.ensureVisible(find.text('Beer'));
+    testWidgets('Edit opens the sheet; tapping the card closes it', (
+      tester,
+    ) async {
+      await pumpWithAlice(tester);
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
       await tester.pumpAndSettle();
-      await tester.drag(find.text('Beer'), const Offset(-300, 0));
+      // The name has slid off the edge: tap the middle of the card.
+      await tester.tapAt(Offset(400, tester.getCenter(find.text('Burger')).dy));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Edit Item'), findsNothing); // Only closed it.
+
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Item'), findsOneWidget);
       expect(haptics, contains('HapticFeedbackType.lightImpact'));
     });
 
-    testWidgets('the colour behind has the card\'s rounded corners', (
-      tester,
-    ) async {
-      await startSwipe(tester).then((g) => g.up());
-      final clip = tester.widget<ClipRRect>(
-        find
-            .ancestor(of: find.text('Burger'), matching: find.byType(ClipRRect))
-            .first,
-      );
-      expect(clip.borderRadius, BorderRadius.circular(28));
+    testWidgets('opening one item closes the other', (tester) async {
+      await pumpWithAlice(tester);
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Beer'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
     });
   });
 
