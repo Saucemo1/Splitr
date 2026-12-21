@@ -5,7 +5,14 @@ import '../models/bill_models.dart';
 /// One line of text found on a receipt photo, with its box in image
 /// coordinates from 0 to 1 (top-left origin).
 class TextLine {
-  const TextLine(this.text, this.left, this.top, this.right, this.bottom);
+  const TextLine(
+    this.text,
+    this.left,
+    this.top,
+    this.right,
+    this.bottom, {
+    this.slope,
+  });
 
   final String text;
   final double left;
@@ -13,7 +20,14 @@ class TextLine {
   final double right;
   final double bottom;
 
+  /// How far the text drops for each unit it runs across, in the same
+  /// 0–1 coordinates, measured from its first and last letters: 0 when
+  /// level, above 0 when it slopes down to the right. Null when unknown.
+  final double? slope;
+
   double get centerY => (top + bottom) / 2;
+  double get centerX => (left + right) / 2;
+  double get width => right - left;
 
   static TextLine? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -23,7 +37,7 @@ class TextLine {
     if (text is! String || l == null || t == null || r == null || b == null) {
       return null;
     }
-    return TextLine(text, l, t, r, b);
+    return TextLine(text, l, t, r, b, slope: n('slope'));
   }
 }
 
@@ -202,6 +216,48 @@ class ReceiptTextParser {
   /// Joins lines that sit on the same row (a name and its price) into one
   /// string, left to right, top to bottom.
   static List<String> groupIntoRows(List<TextLine> lines) {
+    final skew = receiptSkew(lines);
+    final rows = skew == 0 ? _rowsByOverlap(lines) : _rowsByMiddle(lines, skew);
+    return [
+      for (final row in rows)
+        (row..sort((a, b) => a.left.compareTo(b.left)))
+            .map((l) => l.text.trim())
+            .where((t) => t.isNotEmpty)
+            .join('  '),
+    ].where((r) => r.isNotEmpty).toList();
+  }
+
+  /// Rows of a tilted photo: each line's middle as if the photo were
+  /// level, and lines whose middles are within half a line of the row's
+  /// joined. On a tilted photo the price at one end of a row can sit a
+  /// whole line higher or lower than the name at the other end: worst on
+  /// Arabic receipts, whose names and prices are at opposite edges.
+  static List<List<TextLine>> _rowsByMiddle(List<TextLine> lines, double skew) {
+    double middle(TextLine l) => l.centerY - skew * (l.centerX - 0.5);
+    // A line's own height, without the extra a tilt adds to a wide box.
+    final heights = [
+      for (final l in lines)
+        max(l.bottom - l.top - l.width * skew.abs(), (l.bottom - l.top) * 0.3),
+    ]..sort();
+    final near = heights[heights.length ~/ 2] * 0.6;
+    final sorted = [...lines]..sort((a, b) => middle(a).compareTo(middle(b)));
+    final rows = <List<TextLine>>[];
+    var rowMiddle = 0.0;
+    for (final line in sorted) {
+      final y = middle(line);
+      if (rows.isNotEmpty && y - rowMiddle <= near) {
+        final row = rows.last..add(line);
+        rowMiddle += (y - rowMiddle) / row.length;
+      } else {
+        rows.add([line]);
+        rowMiddle = y;
+      }
+    }
+    return rows;
+  }
+
+  /// Rows of a level photo: lines whose boxes overlap the row's.
+  static List<List<TextLine>> _rowsByOverlap(List<TextLine> lines) {
     final sorted = [...lines]..sort((a, b) => a.centerY.compareTo(b.centerY));
     final rows = <List<TextLine>>[];
     for (final line in sorted) {
@@ -221,13 +277,57 @@ class ReceiptTextParser {
         rows.add([line]);
       }
     }
-    return [
-      for (final row in rows)
-        (row..sort((a, b) => a.left.compareTo(b.left)))
-            .map((l) => l.text.trim())
-            .where((t) => t.isNotEmpty)
-            .join('  '),
-    ].where((r) => r.isNotEmpty).toList();
+    return rows;
+  }
+
+  /// The receipt's tilt, as how far a row drops per unit across (in the
+  /// photo's 0–1 coordinates). Taken from the lines' own slopes (the one
+  /// most of the text agrees on), then fine-tuned to where the most boxes
+  /// line up into rows. The search stays near the measured tilt: evenly
+  /// spaced rows also "line up" when every price is one row off, and that
+  /// is the mistake this is here to prevent. 0 when the lines carry no
+  /// slopes (the live camera) or the photo is level.
+  static double receiptSkew(List<TextLine> lines) {
+    final sloped = [
+      for (final l in lines)
+        if (l.slope case final s? when s.abs() < 0.6) (s, l.width),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (sloped.length < 3) return 0;
+    final half = sloped.fold(0.0, (sum, s) => sum + s.$2) / 2;
+    var seen = 0.0, measured = 0.0;
+    for (final (slope, width) in sloped) {
+      seen += width;
+      if (seen >= half) {
+        measured = slope;
+        break;
+      }
+    }
+    if (measured.abs() < 0.01) return 0;
+
+    // A line's own height, from the shorter boxes: a tilt makes wide
+    // boxes taller than their text.
+    final heights = [for (final l in lines) l.bottom - l.top]..sort();
+    final near = heights[heights.length ~/ 4] * 0.4;
+    int lined(double skew) {
+      final ys = [for (final l in lines) l.centerY - skew * (l.centerX - 0.5)]
+        ..sort();
+      var pairs = 0;
+      for (var i = 0; i < ys.length; i++) {
+        for (var j = i + 1; j < ys.length && ys[j] - ys[i] < near; j++) {
+          pairs++;
+        }
+      }
+      return pairs;
+    }
+
+    var best = measured, bestPairs = lined(measured);
+    for (var step = 1; step <= 6; step++) {
+      for (final skew in [measured + step * 0.005, measured - step * 0.005]) {
+        final pairs = lined(skew);
+        if (pairs > bestPairs) (best, bestPairs) = (skew, pairs);
+      }
+    }
+    return best;
   }
 
   /// Whether the receipt prints its numbers in Arabic-Indic digits (٠–٩)
