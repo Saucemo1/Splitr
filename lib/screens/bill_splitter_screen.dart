@@ -20,6 +20,9 @@ import 'bill_splitter/split_results_section.dart';
 import 'live_scan_screen.dart';
 import '../ui/text_size.dart';
 
+/// The longest side, in pixels, of a photo picked from the library.
+const double maxPhotoSide = 4096;
+
 /// The app's single screen: add a bill, then one page with who's
 /// splitting, the items and everyone's share. State and rules live in [BillSplitController]; this widget lays
 /// out the sections and handles the image picker.
@@ -129,11 +132,12 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       return _scanLive();
     }
     try {
+      // Keep the photo sharp: small print reads far worse once shrunk.
+      // Only photos past 4096 pixels (48 MP shots) are scaled down.
       final image = await _imagePicker.pickImage(
         source: source,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        imageQuality: 85,
+        maxWidth: maxPhotoSide,
+        maxHeight: maxPhotoSide,
       );
       if (image != null) await _controller.useImage(File(image.path));
     } catch (error) {
