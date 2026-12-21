@@ -23,6 +23,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
 
 ### Fixed
+- A bill read by the automatic camera now keeps a picture of the receipt, shown in the bill card and full screen like a photo's.
+- A photo that can't be read no longer throws away the bill being split: the error shows over it, and "Try again" reads the failed photo again.
 - An item with several units that people share (2 teas between three) showed "2× Tea" for each of them; the count now shows only for someone who has those units.
 - The group share text said "3× Beer" for someone given 1 of 3 beers; it now says how many units each person had.
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.

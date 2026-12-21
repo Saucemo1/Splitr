@@ -13,9 +13,8 @@ import '../services/receipt_text_parser.dart';
 /// What the viewfinder ended with: the bill read live, a photo to scan,
 /// the camera being off limits, nothing to use, or nothing at all (closed).
 class LiveScanResult {
-  const LiveScanResult.bill(ParsedBill this.bill)
-    : photo = null,
-      cameraUnavailable = false,
+  const LiveScanResult.bill(ParsedBill this.bill, {this.photo})
+    : cameraUnavailable = false,
       captureFailed = false;
   const LiveScanResult.photo(Uint8List this.photo)
     : bill = null,
@@ -35,7 +34,9 @@ class LiveScanResult {
   /// The bill read from the camera's live text.
   final ParsedBill? bill;
 
-  /// A photo for the usual scan, when the live text wasn't enough.
+  /// With [bill], a picture of the receipt to keep with it, when the camera
+  /// took one. Alone, a photo for the usual scan, when the live text wasn't
+  /// enough.
   final Uint8List? photo;
   final bool cameraUnavailable;
 
@@ -82,6 +83,9 @@ class LiveScanScreen extends StatefulWidget {
 
   /// How long to wait for the camera to take a photo.
   static const captureTimeout = Duration(seconds: 4);
+
+  /// How long a match waits for its picture before closing without one.
+  static const matchPhotoTimeout = Duration(milliseconds: 1500);
 
   /// How long before a hint shows.
   static const hintAfter = Duration(seconds: 3);
@@ -201,7 +205,7 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     // Everything matches: the checked reading is the bill.
     final match = _tracker.lastMatch?.bill;
     if ((reading?.matches ?? false) && _still && match != null) {
-      _close(LiveScanResult.bill(match));
+      _finish(match);
       return;
     }
 
@@ -213,6 +217,24 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
         held) {
       _lastResort();
     }
+  }
+
+  /// Closes with the matched bill and, if the camera takes one in time, a
+  /// picture of the receipt to show with it. The bill never waits on it.
+  Future<void> _finish(ParsedBill match) async {
+    _tryingPhoto = true;
+    Uint8List? photo;
+    try {
+      photo = await widget.scanner.capture().timeout(
+        LiveScanScreen.matchPhotoTimeout,
+      );
+    } on PlatformException catch (error) {
+      debugPrint('Live scan: picture failed: ${error.code} ${error.message}');
+    } on TimeoutException {
+      debugPrint('Live scan: picture timed out');
+    }
+    if (!mounted || _closing) return;
+    _close(LiveScanResult.bill(match, photo: photo));
   }
 
   /// Tries a photo for the usual scan; failing that, the best reading.

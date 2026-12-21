@@ -294,8 +294,10 @@ class BillSplitController extends ChangeNotifier {
   // Scanning
   // ---------------------------------------------------------------------------
 
-  /// Starts over with a newly picked image and scans it.
+  /// Starts over with a newly picked image and scans it. If it can't be
+  /// read, the bill there was before stays.
   Future<void> useImage(File file) async {
+    final before = _snapshot();
     _imageFile = file;
     _parsedBill = null;
     _error = null;
@@ -303,15 +305,24 @@ class BillSplitController extends ChangeNotifier {
     _selectedForSumming.clear();
     _uploadState = UploadState.idle;
     notifyListeners();
-    await scan(file);
+    await _scan(file, before);
   }
 
+  /// Scans the photo that last failed again, else the bill's own photo.
   Future<void> retryScan() async {
+    final failed = _failedImage;
+    if (failed != null) return useImage(failed);
     final file = _imageFile;
     if (file != null) await scan(file);
   }
 
-  Future<void> scan(File file) async {
+  /// The photo of the last scan that failed while an earlier bill stayed.
+  File? _failedImage;
+
+  Future<void> scan(File file) => _scan(file, _snapshot());
+
+  Future<void> _scan(File file, _BillSnapshot? before) async {
+    _failedImage = null;
     if (!file.existsSync()) {
       _error = 'No file provided for scanning.';
       _errorReason = 'no-file';
@@ -334,8 +345,60 @@ class BillSplitController extends ChangeNotifier {
       _error = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
       _errorReason = error is ScanFailure ? error.reason : null;
       _uploadState = UploadState.idle;
+      if (before != null) {
+        // A bad photo doesn't cost the bill already being split.
+        _restore(before);
+        _failedImage = file;
+      }
       notifyListeners();
     }
+  }
+
+  _BillSnapshot? _snapshot() {
+    final bill = _parsedBill;
+    if (bill == null || _uploadState != UploadState.ready) return null;
+    return _BillSnapshot(
+      imageFile: _imageFile,
+      bill: bill,
+      originalItems: List.of(_originalScannedItems),
+      editedItems: Map.of(_editedItems),
+      deletedItems: Set.of(_deletedItems),
+      itemAssignments: {
+        for (final e in _itemAssignments.entries)
+          e.key: switch (e.value) {
+            final List<String> ids => List<String>.of(ids),
+            final other => other,
+          },
+      },
+      itemUnitModes: Map.of(_itemUnitModes),
+      unitAssignments: {
+        for (final e in _unitAssignments.entries) e.key: Map.of(e.value),
+      },
+      selectedForSumming: List.of(_selectedForSumming),
+      hasShared: _hasShared,
+    );
+  }
+
+  void _restore(_BillSnapshot s) {
+    _imageFile = s.imageFile;
+    _parsedBill = s.bill;
+    _originalScannedItems = s.originalItems;
+    _editedItems
+      ..clear()
+      ..addAll(s.editedItems);
+    _deletedItems
+      ..clear()
+      ..addAll(s.deletedItems);
+    _itemAssignments = s.itemAssignments;
+    _itemUnitModes = s.itemUnitModes;
+    _unitAssignments = s.unitAssignments;
+    _selectedForSumming
+      ..clear()
+      ..addAll(s.selectedForSumming);
+    _hasShared = s.hasShared;
+    _uploadState = UploadState.ready;
+    _invalidate();
+    _recalculate();
   }
 
   /// Uses a bill read some other way, such as from the live camera's text,
@@ -347,6 +410,13 @@ class BillSplitController extends ChangeNotifier {
     _clearAssignments();
     _selectedForSumming.clear();
     _useBill(bill);
+  }
+
+  /// Shows [photo] as the picture of [bill], if that is still the bill.
+  void attachPhoto(File photo, {required ParsedBill to}) {
+    if (!identical(_parsedBill, to)) return;
+    _imageFile = photo;
+    notifyListeners();
   }
 
   /// Starts an empty bill to type in item by item, in the phone's currency.
@@ -882,4 +952,31 @@ class BillSplitController extends ChangeNotifier {
               .where((s) => _selectedForSumming.contains(s.personId))
               .fold<double>(0.0, (sum, s) => sum + s.totalOwed);
   }
+}
+
+/// A bill as it was before a scan, to go back to if the scan fails.
+class _BillSnapshot {
+  _BillSnapshot({
+    required this.imageFile,
+    required this.bill,
+    required this.originalItems,
+    required this.editedItems,
+    required this.deletedItems,
+    required this.itemAssignments,
+    required this.itemUnitModes,
+    required this.unitAssignments,
+    required this.selectedForSumming,
+    required this.hasShared,
+  });
+
+  final File? imageFile;
+  final ParsedBill bill;
+  final List<BillItem> originalItems;
+  final Map<String, BillItem> editedItems;
+  final Set<String> deletedItems;
+  final ItemAssignments itemAssignments;
+  final Map<String, bool> itemUnitModes;
+  final Map<String, Map<String, int>> unitAssignments;
+  final List<String> selectedForSumming;
+  final bool hasShared;
 }
