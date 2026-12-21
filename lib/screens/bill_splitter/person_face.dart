@@ -45,6 +45,13 @@ Color personColor(Person person) =>
     PersonColors.getColorTheme(person.color)['ring']!;
 
 /// A person's round face with their initials.
+/// How far the selection ring reaches outside a face.
+const faceRingOutset = 6.0;
+
+/// The gap between a face and the line under it: the ring plus a little
+/// air, so a picked face's ring never touches its name.
+const faceLabelGap = faceRingOutset + 3;
+
 class PersonFace extends StatelessWidget {
   const PersonFace({
     super.key,
@@ -85,7 +92,7 @@ class PersonFace extends StatelessWidget {
               // Shadows paint in order: the coloured ring first, then a
               // white gap over its inner part.
               ? [
-                  BoxShadow(color: color, spreadRadius: 6),
+                  BoxShadow(color: color, spreadRadius: faceRingOutset),
                   const BoxShadow(color: Colors.white, spreadRadius: 3),
                 ]
               : null,

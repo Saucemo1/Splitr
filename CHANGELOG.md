@@ -15,6 +15,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - "Shared" on an item is only a label now: tapping it no longer opens the item (with someone picked it still claims the item, like the rest of the card).
 - The undo bar after deleting an item or removing a person has rounded ends and fades away after 2 seconds. Fixed: it used to stay on screen until something replaced it.
 - Reworded Arabic text across the app ("تعيين" for assigning, "رجوع" for undo, "تم حذف" after a delete, and more). The camera now asks to point at the receipt, not just its total, and the hint says "Tap a person".
+- A picked face's ring no longer touches the name under it: the names (and "Add" and saved names) sit a little lower.
 - Very large text sizes no longer break the bill page. Text grows with the phone's setting up to twice the normal size; from about 150% the total sits under the item count, "Scan again" and "From photos" stack, "Who's splitting?" wraps between words with the people button under it, and each item puts "Shared" and its price under its name. The faces' letters keep their size, and names under them grow up to 130%.
 - Pressing a button no longer shows Android's ripple. As on iOS, words, icons and faces fade while held, cards darken slightly and filled buttons a bit more, and they come back when let go.
 - Fixed: scrolling back up with the people card pinned, a strip of the card in the page no longer shows under the pinned one.
