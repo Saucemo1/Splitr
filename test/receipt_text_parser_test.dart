@@ -181,6 +181,47 @@ void main() {
     );
   });
 
+  group('a Saudi receipt in Arabic digits, photographed at a 10° tilt', () {
+    // Real Vision lines. The name is at the right edge and its price at
+    // the left, so a tilt moves them a whole row apart.
+    for (final (file, way) in const [
+      ('saudi_receipt_tilted_left.tsv', 'left'),
+      ('saudi_receipt_tilted_right.tsv', 'right'),
+    ]) {
+      test('tilted $way', () {
+        final lines = [
+          for (final row in File('test/fixtures/$file').readAsLinesSync())
+            if (row.split('\t') case [final box, final text])
+              switch (box.split(' ').map(double.parse).toList()) {
+                [final l, final t, final r, final b, ...final slope] =>
+                  TextLine(
+                    text,
+                    l,
+                    t,
+                    r,
+                    b,
+                    slope: slope.isEmpty ? null : slope.single,
+                  ),
+                _ => throw FormatException(row),
+              },
+        ];
+        final bill = ReceiptTextParser(
+          fallbackCurrency: 'SAR',
+          random: Random(1),
+        ).parse(lines);
+        expect(bill.items.map((i) => (i.description, i.totalPrice)), [
+          ('شاي', 10.0),
+          ('شاورما دجاج', 25.5),
+          ('فلافل', 8.0),
+          ('عصير برتقال', 12.0),
+        ]);
+        expect(bill.subtotal, 55.5);
+        expect(bill.taxes.single.amount, 8.33);
+        expect(bill.grandTotal, 63.83);
+      });
+    }
+  });
+
   test('lines on the same row are joined left to right', () {
     final rows = ReceiptTextParser.groupIntoRows([
       const TextLine('9.00', 0.8, 0.101, 0.95, 0.121),
@@ -201,6 +242,14 @@ void main() {
         if (row.split('\t') case [final box, final text])
           switch (box.split(' ').map(double.parse).toList()) {
             [final l, final t, final r, final b] => TextLine(text, l, t, r, b),
+            [final l, final t, final r, final b, final slope] => TextLine(
+              text,
+              l,
+              t,
+              r,
+              b,
+              slope: slope,
+            ),
             _ => throw FormatException(row),
           },
     ];
@@ -209,6 +258,10 @@ void main() {
       ('egypt_vat_receipt_vision.tsv', 'macOS, Arabic and English'),
       ('egypt_vat_receipt_vision_auto.tsv', 'macOS, language detection'),
       ('egypt_vat_receipt_vision_sim.tsv', 'iOS simulator'),
+      // The same photo turned 6° one way and 3° the other. Before the
+      // rows were straightened, prices landed on the row above or below.
+      ('egypt_vat_receipt_tilted_left.tsv', 'a photo tilted 6° left'),
+      ('egypt_vat_receipt_tilted_right.tsv', 'a photo tilted 3° right'),
     ]) {
       test('Vision output from $source', () {
         final bill = ReceiptTextParser(
@@ -225,12 +278,15 @@ void main() {
         ]);
         expect(bill.items[8].unitPrice, 10.0);
         // A "3" that starts the name is not a quantity, and no prices are
-        // left in the names.
-        expect(bill.items[1].description, '3 عدد فلافل محشية');
-        expect(bill.items[3].description, 'بطاطس فارم-رسط');
-        expect(bill.items[11].description, 'كريمة بالحلارة');
-        for (final item in bill.items) {
-          expect(item.description, isNot(matches(RegExp(r'\d+\.\d{2}'))));
+        // left in the names. (The turned photos misread a few letters in the
+        // names, so only the level ones are checked word for word.)
+        if (!file.contains('tilted')) {
+          expect(bill.items[1].description, '3 عدد فلافل محشية');
+          expect(bill.items[3].description, 'بطاطس فارم-رسط');
+          expect(bill.items[11].description, 'كريمة بالحلارة');
+          for (final item in bill.items) {
+            expect(item.description, isNot(matches(RegExp(r'\d+\.\d{2}'))));
+          }
         }
 
         expect(bill.subtotal, 1080.0);
@@ -240,6 +296,26 @@ void main() {
         expect(bill.currency, 'EGP');
       });
     }
+
+    test('the tilt comes from the lines, in the right direction', () {
+      final left = ReceiptTextParser.receiptSkew(
+        visionLines('egypt_vat_receipt_tilted_left.tsv'),
+      );
+      final right = ReceiptTextParser.receiptSkew(
+        visionLines('egypt_vat_receipt_tilted_right.tsv'),
+      );
+      // tan(6°) and tan(3°), scaled by the photo's 451 × 600 shape.
+      expect(left, closeTo(-0.079, 0.02));
+      expect(right, closeTo(0.039, 0.02));
+      // Level photos, and the live camera (which sends no slopes), stay
+      // as they are.
+      expect(
+        ReceiptTextParser.receiptSkew(
+          visionLines('egypt_vat_receipt_vision.tsv'),
+        ),
+        0,
+      );
+    });
 
     test('a name printed slightly below its prices stays on their row', () {
       // From the iOS simulator: the name's middle (0.7005) is just below
