@@ -324,7 +324,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listSeparator => ', ';
 
   @override
-  String get liveScanAim => 'Point the camera at the receipt\'s total';
+  String get liveScanAim => 'Point the camera at the receipt';
 
   @override
   String liveScanTotal(String amount) {
@@ -440,7 +440,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pickPeopleHint =>
-      'Tap a face, then tap what they had. Everything else is shared.';
+      'Tap a person, then tap what they had. Everything else is shared.';
 
   @override
   String get sharedByEveryone => 'Shared by everyone';

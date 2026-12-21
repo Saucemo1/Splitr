@@ -152,10 +152,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('من سيتقاسم الفاتورة؟'), findsOneWidget);
+    expect(find.text('من سيشارك في الفاتورة؟'), findsOneWidget);
     expect(find.text('20.70'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.text('من سيتقاسم الفاتورة؟'))),
+      Directionality.of(tester.element(find.text('من سيشارك في الفاتورة؟'))),
       TextDirection.rtl,
     );
     // The group starts with "Me", named in the receipt's language.

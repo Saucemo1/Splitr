@@ -608,7 +608,7 @@ abstract class AppLocalizations {
   /// No description provided for @liveScanAim.
   ///
   /// In en, this message translates to:
-  /// **'Point the camera at the receipt\'s total'**
+  /// **'Point the camera at the receipt'**
   String get liveScanAim;
 
   /// No description provided for @liveScanTotal.
@@ -782,7 +782,7 @@ abstract class AppLocalizations {
   /// No description provided for @pickPeopleHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap a face, then tap what they had. Everything else is shared.'**
+  /// **'Tap a person, then tap what they had. Everything else is shared.'**
   String get pickPeopleHint;
 
   /// No description provided for @sharedByEveryone.

@@ -263,7 +263,7 @@
   "@listSeparator": {
     "description": "Between items in a list."
   },
-  "liveScanAim": "Point the camera at the receipt's total",
+  "liveScanAim": "Point the camera at the receipt",
   "liveScanTotal": "Total: {amount}",
   "@liveScanTotal": {
     "placeholders": {
@@ -341,7 +341,7 @@
       }
     }
   },
-  "pickPeopleHint": "Tap a face, then tap what they had. Everything else is shared.",
+  "pickPeopleHint": "Tap a person, then tap what they had. Everything else is shared.",
   "sharedByEveryone": "Shared by everyone",
   "shared": "Shared",
   "whoHadIt": "Who had it",
