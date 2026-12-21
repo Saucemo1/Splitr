@@ -1,0 +1,235 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/services/receipt_text_parser.dart';
+
+/// Rows of [left, right] text as lines: a name and its price per row.
+List<TextLine> receipt(List<List<String>> rows) => [
+  for (final (i, row) in rows.indexed) ...[
+    TextLine(row[0], 0.05, 0.05 + i * 0.03, 0.6, 0.07 + i * 0.03),
+    if (row.length > 1)
+      TextLine(row[1], 0.75, 0.054 + i * 0.03, 0.95, 0.074 + i * 0.03),
+  ],
+];
+
+ParsedBill parse(List<TextLine> lines, {String currency = 'USD'}) =>
+    ReceiptTextParser(
+      fallbackCurrency: currency,
+      random: Random(1),
+    ).parse(lines);
+
+double sum(Iterable<double> values) => values.fold(0.0, (a, b) => a + b);
+
+/// Whether the bill's items, subtotal, charges and total agree.
+bool addsUp(ParsedBill bill) => ReceiptTextParser.score(bill) >= 1000;
+
+/// Every saved receipt the phone has read (test/fixtures).
+Map<String, List<TextLine>> savedReceipts() => {
+  for (final file in Directory('test/fixtures').listSync().whereType<File>())
+    file.uri.pathSegments.last: [
+      for (final row in file.readAsLinesSync())
+        if (row.split('\t') case [final box, final text])
+          switch (box.split(' ').map(double.parse).toList()) {
+            [final l, final t, final r, final b] => TextLine(text, l, t, r, b),
+            [final l, final t, final r, final b, final s] => TextLine(
+              text,
+              l,
+              t,
+              r,
+              b,
+              slope: s,
+            ),
+            _ => throw FormatException(row),
+          },
+    ],
+};
+
+String currencyOf(String file) => file.startsWith('saudi') ? 'SAR' : 'EGP';
+
+/// What matters in a reading: each item's price, and the sums.
+String summary(ParsedBill bill) => [
+  ...bill.items.map((i) => i.totalPrice.toStringAsFixed(2)),
+  'sub ${bill.subtotal}',
+  'tax ${sum(bill.taxes.map((c) => c.amount)).toStringAsFixed(2)}',
+  'service ${sum(bill.serviceCharges.map((c) => c.amount)).toStringAsFixed(2)}',
+  'total ${bill.grandTotal}',
+].join(' | ');
+
+/// The same lines as the camera sees them: boxes [k] times as tall.
+List<TextLine> tall(List<TextLine> lines, double k) => [
+  for (final l in lines)
+    TextLine(
+      l.text,
+      l.left,
+      l.centerY - (l.bottom - l.top) * k / 2,
+      l.right,
+      l.centerY + (l.bottom - l.top) * k / 2,
+      slope: l.slope,
+    ),
+];
+
+/// The same lines nudged a little, as from frame to frame.
+List<TextLine> jittered(List<TextLine> lines, int seed) {
+  final random = Random(seed);
+  double nudge() => (random.nextDouble() - 0.5) * 0.002;
+  return [
+    for (final l in lines)
+      TextLine(
+        l.text,
+        l.left + nudge(),
+        l.top + nudge(),
+        l.right + nudge(),
+        l.bottom + nudge(),
+        slope: l.slope,
+      ),
+  ];
+}
+
+void main() {
+  group('every saved receipt', () {
+    final receipts = savedReceipts();
+
+    for (final MapEntry(key: file, value: lines) in receipts.entries) {
+      test('$file adds up, and reads the same however it is seen', () {
+        final plain = parse(lines, currency: currencyOf(file));
+        expect(addsUp(plain), isTrue, reason: summary(plain));
+        final expected = summary(plain);
+        for (final (name, seen) in [
+          ('shuffled', [...lines]..shuffle(Random(3))),
+          ('in reverse', lines.reversed.toList()),
+          ('with tall boxes', tall(lines, 1.7)),
+          ('with very tall boxes', tall(lines, 2.2)),
+          ('nudged', jittered(lines, 7)),
+          ('nudged again', jittered(lines, 8)),
+        ]) {
+          final bill = parse(seen, currency: currencyOf(file));
+          expect(summary(bill), expected, reason: name);
+        }
+      });
+    }
+  });
+
+  group('when the usual reading does not add up', () {
+    test('a price at the start wins over a quantity at the end', () {
+      // A right-to-left receipt read left to right: price, name, quantity.
+      final bill = parse(
+        receipt([
+          ['٢٠,٠٠  شاي  ٢,٠٠'],
+          ['٣٥,٥٠  شاورما  ١,٠٠'],
+          ['٥٥,٥٠  الإجمالي'],
+        ]),
+        currency: 'SAR',
+      );
+      expect(bill.items.map((i) => i.totalPrice), [20.0, 35.5]);
+      expect(bill.grandTotal, 55.5);
+    });
+
+    test('tax already in the prices is not charged again', () {
+      final bill = parse(
+        receipt([
+          ['Burger', '50.00'],
+          ['Cola', '30.00'],
+          ['VAT 15% included', '10.43'],
+          ['Total', '80.00'],
+        ]),
+      );
+      expect(bill.items.map((i) => i.totalPrice), [50.0, 30.0]);
+      expect(bill.taxes, isEmpty);
+      expect(bill.grandTotal, 80.0);
+    });
+
+    test('tax added on top is still a tax', () {
+      final bill = parse(
+        receipt([
+          ['Burger', '50.00'],
+          ['Cola', '30.00'],
+          ['VAT 15%', '12.00'],
+          ['Total', '92.00'],
+        ]),
+      );
+      expect(bill.taxes.single.amount, 12.0);
+    });
+
+    test('prices without decimals are read when they add up', () {
+      final bill = parse(
+        receipt([
+          ['Table 9   12/20/2026  21:40'],
+          ['Shawarma', '85'],
+          ['2 Cola', '40'],
+          ['Fries', '1,250'],
+          ['Service 12%', '165'],
+          ['Total', '1,540'],
+        ]),
+        currency: 'EGP',
+      );
+      expect(bill.items.map((i) => i.totalPrice), [85.0, 40.0, 1250.0]);
+      expect(bill.items[1].quantity, 2);
+      expect(bill.serviceCharges.single.amount, 165.0);
+      expect(bill.grandTotal, 1540.0);
+    });
+
+    test('whole numbers that do not add up are not taken as prices', () {
+      final bill = parse(
+        receipt([
+          ['Shawarma', '85'],
+          ['Cola', '20'],
+          ['Total', '300'],
+        ]),
+        currency: 'EGP',
+      );
+      expect(bill.items, isEmpty);
+    });
+
+    test('nothing adding up keeps the closest reading', () {
+      // An item the camera missed: the bill still comes back, short, and
+      // the app says so.
+      final bill = parse(
+        receipt([
+          ['Burger', '12.00'],
+          ['Subtotal', '18.00'],
+          ['Total', '18.00'],
+        ]),
+      );
+      expect(bill.items.map((i) => i.totalPrice), [12.0]);
+      expect(bill.subtotal, 18.0);
+      expect(addsUp(bill), isFalse);
+    });
+
+    test('no text, or only noise, gives an empty bill', () {
+      expect(parse(const []).items, isEmpty);
+      final noise = parse(
+        receipt([
+          ['Thank you'],
+          ['www.example.com'],
+          ['12/20/2026 9:41'],
+        ]),
+      );
+      expect(noise.items, isEmpty);
+      expect(noise.grandTotal, isNull);
+    });
+  });
+
+  test('a long receipt reads quickly enough for the camera', () {
+    final lines = receipt([
+      for (var i = 0; i < 40; i++) ['Item $i', '${i + 1}.25'],
+      [
+        'Subtotal',
+        List.generate(
+          40,
+          (i) => i + 1.25,
+        ).reduce((a, b) => a + b).toStringAsFixed(2),
+      ],
+      ['Total', '999.99'], // Doesn't add up: every way is tried.
+    ]);
+    final parser = ReceiptTextParser(random: Random(1));
+    parser.parse(lines);
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 10; i++) {
+      parser.parse(lines);
+    }
+    // The camera reads about four frames a second.
+    expect(watch.elapsedMilliseconds / 10, lessThan(60));
+  });
+}
