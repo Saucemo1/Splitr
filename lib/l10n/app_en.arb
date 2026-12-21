@@ -363,14 +363,6 @@
   "share": "Share",
   "rename": "Rename",
   "remove": "Remove",
-  "tapAgainToFinish": "tap {names} again to finish",
-  "@tapAgainToFinish": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      }
-    }
-  },
   "viewReceiptPhoto": "View receipt photo",
   "addSomeone": "Add someone",
   "nameSomeone": "Name {name}",

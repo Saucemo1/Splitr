@@ -478,11 +478,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remove => 'Remove';
 
   @override
-  String tapAgainToFinish(String names) {
-    return 'tap $names again to finish';
-  }
-
-  @override
   String get viewReceiptPhoto => 'View receipt photo';
 
   @override

@@ -365,7 +365,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Alice, 12.50'));
     await tester.pump();
     expect(find.textContaining('Tap what Alice had'), findsOneWidget);
-    expect(find.textContaining('tap Alice again to finish'), findsOneWidget);
+    expect(find.textContaining('again to finish'), findsNothing);
     expect(find.text('Done'), findsNothing);
 
     await tapVisible(tester, find.text('Burger'));
@@ -407,7 +407,7 @@ void main() {
     );
     await tester.pump();
     expect(controller.selectedPeople, isEmpty);
-    expect(find.textContaining('again to finish'), findsNothing);
+    expect(find.textContaining('Tap what Alice had'), findsNothing);
   });
 
   testWidgets('with nobody picked, tapping an item opens it with every name', (

@@ -851,12 +851,6 @@ abstract class AppLocalizations {
   /// **'Remove'**
   String get remove;
 
-  /// No description provided for @tapAgainToFinish.
-  ///
-  /// In en, this message translates to:
-  /// **'tap {names} again to finish'**
-  String tapAgainToFinish(String names);
-
   /// No description provided for @viewReceiptPhoto.
   ///
   /// In en, this message translates to:

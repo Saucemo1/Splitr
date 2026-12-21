@@ -485,11 +485,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remove => 'إزالة';
 
   @override
-  String tapAgainToFinish(String names) {
-    return 'اضغط على $names مرة أخرى للإنهاء';
-  }
-
-  @override
   String get viewReceiptPhoto => 'عرض صورة الفاتورة';
 
   @override

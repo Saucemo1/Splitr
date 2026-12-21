@@ -155,7 +155,6 @@ class FacesHintLine extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              TextSpan(text: ' · ${l10n.tapAgainToFinish(names)}'),
             ],
           ),
           style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
