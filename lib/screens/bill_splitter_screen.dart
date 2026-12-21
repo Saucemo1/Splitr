@@ -372,11 +372,21 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         const SizedBox(height: 12),
         if (hasBill) ...[
           const SizedBox(height: 16),
-          PeopleSection(
-            key: _peopleKey,
-            controller: _controller,
-            recentNames: _recentNames,
-            stripKey: _stripKey,
+          // While the copy is pinned, the card in the page is hidden. The
+          // copy folds faster than the page scrolls, so the card would
+          // otherwise show below it.
+          ValueListenableBuilder(
+            valueListenable: _fold,
+            builder: (context, fold, card) => IgnorePointer(
+              ignoring: fold != null,
+              child: Opacity(opacity: fold == null ? 1 : 0, child: card),
+            ),
+            child: PeopleSection(
+              key: _peopleKey,
+              controller: _controller,
+              recentNames: _recentNames,
+              stripKey: _stripKey,
+            ),
           ),
           AssignItemsSection(controller: _controller),
           if (_controller.people.length >= 2 &&

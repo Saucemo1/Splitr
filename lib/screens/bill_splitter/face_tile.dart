@@ -6,16 +6,48 @@ import '../../l10n/l10n.dart';
 import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
 import 'person_face.dart';
+import '../../ui/press_fade.dart';
 
 /// What [personId] pays so far, written as a plain number, or null before
-/// there is a bill or a split.
-String? shareTextOf(BillSplitController c, String personId) {
+/// there is a bill or a split. With [l10n], 100,000 or more is written
+/// short, "120K" or "4.5M", to fit under a face.
+String? shareTextOf(
+  BillSplitController c,
+  String personId, {
+  AppLocalizations? l10n,
+}) {
   final bill = c.parsedBill;
   if (bill == null || c.people.length < 2) return null;
   final split = c.splitCalculations
       .where((s) => s.personId == personId)
       .firstOrNull;
-  return BillProcessor.formatCurrency(split?.totalOwed ?? 0, bill.currency);
+  final owed = split?.totalOwed ?? 0;
+  return l10n == null
+      ? BillProcessor.formatCurrency(owed, bill.currency)
+      : shortAmount(owed, bill.currency, l10n);
+}
+
+/// [amount] as a plain number when under 100,000, else short with one
+/// decimal: 120K, 4.5M, 336.3B, 1.2T (ألف, مليون, مليار, تريليون in Arabic).
+String shortAmount(double amount, String currency, AppLocalizations l10n) {
+  final size = amount.abs();
+  if (size < 100000) return BillProcessor.formatCurrency(amount, currency);
+  final units = <(double, String Function(String))>[
+    (1e3, l10n.amountThousands),
+    (1e6, l10n.amountMillions),
+    (1e9, l10n.amountBillions),
+    (1e12, l10n.amountTrillions),
+  ];
+  var i = units.lastIndexWhere((u) => size >= u.$1);
+  var value = size / units[i].$1;
+  // 999,960 rounds to "1000.0K": write it as 1M.
+  if (double.parse(value.toStringAsFixed(1)) >= 1000 && i < units.length - 1) {
+    i++;
+    value = size / units[i].$1;
+  }
+  var text = value.toStringAsFixed(1);
+  if (text.endsWith('.0')) text = text.substring(0, text.length - 2);
+  return units[i].$2('${amount < 0 ? '-' : ''}$text');
 }
 
 /// A face with the name and, under it, that person's share. The tile is at
@@ -31,6 +63,7 @@ class FaceTile extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     this.share,
+    this.shareSpoken,
     this.faceSize = 46,
     this.minWidth = 64,
     this.fontSize = 12,
@@ -44,6 +77,9 @@ class FaceTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final String? share;
+
+  /// The share as VoiceOver reads it, when [share] is written short.
+  final String? shareSpoken;
   final double faceSize;
   final double minWidth;
   final double fontSize;
@@ -77,15 +113,16 @@ class FaceTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: share == null ? person.name : '${person.name}, $share',
+      label: share == null
+          ? person.name
+          : '${person.name}, ${shareSpoken ?? share}',
       excludeSemantics: true,
-      child: GestureDetector(
+      child: PressFade(
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
         onLongPress: onLongPress,
-        behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: width,
           child: Column(

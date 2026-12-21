@@ -10,6 +10,19 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- Sliding an item toward the start of the line now shows Edit and Delete side by side at its end, like Mail. They pull out of the card like a liquid drop, split apart and settle as two card-style buttons, Edit in orange and Delete in red. The slide stops once both show, and nothing happens until one is tapped; a long swipe no longer deletes. In Arabic the slide goes the other way and Delete stays the outer button.
+- Item cards sit closer together, and the "Items" title above them is gone.
+- "Shared" on an item is only a label now: tapping it no longer opens the item (with someone picked it still claims the item, like the rest of the card).
+- The undo bar after deleting an item or removing a person has rounded ends and fades away after 2 seconds. Fixed: it used to stay on screen until something replaced it.
+- Reworded Arabic text across the app ("تعيين" for assigning, "رجوع" for undo, "تم حذف" after a delete, and more). The camera now asks to point at the receipt, not just its total, and the hint says "Tap a person".
+- Pressing a button no longer shows Android's ripple. As on iOS, words, icons and faces fade while held, cards darken slightly and filled buttons a bit more, and they come back when let go.
+- Fixed: scrolling back up with the people card pinned, a strip of the card in the page no longer shows under the pinned one.
+- Fixed: editing an item now turns the parts you changed orange again (its name, its quantity and price line, and its total). It never did after the screen was split into parts.
+- The item sheet puts quantity and price side by side, shows the line total as you type, and points out each problem under its own field instead of one message for all.
+- A price can use a comma as the decimal mark ("5,50"), as comma-decimal keyboards type it.
+- Quantity is 1–999 and a price up to 9 digits before the decimal; letters, minus signs, "NaN" or "1e9" can't be typed or pasted in.
+- An item far bigger than the rest of the bill (10 times the biggest, or over 100,000 on an empty bill) is checked once before it's added.
+- Very large amounts no longer break the item row, and shares of 100,000 or more show short under the faces (120K, 4.5M), so the + stays in view.
 - Names are optional. You start as P1; tapping + adds P2, P3… at once, so an even split is just tapping + until the count is right. Holding + opens a sheet to type names (Return adds and keeps it open). Holding a face names or removes that person. Unnamed people go by their number in shared messages.
 - Saved names from earlier bills sit after the + as dotted faces: tap one to add that person, hold it to edit the saved name or stop suggesting it. Names you give are saved.
 - The "N people" button shows from the first person.
@@ -24,6 +37,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Amounts are plain numbers, with no currency symbol anywhere in the app; the receipt's currency only sets the decimals (3 for dinars, none for yen) and the rounding. Messages shared with the group still say the currency once, on the total ("Our bill: 43.40 SAR").
 
 ### Removed
+- The "Edited" label on an edited item, which made its card grow; the changed parts still turn orange.
 - "· tap … again to finish" from the hint while someone is picked; it now just says "Tap what … had".
 - The "Splitting evenly? Skip names, just set how many" link and its headcount control (+ does that now), and "Me" (which stayed Arabic after switching to English).
 - From the bill page: the step bar, the "Your receipt" heading, the "Scanned" / "Typed in" line, the "Adds up to" line (the shares always add up; a warning still shows when units of an item have nobody) and the caption under "Share with the group".

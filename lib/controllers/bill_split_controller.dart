@@ -272,22 +272,32 @@ class BillSplitController extends ChangeNotifier {
     return units <= 0 ? 0 : units / unit;
   }
 
+  // Each part of an item is "edited" when it differs from the item as it
+  // was first read (or added). The list shows the edited version, so the
+  // comparison must be with the original, never with the item shown.
+
+  /// The original and the edited version of an edited item, or null.
+  (BillItem, BillItem)? _editedPair(BillItem item) {
+    final edited = _editedItems[item.id];
+    final original = originalScannedItem(item.id);
+    return edited == null || original == null ? null : (original, edited);
+  }
+
   bool isDescriptionEdited(BillItem item) {
-    final edited = _editedItems[item.id];
-    return edited != null && edited.description != item.description;
+    final pair = _editedPair(item);
+    return pair != null && pair.$1.description != pair.$2.description;
   }
 
+  /// The "3 x 5.00" line: its quantity or its price each changed.
   bool isUnitPriceEdited(BillItem item) {
-    final edited = _editedItems[item.id];
-    return edited != null && _unitPrice(edited) != _unitPrice(item);
+    final pair = _editedPair(item);
+    return pair != null &&
+        (pair.$1.quantity != pair.$2.quantity ||
+            _unitPrice(pair.$1) != _unitPrice(pair.$2));
   }
 
-  bool isQuantityOrUnitEdited(BillItem item) {
-    final edited = _editedItems[item.id];
-    return edited != null &&
-        (edited.quantity != item.quantity ||
-            _unitPrice(edited) != _unitPrice(item));
-  }
+  /// The item's total: its quantity or its price each changed.
+  bool isQuantityOrUnitEdited(BillItem item) => isUnitPriceEdited(item);
 
   static double _unitPrice(BillItem item) =>
       item.unitPrice ?? (item.totalPrice / item.quantity);

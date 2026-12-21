@@ -326,24 +326,18 @@ void main() {
       expect(find.byIcon(Icons.close), findsOneWidget); // Only to leave.
     });
 
-    testWidgets('says nothing at first, then asks to aim at the total', (
+    testWidgets('says nothing at first, then asks to aim at the receipt', (
       tester,
     ) async {
       await open(tester);
       await run(tester, const Duration(seconds: 2), conditions: (_) => calm);
-      expect(
-        find.text("Point the camera at the receipt's total"),
-        findsNothing,
-      );
+      expect(find.text("Point the camera at the receipt"), findsNothing);
       await run(
         tester,
         const Duration(milliseconds: 1500),
         conditions: (_) => calm,
       );
-      expect(
-        find.text("Point the camera at the receipt's total"),
-        findsOneWidget,
-      );
+      expect(find.text("Point the camera at the receipt"), findsOneWidget);
     });
 
     testWidgets('when everything matches, builds the bill from what it read', (

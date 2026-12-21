@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/press_fade.dart';
+
 class AppTheme {
   static const Color _primary = Color(0xFF6B5BFF); // indigo-violet
   static const Color _onPrimary = Color(0xFFFFFFFF);
@@ -17,9 +19,27 @@ class AppTheme {
   static const Color _error = Color(0xFFE53935);
   static const Color _onError = Color(0xFFFFFFFF);
 
+  /// Pressing shows no ripple, as on iOS. Cards and rows darken a little
+  /// while held, filled buttons a little more, and words and icons fade.
+  static final _cardPressed = Colors.black.withValues(alpha: 0.06);
+  static final _filledPressed = WidgetStateProperty.resolveWith(
+    (states) => states.contains(WidgetState.pressed)
+        ? Colors.black.withValues(alpha: 0.16)
+        : Colors.transparent,
+  );
+  static const _fade = ButtonStyle(
+    overlayColor: WidgetStatePropertyAll(Colors.transparent),
+    foregroundBuilder: pressFadeBuilder,
+  );
+
   static ThemeData get softLight {
     return ThemeData(
       useMaterial3: true,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: _cardPressed,
+      hoverColor: Colors.transparent,
+      textButtonTheme: const TextButtonThemeData(style: _fade),
+      iconButtonTheme: const IconButtonThemeData(style: _fade),
       colorScheme: const ColorScheme.light(
         primary: _primary,
         onPrimary: _onPrimary,
@@ -75,7 +95,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(20),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        ),
+        ).copyWith(overlayColor: _filledPressed),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -85,7 +105,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(20),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        ),
+        ).copyWith(overlayColor: _filledPressed),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -95,7 +115,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(20),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        ),
+        ).merge(_fade),
       ),
       cardTheme: CardThemeData(
         elevation: 0,

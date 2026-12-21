@@ -43,10 +43,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newBillBody =>
-      'سيُحذف كل ما في الفاتورة الحالية: الأصناف والأشخاص وما وُزِّع.';
+      'سيُحذف كل ما في الفاتورة الحالية: الأصناف والأشخاص وما تم تعيينه.';
 
   @override
-  String get keepBill => 'متابعة الفاتورة الحالية';
+  String get keepBill => 'متابعة بالفاتورة الحالية';
 
   @override
   String get startOver => 'البدء من جديد';
@@ -61,7 +61,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tryAgain => 'إعادة المحاولة';
 
   @override
-  String get errorNoFile => 'لم تُختر أي صورة.';
+  String get errorNoFile => 'لم يتم اضافة أي صورة.';
 
   @override
   String get errorUnsupported => 'قراءة الفواتير غير متاحة على هذا الجهاز.';
@@ -88,33 +88,33 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String removedPerson(String name) {
-    return 'أُزيل $name';
+    return 'تم حذف $name';
   }
 
   @override
   String removePersonLabel(String name) {
-    return 'إزالة $name';
+    return 'حذف $name';
   }
 
   @override
-  String get undo => 'تراجع';
+  String get undo => 'رجوع';
 
   @override
   String get noItemsFound => 'لم يُعثر على أصناف في الفاتورة.';
 
   @override
   String deletedItem(String item) {
-    return 'حُذف «$item»';
+    return 'تم حذف «$item»';
   }
 
   @override
   String assignToEveryone(String item) {
-    return '«$item» للجميع';
+    return 'تعيين «$item» للجميع';
   }
 
   @override
   String unassignEveryone(String item) {
-    return 'إلغاء توزيع «$item» على الجميع';
+    return 'إلغاء تعيين «$item» على الجميع';
   }
 
   @override
@@ -128,10 +128,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get edited => 'معدّل';
-
-  @override
-  String get longPressTip => 'للتقسيم، اضغط مع الاستمرار على الصنف.';
+  String get longPressTip => 'اضغط مطولاً على الصنف لتوزيع الكميات.';
 
   @override
   String get billTotal => 'المبلغ الإجمالي';
@@ -147,17 +144,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String editedReceiptSaid(String amount) {
-    return 'معدّل · الأصناف في الفاتورة $amount';
+    return 'معدّلة · الأصناف في الفاتورة $amount';
   }
 
   @override
   String itemsLessThanReceipt(String difference, String subtotal) {
-    return 'الأصناف أقل من الفاتورة ($subtotal) بـ $difference. قد يكون صنف ناقصًا.';
+    return 'الأصناف أقل من الفاتورة ($subtotal) بـ $difference. قد ينقص صنف.';
   }
 
   @override
   String itemsMoreThanReceipt(String difference, String subtotal) {
-    return 'الأصناف أكثر من الفاتورة ($subtotal) بـ $difference. تحقّق من سعر قُرئ خطأ.';
+    return 'الأصناف أكثر من الفاتورة ($subtotal) بـ $difference. تحقّق من أسعار الأصناف.';
   }
 
   @override
@@ -166,7 +163,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get shareWithGroup => 'مشاركة مع المجموعة';
+  String get shareWithGroup => 'مشاركة مع الكل';
 
   @override
   String get ourBill => 'إجمالي الفاتورة';
@@ -210,7 +207,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get nothingAssignedBody =>
-      'لا مبلغ مستحق حتى تُوزَّع الأصناف. اضغط على الاسم في أي صنف بالأعلى لإضافته إلى النصيب.';
+      'لم يتم تعيين أصناف. اضغط على الاسم في أي صنف بالأعلى لتعيينه.';
 
   @override
   String get done => 'تم';
@@ -219,41 +216,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String get editItem => 'تعديل الصنف';
 
   @override
-  String get itemDescription => 'اسم الصنف';
+  String get itemDescription => 'الصنف';
 
   @override
-  String get itemDescriptionHint => 'اكتب اسم الصنف';
+  String get itemDescriptionHint => 'مثلاً: بيتزا';
 
   @override
   String get quantity => 'الكمية';
 
   @override
-  String get quantityHint => 'اكتب الكمية';
-
-  @override
   String originalQuantity(int quantity) {
-    return 'الكمية في الفاتورة: $quantity';
+    return 'كانت $quantity';
   }
 
   @override
   String get unitPrice => 'سعر الواحدة';
 
   @override
-  String get unitPriceHint => 'اكتب سعر الواحدة';
+  String get unitPriceHint => '0.00';
 
   @override
   String originalUnitPrice(String price) {
-    return 'السعر في الفاتورة: $price';
+    return 'كان $price';
   }
 
   @override
   String get saveChanges => 'حفظ';
 
   @override
-  String get invalidFields => 'املأ كل الحقول بقيم صحيحة';
-
-  @override
-  String get assignUnits => 'تقسيم الكمية';
+  String get assignUnits => 'توزيع الكمية';
 
   @override
   String unassignedUnits(int remaining, int total) {
@@ -334,7 +325,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listSeparator => '، ';
 
   @override
-  String get liveScanAim => 'وجّه الكاميرا إلى إجمالي الفاتورة';
+  String get liveScanAim => 'وجّه الكاميرا إلى الفاتورة';
 
   @override
   String liveScanTotal(String amount) {
@@ -408,10 +399,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get scanned => 'ممسوحة';
+  String get scanned => 'تم التقاطها';
 
   @override
-  String get scanAgain => 'مسح من جديد';
+  String get scanAgain => 'التقط من جديد';
 
   @override
   String get addItem => 'إضافة صنف';
@@ -420,7 +411,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get manualBillEmpty => 'أضف أصناف الفاتورة واحدًا تلو الآخر.';
 
   @override
-  String get whosSplitting => 'من سيتقاسم الفاتورة؟';
+  String get whosSplitting => 'من سيشارك في الفاتورة؟';
 
   @override
   String get addPersonButton => 'إضافة';
@@ -446,7 +437,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String tapWhatOneHad(String name) {
-    return 'اضغط على ما طلبه $name';
+    return 'اضغط على طلبات $name';
   }
 
   @override
@@ -465,7 +456,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shared => 'مشترك';
 
   @override
-  String get whoHadIt => 'من طلبه';
+  String get whoHadIt => 'طلب هذا الصنف';
 
   @override
   String itemNames(String item, String names) {
@@ -482,7 +473,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get rename => 'تغيير الاسم';
 
   @override
-  String get remove => 'إزالة';
+  String get remove => 'حذف';
 
   @override
   String get viewReceiptPhoto => 'عرض صورة الفاتورة';
@@ -503,17 +494,70 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String removeFromGroup(String name) {
-    return 'إزالة $name';
+    return 'حذف $name';
   }
 
   @override
   String get editSavedName => 'اسم محفوظ';
 
   @override
-  String get forgetSavedName => 'إزالة من الاقتراحات';
+  String get forgetSavedName => 'حذف من الاقتراحات';
 
   @override
   String addSavedName(String name) {
     return 'إضافة $name';
+  }
+
+  @override
+  String get needItemName => 'اكتب اسم الصنف';
+
+  @override
+  String quantityRange(int max) {
+    return 'من 1 إلى $max';
+  }
+
+  @override
+  String get needPrice => 'اكتب السعر';
+
+  @override
+  String itemLimits(int quantity, int digits) {
+    return 'حتى $quantity من الصنف، و$digits أرقام قبل الفاصلة';
+  }
+
+  @override
+  String get bigItemCheck => 'لصنف واحد: هل هذا صحيح؟';
+
+  @override
+  String bigItemCheckOthers(int times) {
+    return 'لصنف واحد: هل هذا صحيح؟ هذا أكثر من $times أضعاف أي صنف آخر في الفاتورة.';
+  }
+
+  @override
+  String get fixIt => 'تعديل';
+
+  @override
+  String get addIt => 'إضافة';
+
+  @override
+  String get saveIt => 'حفظ';
+
+  @override
+  String amountThousands(String amount) {
+    return '$amount ألف';
+  }
+
+  @override
+  String amountMillions(String amount) {
+    return '$amount مليون';
+  }
+
+  @override
+  String amountBillions(String amount) {
+    return '$amount مليار';
+  }
+
+  @override
+  String amountTrillions(String amount) {
+    return '$amount تريليون';
   }
 }

@@ -9,6 +9,7 @@ import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter/face_tile.dart';
 import 'package:split_the_check/screens/bill_splitter/people_section.dart';
 import 'package:split_the_check/screens/bill_splitter/person_face.dart';
+import 'package:split_the_check/screens/bill_splitter/undo_snack_bar.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
 import 'package:split_the_check/widgets/edit_item_sheet.dart';
@@ -410,6 +411,74 @@ void main() {
     expect(find.textContaining('Tap what Alice had'), findsNothing);
   });
 
+  testWidgets('while the card is pinned, the one in the page never shows', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller.addPerson('Alice');
+    await tester.pump();
+
+    double pageCard() => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(PeopleSection),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    // Down and back up in small steps, through every stage of the fold.
+    final page = tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position;
+    var pinnedSteps = 0;
+    final end = page.maxScrollExtent;
+    for (final at in [
+      for (var y = 0.0; y <= end; y += 4) y,
+      for (var y = end; y >= 0; y -= 4) y,
+    ]) {
+      page.jumpTo(at);
+      await tester.pump();
+      await tester.pump();
+      final pinned = find.byType(PinnedPeopleCard).evaluate().isNotEmpty;
+      if (pinned) pinnedSteps++;
+      expect(pageCard(), pinned ? 0 : 1);
+    }
+    expect(pinnedSteps, greaterThan(0));
+    expect(find.byType(PinnedPeopleCard), findsNothing);
+  });
+
+  testWidgets('"Shared" is only a label: it never opens the item', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller
+      ..addPerson('Alice')
+      ..addPerson('Bob');
+    await tester.pump();
+    final shared = find.text('Shared').last;
+
+    await tapVisible(tester, shared);
+    await tester.pumpAndSettle();
+    expect(find.text('Who had it'), findsNothing);
+
+    // With someone picked it claims the item, like the rest of the card.
+    await tester.tap(find.bySemanticsLabel(RegExp('^Alice')).first);
+    await tester.pump();
+    await tapVisible(tester, shared);
+    await tester.pumpAndSettle();
+    expect(find.text('Who had it'), findsNothing);
+    expect(controller.claimersOf('burger').map((p) => p.name), ['Alice']);
+  });
+
   testWidgets('with nobody picked, tapping an item opens it with every name', (
     tester,
   ) async {
@@ -559,25 +628,64 @@ void main() {
     expect(find.text('8.34'), findsWidgets);
   });
 
-  testWidgets('swiping an item away offers Undo, which brings it back', (
+  testWidgets('the parts of an item that were edited turn orange', (
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
-    controller.addPerson('Alice');
-    await tester.pump();
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
 
-    await tester.ensureVisible(find.text('Burger'));
-    await tester.drag(find.text('Burger'), const Offset(600, 0));
-    await tester.pumpAndSettle();
-    expect(controller.effectiveItems.map((i) => i.id), ['beer']);
-    expect(find.text('Deleted Burger'), findsOneWidget);
+    expect(colorOf('Beer'), isNot(Colors.orange));
+    expect(colorOf('15.00'), isNot(Colors.orange));
 
-    await tester.tap(find.text('Undo'));
+    // A new name: only the name changes colour.
+    controller.editItem(
+      'beer',
+      BillItem(
+        id: 'beer',
+        description: 'Lager',
+        quantity: 3,
+        unitPrice: 5,
+        totalPrice: 15,
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
+    expect(colorOf('Lager'), Colors.orange);
+    expect(colorOf('3 x 5.00'), isNot(Colors.orange));
+    expect(colorOf('15.00'), isNot(Colors.orange));
+
+    // A new price each: the price line and the total too.
+    controller.editItem(
+      'beer',
+      BillItem(
+        id: 'beer',
+        description: 'Lager',
+        quantity: 3,
+        unitPrice: 6,
+        totalPrice: 18,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(colorOf('3 x 6.00'), Colors.orange);
+    expect(colorOf('18.00'), Colors.orange);
+
+    // Put back as it was read: nothing is orange any more.
+    controller.editItem(
+      'beer',
+      BillItem(
+        id: 'beer',
+        description: 'Beer',
+        quantity: 3,
+        unitPrice: 5,
+        totalPrice: 15,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(colorOf('Beer'), isNot(Colors.orange));
+    expect(colorOf('15.00'), isNot(Colors.orange));
   });
 
-  group('swiping an item', () {
+  group('sliding an item', () {
     late List<String> haptics;
 
     setUp(() {
@@ -596,72 +704,77 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null);
     });
 
-    Future<TestGesture> startSwipe(WidgetTester tester) async {
+    Future<BillSplitController> pumpWithAlice(WidgetTester tester) async {
       final controller = await pumpScannedScreen(tester);
       controller.addPerson('Alice');
       await tester.pump();
       await tester.ensureVisible(find.text('Burger'));
       await tester.pumpAndSettle();
-      return tester.startGesture(tester.getCenter(find.text('Burger')));
+      return controller;
     }
 
-    /// Moves like a finger: in small steps, a frame each.
-    Future<void> slide(WidgetTester tester, TestGesture g, double dx) async {
-      final steps = (dx.abs() / 10).ceil();
-      for (var i = 0; i < steps; i++) {
-        await g.moveBy(Offset(dx / steps, 0));
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-    }
-
-    testWidgets('says what letting go will do, and ticks when it will', (
-      tester,
-    ) async {
-      final gesture = await startSwipe(tester);
-      await slide(tester, gesture, 60);
-      expect(find.text('Delete'), findsOneWidget);
-      expect(haptics, isEmpty); // Not far enough yet.
-
-      await slide(tester, gesture, 300);
-      expect(haptics, ['HapticFeedbackType.selectionClick']);
-
-      await slide(tester, gesture, -320); // Pulled back.
-      expect(haptics, hasLength(2));
-
-      await gesture.up();
+    testWidgets('shows Edit and Delete; Delete offers Undo', (tester) async {
+      final controller = await pumpWithAlice(tester);
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Burger'), findsOneWidget); // Nothing happened.
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      expect(controller.effectiveItems, hasLength(2)); // Nothing yet.
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(controller.effectiveItems.map((i) => i.id), ['beer']);
+      expect(find.text('Deleted Burger'), findsOneWidget);
+      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
     });
 
-    testWidgets('deleting taps firmly; editing opens the sheet', (
+    testWidgets('a long slide never deletes: it stops at the buttons', (
       tester,
     ) async {
-      final gesture = await startSwipe(tester);
-      await slide(tester, gesture, 400);
-      await gesture.up();
+      final controller = await pumpWithAlice(tester);
+      final before = tester.getTopLeft(find.text('Burger')).dx;
+      await tester.drag(find.text('Burger'), const Offset(-600, 0));
       await tester.pumpAndSettle();
-      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
-      expect(find.text('Deleted Burger'), findsOneWidget);
+      expect(controller.effectiveItems, hasLength(2));
+      final moved = before - tester.getTopLeft(find.text('Burger')).dx;
+      expect(moved, closeTo(146, 1));
+      expect(
+        haptics.where((h) => h == 'HapticFeedbackType.selectionClick'),
+        hasLength(1),
+      );
+    });
 
-      haptics.clear();
-      await tester.ensureVisible(find.text('Beer'));
+    testWidgets('Edit opens the sheet; tapping the card closes it', (
+      tester,
+    ) async {
+      await pumpWithAlice(tester);
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
       await tester.pumpAndSettle();
-      await tester.drag(find.text('Beer'), const Offset(-300, 0));
+      // The name has slid off the edge: tap the middle of the card.
+      await tester.tapAt(Offset(400, tester.getCenter(find.text('Burger')).dy));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsNothing);
+      expect(find.text('Edit Item'), findsNothing); // Only closed it.
+
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Item'), findsOneWidget);
       expect(haptics, contains('HapticFeedbackType.lightImpact'));
     });
 
-    testWidgets('the colour behind has the card\'s rounded corners', (
-      tester,
-    ) async {
-      await startSwipe(tester).then((g) => g.up());
-      final clip = tester.widget<ClipRRect>(
-        find
-            .ancestor(of: find.text('Burger'), matching: find.byType(ClipRRect))
-            .first,
-      );
-      expect(clip.borderRadius, BorderRadius.circular(28));
+    testWidgets('opening one item closes the other', (tester) async {
+      await pumpWithAlice(tester);
+      await tester.drag(find.text('Burger'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Beer'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
     });
   });
 
@@ -681,6 +794,36 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(controller.people.map((p) => p.name), ['Alice', 'Bob']);
+  });
+
+  testWidgets('the undo bar has round ends and fades after 2 seconds', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller
+      ..addPerson('Alice')
+      ..addPerson('Bob');
+    await tester.pump();
+    await tester.tap(find.text('2 people'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove Alice'));
+    await tester.pumpAndSettle();
+
+    final bar = find.byType(SnackBar);
+    expect(bar, findsOneWidget);
+    expect(tester.widget<SnackBar>(bar).shape, undoBarShape);
+    final height = tester.getSize(bar).height;
+    final material = find.descendant(of: bar, matching: find.byType(Material));
+    final shape = tester.widget<Material>(material.first).shape!;
+    final rrect = shape.getOuterPath(Offset.zero & const Size(300, 48));
+    expect(rrect.contains(const Offset(1, 24)), isTrue); // 80%, not a pill
+    expect(height, greaterThan(0));
+
+    await tester.pump(const Duration(milliseconds: 1900));
+    expect(bar, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('a person can be renamed from the list', (tester) async {
