@@ -14,6 +14,7 @@ import 'bill_summary_card.dart';
 import 'person_face.dart';
 import 'swipe_actions.dart';
 import 'undo_snack_bar.dart';
+import '../../ui/text_size.dart';
 
 /// The receipt's items. Each says who had it: faces, or "Shared" when
 /// nobody has claimed it, so the bill always adds up. With faces picked
@@ -248,113 +249,105 @@ class _ItemCardState extends State<_ItemCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        // The name keeps most of the row; a huge price
-                        // shrinks to fit instead of squeezing it.
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: _descriptionFontSize(
-                                    item.description,
-                                  ),
-                                  fontWeight: FontWeight.w600,
-                                  color: controller.isDescriptionEdited(item)
-                                      ? Colors.orange
-                                      : null,
-                                ),
-                              ),
-                              if (item.quantity > 1)
-                                Text(
-                                  l10n.quantityTimesPrice(
-                                    item.quantity,
-                                    BillProcessor.formatCurrency(
-                                      item.totalPrice / item.quantity,
-                                      currency,
-                                    ),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: controller.isUnitPriceEdited(item)
-                                        ? Colors.orange
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (claimers.isEmpty)
-                          // "Shared" only says so: it never opens the item.
-                          // With someone picked it claims, like the card.
-                          Semantics(
-                            label: l10n.itemNames(item.description, names),
-                            excludeSemantics: true,
-                            child: GestureDetector(
-                              onTap: () {
-                                if (controller.claim(item.id)) {
-                                  HapticFeedback.selectionClick();
-                                }
-                              },
-                              behavior: HitTestBehavior.opaque,
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: _SharedPill(warning: unpaid),
-                              ),
-                            ),
-                          )
-                        else
-                          Semantics(
-                            button: true,
-                            label: l10n.itemNames(item.description, names),
-                            excludeSemantics: true,
-                            onTap: _toggleExpanded,
-                            child: GestureDetector(
-                              // The faces always open the item, even while
-                              // people are picked, to see every name.
-                              onTap: _toggleExpanded,
-                              behavior: HitTestBehavior.opaque,
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: FaceStack(
-                                  people: claimers,
-                                  initials: widget.initials,
-                                ),
-                              ),
+                    // The name, who had it and the price side by side,
+                    // or the name above the other two with big text.
+                    _ItemLine(
+                      big: isBigText(context),
+                      name: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: _descriptionFontSize(item.description),
+                              fontWeight: FontWeight.w600,
+                              color: controller.isDescriptionEdited(item)
+                                  ? Colors.orange
+                                  : null,
                             ),
                           ),
-                        const SizedBox(width: 10),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.sizeOf(context).width * 0.38,
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Text(
-                              BillProcessor.formatCurrency(
-                                item.totalPrice,
-                                currency,
+                          if (item.quantity > 1)
+                            Text(
+                              l10n.quantityTimesPrice(
+                                item.quantity,
+                                BillProcessor.formatCurrency(
+                                  item.totalPrice / item.quantity,
+                                  currency,
+                                ),
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: controller.isQuantityOrUnitEdited(item)
+                                fontSize: 12,
+                                color: controller.isUnitPriceEdited(item)
                                     ? Colors.orange
-                                    : colors.onSurface,
+                                    : colors.onSurfaceVariant,
                               ),
+                            ),
+                        ],
+                      ),
+                      who: claimers.isEmpty
+                          ? // "Shared" only says so: it never opens the item.
+                            // With someone picked it claims, like the card.
+                            Semantics(
+                              label: l10n.itemNames(item.description, names),
+                              excludeSemantics: true,
+                              child: GestureDetector(
+                                onTap: () {
+                                  if (controller.claim(item.id)) {
+                                    HapticFeedback.selectionClick();
+                                  }
+                                },
+                                behavior: HitTestBehavior.opaque,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: _SharedPill(warning: unpaid),
+                                ),
+                              ),
+                            )
+                          : Semantics(
+                              button: true,
+                              label: l10n.itemNames(item.description, names),
+                              excludeSemantics: true,
+                              onTap: _toggleExpanded,
+                              child: GestureDetector(
+                                // The faces always open the item, even while
+                                // people are picked, to see every name.
+                                onTap: _toggleExpanded,
+                                behavior: HitTestBehavior.opaque,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: FaceStack(
+                                    people: claimers,
+                                    initials: widget.initials,
+                                  ),
+                                ),
+                              ),
+                            ),
+                      price: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.38,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(
+                            BillProcessor.formatCurrency(
+                              item.totalPrice,
+                              currency,
+                            ),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: controller.isQuantityOrUnitEdited(item)
+                                  ? Colors.orange
+                                  : colors.onSurface,
                             ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                     if (_expanded) ...[
                       const SizedBox(height: 12),
@@ -578,4 +571,61 @@ class _LongPressTip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An item's name, who had it and its price: side by side, or with big
+/// text the name on its own line above the other two.
+class _ItemLine extends StatelessWidget {
+  const _ItemLine({
+    required this.big,
+    required this.name,
+    required this.who,
+    required this.price,
+  });
+
+  final bool big;
+  final Widget name;
+  final Widget who;
+  final Widget price;
+
+  @override
+  Widget build(BuildContext context) => big
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            name,
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Flexible(child: _fitted(who)),
+                const SizedBox(width: 10),
+                const Spacer(),
+                price,
+              ],
+            ),
+          ],
+        )
+      : Row(
+          children: [
+            // The name keeps most of the row; a huge price shrinks to fit
+            // instead of squeezing it.
+            Expanded(child: name),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.3,
+              ),
+              child: _fitted(who),
+            ),
+            const SizedBox(width: 10),
+            price,
+          ],
+        );
+
+  /// "Shared" or the faces shrink to fit rather than push the price out.
+  Widget _fitted(Widget child) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: child,
+  );
 }

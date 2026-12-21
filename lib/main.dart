@@ -6,6 +6,7 @@ import 'l10n/l10n.dart';
 import 'screens/bill_splitter_screen.dart';
 import 'services/app_language.dart';
 import 'theme/app_theme.dart';
+import 'ui/text_size.dart';
 
 void main() async {
   // Ensure Flutter is initialized
@@ -149,7 +150,10 @@ class _BillSplitterAppState extends State<BillSplitterApp>
             ),
           );
         };
-        return widget!;
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: maxTextScale,
+          child: widget!,
+        );
       },
     );
   }

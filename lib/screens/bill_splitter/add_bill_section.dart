@@ -10,6 +10,7 @@ import '../../controllers/bill_split_controller.dart';
 import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
 import '../../ui/press_fade.dart';
+import '../../ui/text_size.dart';
 
 /// Step 1: scan the receipt (the main way in), pick a photo, or type it in.
 /// While a photo is read it stays large under a scanning sweep; once there's
@@ -592,6 +593,27 @@ class _ReceiptSummary extends StatelessWidget {
     final total = controller.effectiveTotals.grandTotal;
     final manual = bill.source == ScanSource.manual;
 
+    final big = isBigText(context);
+    final totalText = Text(
+      BillProcessor.formatCurrency(total, bill.currency),
+      style: TextStyle(
+        color: colors.primary,
+        fontWeight: FontWeight.w700,
+        fontSize: 16,
+      ),
+    );
+    final links = [
+      TextButton.icon(
+        onPressed: onScanAgain,
+        icon: const Icon(Icons.document_scanner_outlined, size: 18),
+        label: Text(l10n.scanAgain),
+      ),
+      TextButton.icon(
+        onPressed: onFromPhotos,
+        icon: const Icon(Icons.photo_outlined, size: 18),
+        label: Text(l10n.fromPhotos),
+      ),
+    ];
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -646,37 +668,22 @@ class _ReceiptSummary extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
+                    // With big text the total goes under the count.
+                    if (big) totalText,
                   ],
                 ),
               ),
-              Text(
-                BillProcessor.formatCurrency(total, bill.currency),
-                style: TextStyle(
-                  color: colors.primary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
-                ),
-              ),
+              if (!big) totalText,
             ],
           ),
           const SizedBox(height: 6),
           Divider(color: colors.outline, height: 1),
-          Row(
+          // Side by side, or one above the other with big text.
+          Flex(
+            direction: big ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onScanAgain,
-                  icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                  label: Text(l10n.scanAgain),
-                ),
-              ),
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onFromPhotos,
-                  icon: const Icon(Icons.photo_outlined, size: 18),
-                  label: Text(l10n.fromPhotos),
-                ),
-              ),
+              for (final link in links) big ? link : Expanded(child: link),
             ],
           ),
         ],

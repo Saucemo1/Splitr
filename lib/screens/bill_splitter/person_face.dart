@@ -94,6 +94,8 @@ class PersonFace extends StatelessWidget {
         child: Text(
           initials,
           maxLines: 1,
+          // The letters stay the circle's size whatever the text size.
+          textScaler: TextScaler.noScaling,
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w800,

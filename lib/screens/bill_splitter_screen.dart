@@ -18,6 +18,7 @@ import 'bill_splitter/face_tile.dart';
 import 'bill_splitter/people_section.dart';
 import 'bill_splitter/split_results_section.dart';
 import 'live_scan_screen.dart';
+import '../ui/text_size.dart';
 
 /// The app's single screen: add a bill, then one page with who's
 /// splitting, the items and everyone's share. State and rules live in [BillSplitController]; this widget lays
@@ -261,16 +262,19 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         preferredSize: const Size.fromHeight(kToolbarHeight),
         child: Directionality(
           textDirection: TextDirection.ltr,
-          child: AppBar(
-            title: Text(
-              'Splitr',
-              style: Theme.of(context).textTheme.headlineMedium,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: barTextScale,
+            child: AppBar(
+              title: Text(
+                'Splitr',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              centerTitle: true,
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              foregroundColor: colors.onSurface,
+              actions: [_LanguageToggle()],
             ),
-            centerTitle: true,
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            foregroundColor: colors.onSurface,
-            actions: [_LanguageToggle()],
           ),
         ),
       ),
