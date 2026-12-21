@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter/face_tile.dart';
+import 'package:split_the_check/screens/bill_splitter/people_section.dart';
 import 'package:split_the_check/screens/bill_splitter/person_face.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
@@ -440,6 +441,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Who had it'), findsOneWidget);
     expect(controller.claimersOf('burger'), hasLength(5));
+  });
+
+  testWidgets('the pinned card keeps the faces where they were slid to', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    // More faces than fit across the card.
+    for (var i = 0; i < 24; i++) {
+      controller.addNumbered((n) => 'P$n');
+    }
+    await tester.pump();
+
+    ScrollPosition stripIn(Finder card) => tester
+        .state<ScrollableState>(
+          find.descendant(of: card, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final inPlace = find.byType(PeopleSection);
+
+    await tester.drag(
+      find.bySemanticsLabel(RegExp('^P3,')),
+      const Offset(-150, 0),
+    );
+    await tester.pumpAndSettle();
+    final slid = stripIn(inPlace).pixels;
+    expect(slid, greaterThan(0));
+
+    await tester.ensureVisible(find.text('Start a new bill'));
+    await tester.pumpAndSettle();
+    final pinned = find.byType(PinnedPeopleCard);
+    expect(stripIn(pinned).pixels, closeTo(slid, 1));
+
+    // Sliding the pinned faces moves the card in place too.
+    await tester.drag(
+      find.descendant(
+        of: pinned,
+        matching: find.bySemanticsLabel(RegExp('^P5,')),
+      ),
+      const Offset(-60, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(stripIn(inPlace).pixels, closeTo(stripIn(pinned).pixels, 1));
+    expect(stripIn(pinned).pixels, greaterThan(slid));
   });
 
   testWidgets('tapping the receipt photo opens it full screen', (tester) async {

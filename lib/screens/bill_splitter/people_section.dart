@@ -50,8 +50,34 @@ class PeopleSectionState extends State<PeopleSection> {
     saved.value++;
   }
 
+  /// The faces' sideways position, shared by the card in place and its
+  /// pinned copy: sliding one moves the other, and the pinned copy opens
+  /// where the card was.
+  late final _strip = ScrollController()..addListener(_syncPinned);
+  late final _pinnedStrip = _FollowingController(_strip)
+    ..addListener(_syncInPlace);
+  bool _syncing = false;
+
+  void _syncPinned() => _follow(_strip, _pinnedStrip);
+  void _syncInPlace() => _follow(_pinnedStrip, _strip);
+
+  void _follow(ScrollController from, ScrollController to) {
+    if (_syncing || !from.hasClients || !to.hasClients) return;
+    if ((to.offset - from.offset).abs() < 0.5) return;
+    _syncing = true;
+    to.jumpTo(
+      from.offset.clamp(
+        to.position.minScrollExtent,
+        to.position.maxScrollExtent,
+      ),
+    );
+    _syncing = false;
+  }
+
   @override
   void dispose() {
+    _strip.dispose();
+    _pinnedStrip.dispose();
     saved.dispose();
     super.dispose();
   }
@@ -243,7 +269,11 @@ class PeopleSectionState extends State<PeopleSection> {
   /// shares, the +, the dotted saved names and the hint line. Pinned under
   /// the app bar the same card is drawn with [fold] going from 0 to 1 as
   /// the page scrolls, folding away the title line and the names.
-  Widget buildCard(BuildContext context, {double fold = 0}) {
+  Widget buildCard(
+    BuildContext context, {
+    double fold = 0,
+    bool pinned = false,
+  }) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final people = _c.people;
@@ -326,6 +356,7 @@ class PeopleSectionState extends State<PeopleSection> {
                 stops: [0, 12 / bounds.width, 1 - 12 / bounds.width, 1],
               ).createShader(bounds),
               child: ListView(
+                controller: pinned ? _pinnedStrip : _strip,
                 scrollDirection: Axis.horizontal,
                 // Room for the selection ring, and lined up with the title.
                 padding: const EdgeInsets.symmetric(
@@ -817,4 +848,15 @@ class _RenameDialogState extends State<_RenameDialog> {
       ],
     );
   }
+}
+
+/// Starts wherever [lead] is, so a newly pinned card opens on the same
+/// faces as the card it copies.
+class _FollowingController extends ScrollController {
+  _FollowingController(this.lead);
+
+  final ScrollController lead;
+
+  @override
+  double get initialScrollOffset => lead.hasClients ? lead.offset : 0;
 }

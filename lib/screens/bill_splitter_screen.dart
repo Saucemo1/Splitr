@@ -324,7 +324,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                             people.saved,
                           ]),
                           builder: (context, _) => PinnedPeopleCard(
-                            child: people.buildCard(context, fold: fold),
+                            child: people.buildCard(
+                              context,
+                              fold: fold,
+                              pinned: true,
+                            ),
                           ),
                         ),
                       ),
