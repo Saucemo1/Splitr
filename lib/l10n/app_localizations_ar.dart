@@ -423,9 +423,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whosSplitting => 'من سيتقاسم الفاتورة؟';
 
   @override
-  String get me => 'أنا';
-
-  @override
   String get addPersonButton => 'إضافة';
 
   @override
@@ -443,14 +440,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get setHowMany => 'تقسيم بالتساوي؟ حدّد العدد فقط دون أسماء';
-
-  @override
-  String get howMany => 'كم عدد الأشخاص؟';
-
-  @override
   String personNumber(int number) {
-    return 'شخص $number';
+    return 'P$number';
   }
 
   @override
@@ -500,4 +491,34 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get viewReceiptPhoto => 'عرض صورة الفاتورة';
+
+  @override
+  String get addSomeone => 'إضافة شخص';
+
+  @override
+  String nameSomeone(String name) {
+    return 'تسمية $name';
+  }
+
+  @override
+  String get nameOptional => 'الاسم (اختياري)';
+
+  @override
+  String get savedNames => 'الأسماء المحفوظة';
+
+  @override
+  String removeFromGroup(String name) {
+    return 'إزالة $name';
+  }
+
+  @override
+  String get editSavedName => 'اسم محفوظ';
+
+  @override
+  String get forgetSavedName => 'إزالة من الاقتراحات';
+
+  @override
+  String addSavedName(String name) {
+    return 'إضافة $name';
+  }
 }

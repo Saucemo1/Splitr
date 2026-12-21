@@ -767,12 +767,6 @@ abstract class AppLocalizations {
   /// **'Who\'s splitting?'**
   String get whosSplitting;
 
-  /// No description provided for @me.
-  ///
-  /// In en, this message translates to:
-  /// **'Me'**
-  String get me;
-
   /// No description provided for @addPersonButton.
   ///
   /// In en, this message translates to:
@@ -785,22 +779,10 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 person} other{{count} people}}'**
   String peopleCount(int count);
 
-  /// No description provided for @setHowMany.
-  ///
-  /// In en, this message translates to:
-  /// **'Splitting evenly? Skip names, just set how many'**
-  String get setHowMany;
-
-  /// No description provided for @howMany.
-  ///
-  /// In en, this message translates to:
-  /// **'How many people?'**
-  String get howMany;
-
   /// No description provided for @personNumber.
   ///
   /// In en, this message translates to:
-  /// **'Person {number}'**
+  /// **'P{number}'**
   String personNumber(int number);
 
   /// No description provided for @tapWhatOneHad.
@@ -880,6 +862,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View receipt photo'**
   String get viewReceiptPhoto;
+
+  /// No description provided for @addSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Add someone'**
+  String get addSomeone;
+
+  /// No description provided for @nameSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Name {name}'**
+  String nameSomeone(String name);
+
+  /// No description provided for @nameOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (optional)'**
+  String get nameOptional;
+
+  /// No description provided for @savedNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved names'**
+  String get savedNames;
+
+  /// No description provided for @removeFromGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String removeFromGroup(String name);
+
+  /// No description provided for @editSavedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved name'**
+  String get editSavedName;
+
+  /// No description provided for @forgetSavedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from suggestions'**
+  String get forgetSavedName;
+
+  /// No description provided for @addSavedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {name}'**
+  String addSavedName(String name);
 }
 
 class _AppLocalizationsDelegate

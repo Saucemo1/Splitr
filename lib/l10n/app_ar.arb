@@ -112,12 +112,9 @@
   "addItem": "إضافة صنف",
   "manualBillEmpty": "أضف أصناف الفاتورة واحدًا تلو الآخر.",
   "whosSplitting": "من سيتقاسم الفاتورة؟",
-  "me": "أنا",
   "addPersonButton": "إضافة",
   "peopleCount": "{count, plural, =1{شخص واحد} =2{شخصان} few{{count} أشخاص} many{{count} شخصًا} other{{count} شخص}}",
-  "setHowMany": "تقسيم بالتساوي؟ حدّد العدد فقط دون أسماء",
-  "howMany": "كم عدد الأشخاص؟",
-  "personNumber": "شخص {number}",
+  "personNumber": "P{number}",
   "tapWhatOneHad": "اضغط على ما طلبه {name}",
   "tapWhatSomeShared": "اضغط على ما تشاركه {names}",
   "pickPeopleHint": "اضغط على شخص، ثم على ما طلبه. الباقي مشترك بين الجميع.",
@@ -130,5 +127,13 @@
   "rename": "تغيير الاسم",
   "remove": "إزالة",
   "tapAgainToFinish": "اضغط على {names} مرة أخرى للإنهاء",
-  "viewReceiptPhoto": "عرض صورة الفاتورة"
+  "viewReceiptPhoto": "عرض صورة الفاتورة",
+  "addSomeone": "إضافة شخص",
+  "nameSomeone": "تسمية {name}",
+  "nameOptional": "الاسم (اختياري)",
+  "savedNames": "الأسماء المحفوظة",
+  "removeFromGroup": "إزالة {name}",
+  "editSavedName": "اسم محفوظ",
+  "forgetSavedName": "إزالة من الاقتراحات",
+  "addSavedName": "إضافة {name}"
 }

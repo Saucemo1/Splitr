@@ -419,9 +419,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whosSplitting => 'Who\'s splitting?';
 
   @override
-  String get me => 'Me';
-
-  @override
   String get addPersonButton => 'Add';
 
   @override
@@ -436,14 +433,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get setHowMany => 'Splitting evenly? Skip names, just set how many';
-
-  @override
-  String get howMany => 'How many people?';
-
-  @override
   String personNumber(int number) {
-    return 'Person $number';
+    return 'P$number';
   }
 
   @override
@@ -493,4 +484,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewReceiptPhoto => 'View receipt photo';
+
+  @override
+  String get addSomeone => 'Add someone';
+
+  @override
+  String nameSomeone(String name) {
+    return 'Name $name';
+  }
+
+  @override
+  String get nameOptional => 'Name (optional)';
+
+  @override
+  String get savedNames => 'Saved names';
+
+  @override
+  String removeFromGroup(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get editSavedName => 'Saved name';
+
+  @override
+  String get forgetSavedName => 'Remove from suggestions';
+
+  @override
+  String addSavedName(String name) {
+    return 'Add $name';
+  }
 }

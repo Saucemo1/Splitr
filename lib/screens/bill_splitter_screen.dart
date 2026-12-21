@@ -80,7 +80,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     AppLanguageScope.read(context)?.receiptScanned(bill);
     if (first) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.addMeIfEmpty(context.l10n.me);
+        if (mounted) _controller.addNumberedIfEmpty(context.l10n.personNumber);
       });
     }
   }
@@ -103,7 +103,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _afterLayout() =>
       WidgetsBinding.instance.addPostFrameCallback((_) => _updatePinned());
 
-  /// From the pinned bar's +: back up to the faces, with the name field open.
+  /// The pinned bar's +, as the big one: the next numbered person.
+  void _addNumbered() => _peopleKey.currentState?.addNumbered();
+
+  /// Holding the pinned bar's +: back up to the faces, then type a name.
   Future<void> _addFromPinned() async {
     await _scroll.animateTo(
       0,
@@ -313,7 +316,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                     listenable: _controller,
                     builder: (context, _) => PinnedFacesBar(
                       controller: _controller,
-                      onAdd: _addFromPinned,
+                      onAdd: _addNumbered,
+                      onAddLongPress: _addFromPinned,
                     ),
                   ),
                 ),

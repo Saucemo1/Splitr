@@ -12,6 +12,11 @@ Map<String, String> initialsFor(List<Person> people) {
 
   final result = <String, String>{};
   for (final p in people) {
+    // A numbered person ("P1", "P12") shows the whole label.
+    if (RegExp(r'^\p{L}\d{1,2}$', unicode: true).hasMatch(p.name.trim())) {
+      result[p.id] = p.name.trim().toUpperCase();
+      continue;
+    }
     final letter = first(p);
     if (!people.any((o) => o.id != p.id && first(o) == letter)) {
       result[p.id] = letter;

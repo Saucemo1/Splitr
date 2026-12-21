@@ -311,7 +311,6 @@
   "addItem": "Add item",
   "manualBillEmpty": "Add each item from the receipt.",
   "whosSplitting": "Who's splitting?",
-  "me": "Me",
   "addPersonButton": "Add",
   "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
   "@peopleCount": {
@@ -321,9 +320,7 @@
       }
     }
   },
-  "setHowMany": "Splitting evenly? Skip names, just set how many",
-  "howMany": "How many people?",
-  "personNumber": "Person {number}",
+  "personNumber": "P{number}",
   "@personNumber": {
     "placeholders": {
       "number": {
@@ -374,5 +371,34 @@
       }
     }
   },
-  "viewReceiptPhoto": "View receipt photo"
+  "viewReceiptPhoto": "View receipt photo",
+  "addSomeone": "Add someone",
+  "nameSomeone": "Name {name}",
+  "@nameSomeone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nameOptional": "Name (optional)",
+  "savedNames": "Saved names",
+  "removeFromGroup": "Remove {name}",
+  "@removeFromGroup": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editSavedName": "Saved name",
+  "forgetSavedName": "Remove from suggestions",
+  "addSavedName": "Add {name}",
+  "@addSavedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

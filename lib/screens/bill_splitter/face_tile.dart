@@ -189,10 +189,14 @@ class PinnedFacesBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onAdd,
+    this.onAddLongPress,
   });
 
   final BillSplitController controller;
+
+  /// Tap +: the next numbered person. Hold +: type a name.
   final VoidCallback onAdd;
+  final VoidCallback? onAddLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +241,7 @@ class PinnedFacesBar extends StatelessWidget {
                     excludeSemantics: true,
                     child: GestureDetector(
                       onTap: onAdd,
+                      onLongPress: onAddLongPress,
                       behavior: HitTestBehavior.opaque,
                       child: SizedBox(
                         width: 50,
