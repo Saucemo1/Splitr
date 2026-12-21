@@ -178,7 +178,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get assignedItems => 'الأصناف';
 
   @override
-  String get feesAndCharges => 'رسوم الخدمة';
+  String get feesAndCharges => 'رسوم أخرى';
 
   @override
   String get tax => 'الضريبة';
