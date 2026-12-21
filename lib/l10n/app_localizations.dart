@@ -566,8 +566,8 @@ abstract class AppLocalizations {
   /// No description provided for @unitPrice.
   ///
   /// In en, this message translates to:
-  /// **'Unit Price ({currency})'**
-  String unitPrice(String currency);
+  /// **'Unit price'**
+  String get unitPrice;
 
   /// No description provided for @unitPriceHint.
   ///
@@ -868,6 +868,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Step {step} of {total}'**
   String stepProgress(int step, int total);
+
+  /// No description provided for @whosSplitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Who\'s splitting?'**
+  String get whosSplitting;
+
+  /// No description provided for @me.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get me;
+
+  /// No description provided for @addPersonButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addPersonButton;
+
+  /// No description provided for @peopleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String peopleCount(int count);
+
+  /// No description provided for @setHowMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Splitting evenly? Skip names, just set how many'**
+  String get setHowMany;
+
+  /// No description provided for @howMany.
+  ///
+  /// In en, this message translates to:
+  /// **'How many people?'**
+  String get howMany;
+
+  /// No description provided for @personNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Person {number}'**
+  String personNumber(int number);
+
+  /// No description provided for @tapWhatOneHad.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap what {name} had'**
+  String tapWhatOneHad(String name);
+
+  /// No description provided for @tapWhatSomeShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap what {names} shared'**
+  String tapWhatSomeShared(String names);
+
+  /// No description provided for @untappedStayShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Untapped items stay shared'**
+  String get untappedStayShared;
+
+  /// No description provided for @pickPeopleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a face, then tap what they had. Everything else is shared.'**
+  String get pickPeopleHint;
+
+  /// No description provided for @sharedByEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by everyone'**
+  String get sharedByEveryone;
+
+  /// No description provided for @shared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get shared;
+
+  /// No description provided for @whoHadIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Who had it'**
+  String get whoHadIt;
+
+  /// No description provided for @itemNames.
+  ///
+  /// In en, this message translates to:
+  /// **'{item}: {names}'**
+  String itemNames(String item, String names);
+
+  /// No description provided for @everyonesShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone\'s share'**
+  String get everyonesShare;
+
+  /// No description provided for @eachAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} each'**
+  String eachAmount(String amount);
+
+  /// No description provided for @splitEvenlyBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Just you so far} other{Split evenly between {count}}}'**
+  String splitEvenlyBetween(int count);
+
+  /// No description provided for @personShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s share'**
+  String personShare(String name);
+
+  /// No description provided for @togetherNames.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} together'**
+  String togetherNames(String names);
+
+  /// No description provided for @seeAllPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'All {count}'**
+  String seeAllPeople(int count);
+
+  /// No description provided for @addsUpTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds up to {total}'**
+  String addsUpTo(String total);
+
+  /// No description provided for @shareWithGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends each person their share and what they had'**
+  String get shareWithGroupHint;
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rename;
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @tapAgainToFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'tap {names} again to finish'**
+  String tapAgainToFinish(String names);
+
+  /// No description provided for @viewReceiptPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'View receipt photo'**
+  String get viewReceiptPhoto;
 }
 
 class _AppLocalizationsDelegate

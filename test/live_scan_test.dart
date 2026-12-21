@@ -405,8 +405,8 @@ void main() {
         lines: (_) => onlyTheEnd,
         conditions: (_) => calm,
       );
-      expect(find.text(r'Total: $19.80'), findsOneWidget);
-      expect(find.text(r'Items add up to $6.00'), findsOneWidget);
+      expect(find.text('Total: 19.80'), findsOneWidget);
+      expect(find.text('Items add up to 6.00'), findsOneWidget);
       expect(find.text('Fit the whole receipt in the frame'), findsNothing);
       await run(tester, const Duration(seconds: 2), conditions: (_) => calm);
       expect(find.text('Fit the whole receipt in the frame'), findsOneWidget);
@@ -567,7 +567,7 @@ void main() {
         lines: (_) => onlyTheEnd,
       );
       await run(tester, const Duration(seconds: 1), conditions: (_) => calm);
-      expect(find.text(r'Total: $19.80'), findsOneWidget);
+      expect(find.text('Total: 19.80'), findsOneWidget);
     });
 
     testWidgets('closing while a photo is taken closes only the camera', (
@@ -645,6 +645,8 @@ void main() {
     expect(controller.parsedBill?.grandTotal, 19.8);
     expect(controller.parsedBill?.items, hasLength(2));
     expect(controller.error, isNull);
-    expect(find.text('Add people to start assigning items.'), findsOneWidget);
+    // Straight to the split: the items, with "Me" already in the group.
+    expect(find.text("Who's splitting?"), findsOneWidget);
+    expect(controller.people.map((p) => p.name), ['Me']);
   });
 }

@@ -83,6 +83,16 @@ class BillSplitController extends ChangeNotifier {
   final List<Person> _people = [];
   String? _addPersonError;
 
+  /// People picked at the top of the list: tapping an item then marks it
+  /// as theirs (or unmarks it). Empty when nobody is picked.
+  final Set<String> _selected = {};
+
+  /// People added by headcount ("Person 3"), which a smaller headcount may
+  /// remove again; people with typed names are never removed that way.
+  final Set<String> _placeholderIds = {};
+
+  bool _hasShared = false;
+
   ItemAssignments _itemAssignments = {};
   Map<String, bool> _itemUnitModes = {};
   Map<String, Map<String, int>> _unitAssignments = {};
@@ -181,13 +191,63 @@ class BillSplitController extends ChangeNotifier {
     );
   }
 
-  /// Whether some or all of an item still has nobody paying for it.
+  /// Whether some or all of an item still has nobody paying for it. An
+  /// item nobody has claimed is shared by everyone, so only an item split
+  /// by units with units left over, or any item before anyone is added,
+  /// is unpaid.
   bool isUnassigned(String itemId) {
     final item = itemById(itemId);
     if (item == null) return false;
+    if (_people.isEmpty) return true;
     if (isInUnitMode(itemId)) return totalAssignedUnits(itemId) < item.quantity;
-    return costAssignmentFor(itemId).isEmpty;
+    return false;
   }
+
+  /// Nobody has claimed the item, so everyone shares it.
+  bool isShared(String itemId) =>
+      !isInUnitMode(itemId) && costAssignmentFor(itemId).isEmpty;
+
+  /// Whether every item is shared by everyone: an even split.
+  bool get isEvenSplit =>
+      effectiveItems.isNotEmpty &&
+      effectiveItems.every((item) => isShared(item.id));
+
+  /// Who has claimed the item, in the order they were added; empty when
+  /// it's shared by everyone.
+  List<Person> claimersOf(String itemId) {
+    final ids = isInUnitMode(itemId)
+        ? unitAssignmentFor(itemId).keys.toSet()
+        : costAssignmentFor(itemId).toSet();
+    return [
+      for (final p in _people)
+        if (ids.contains(p.id)) p,
+    ];
+  }
+
+  /// The picked people, in the order they were added.
+  List<Person> get selectedPeople => [
+    for (final p in _people)
+      if (_selected.contains(p.id)) p,
+  ];
+
+  bool isSelected(String personId) => _selected.contains(personId);
+
+  /// Whether this bill's split has been shared yet.
+  bool get hasShared => _hasShared;
+
+  void markShared() {
+    if (_hasShared) return;
+    _hasShared = true;
+    notifyListeners();
+  }
+
+  /// Whether the person was added by headcount rather than by name.
+  bool isPlaceholder(String personId) => _placeholderIds.contains(personId);
+
+  /// Everyone's share, largest first.
+  List<SplitCalculation> get splitsLargestFirst =>
+      List.of(_splitCalculations)
+        ..sort((a, b) => b.totalOwed.compareTo(a.totalOwed));
 
   /// Items that still have an unpaid part.
   int get unassignedItemCount =>
@@ -197,12 +257,19 @@ class BillSplitController extends ChangeNotifier {
   double get assignedTotal =>
       _splitCalculations.fold<double>(0.0, (sum, s) => sum + s.totalOwed);
 
-  /// How much of the bill total nobody is paying yet, to the cent.
+  /// How much of the bill total nobody is paying yet, to the currency's
+  /// smallest unit.
   double get remainingToAssign {
     if (_parsedBill == null) return 0;
     final remaining = effectiveTotals.grandTotal - assignedTotal;
-    final cents = (remaining * 100).round();
-    return cents <= 0 ? 0 : cents / 100;
+    final unit = [
+      1,
+      10,
+      100,
+      1000,
+    ][BillProcessor.decimalsFor(_parsedBill!.currency)];
+    final units = (remaining * unit).round();
+    return units <= 0 ? 0 : units / unit;
   }
 
   bool isDescriptionEdited(BillItem item) {
@@ -326,6 +393,8 @@ class BillSplitController extends ChangeNotifier {
   void _useBill(ParsedBill bill) {
     _parsedBill = bill;
     _uploadState = UploadState.ready;
+    _hasShared = false;
+    _selected.clear();
     _originalScannedItems = List<BillItem>.from(bill.items);
     _itemAssignments = {for (final item in bill.items) item.id: <String>[]};
     _invalidate();
@@ -397,6 +466,53 @@ class BillSplitController extends ChangeNotifier {
     return true;
   }
 
+  /// Adds [name] as the first person when nobody has been added yet, so a
+  /// new bill starts with the phone's owner.
+  void addMeIfEmpty(String name) {
+    if (_people.isEmpty) addPerson(name);
+  }
+
+  /// Renames a person; false (and [addPersonError]) if the name is taken.
+  bool renamePerson(String personId, String rawName) {
+    final name = rawName.trim();
+    final index = _people.indexWhere((p) => p.id == personId);
+    if (index < 0 || name.isEmpty) return false;
+    if (_people.any(
+      (p) => p.id != personId && p.name.toLowerCase() == name.toLowerCase(),
+    )) {
+      _addPersonError = 'A person with this name already exists.';
+      notifyListeners();
+      return false;
+    }
+    _people[index] = _people[index].copyWith(name: name);
+    _placeholderIds.remove(personId);
+    _addPersonError = null;
+    _recalculate();
+    return true;
+  }
+
+  /// Makes the group [count] people for an even split, adding people
+  /// named by [nameFor] (such as "Person 3") or removing the ones added
+  /// this way, newest first. People with typed names are kept.
+  void setHeadcount(int count, String Function(int number) nameFor) {
+    while (_people.length < count) {
+      var number = _people.length + 1;
+      // Skip numbers already used by name; give up rather than loop if
+      // [nameFor] keeps returning taken names.
+      for (var tries = 0; tries < 1000; tries++) {
+        if (!_people.any((p) => p.name == nameFor(number))) break;
+        number++;
+      }
+      if (!addPerson(nameFor(number))) break;
+      _placeholderIds.add(_people.last.id);
+    }
+    for (final person in _people.reversed.toList()) {
+      if (_people.length <= count) break;
+      if (_placeholderIds.contains(person.id)) removePerson(person.id);
+    }
+    _recalculate();
+  }
+
   void clearAddPersonError() {
     if (_addPersonError == null) return;
     _addPersonError = null;
@@ -406,6 +522,8 @@ class BillSplitController extends ChangeNotifier {
   void removePerson(String personId) {
     _people.removeWhere((p) => p.id == personId);
     _selectedForSumming.remove(personId);
+    _selected.remove(personId);
+    _placeholderIds.remove(personId);
 
     _itemAssignments = {
       for (final entry in _itemAssignments.entries)
@@ -434,6 +552,48 @@ class BillSplitController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   // Assigning items
   // ---------------------------------------------------------------------------
+
+  /// Picks or unpicks a person at the top of the list.
+  void toggleSelected(String personId) {
+    if (!_selected.remove(personId)) _selected.add(personId);
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    if (_selected.isEmpty) return;
+    _selected.clear();
+    notifyListeners();
+  }
+
+  /// With people picked, a tap on an item marks it as theirs, or unmarks it
+  /// if they all have it already. An item claimed by everyone, or by
+  /// nobody, is shared. Returns false when nobody is picked.
+  bool claim(String itemId) {
+    if (_selected.isEmpty || itemById(itemId) == null) return false;
+    final picked = _selected.toList();
+    final claimers = isInUnitMode(itemId)
+        ? <String>[]
+        : List<String>.from(costAssignmentFor(itemId));
+    _unitAssignments.remove(itemId);
+    _itemUnitModes.remove(itemId);
+    if (picked.every(claimers.contains)) {
+      claimers.removeWhere(picked.contains);
+    } else {
+      for (final id in picked) {
+        if (!claimers.contains(id)) claimers.add(id);
+      }
+    }
+    _itemAssignments[itemId] = _normalized(claimers);
+    _recalculate();
+    return true;
+  }
+
+  /// Everyone named is the same as shared, which also takes in anyone
+  /// added later.
+  List<String> _normalized(List<String> claimers) =>
+      _people.isNotEmpty && _people.every((p) => claimers.contains(p.id))
+      ? <String>[]
+      : claimers;
 
   /// Handles a tap on a person's chip under an item. Returns true when the
   /// screen should open the unit selector for that person instead.
@@ -466,7 +626,7 @@ class BillSplitController extends ChangeNotifier {
 
     final selection = List<String>.from(costAssignmentFor(itemId));
     if (!selection.remove(personId)) selection.add(personId);
-    _itemAssignments[itemId] = selection;
+    _itemAssignments[itemId] = _normalized(selection);
     _recalculate();
     return false;
   }
@@ -510,16 +670,12 @@ class BillSplitController extends ChangeNotifier {
     }
   }
 
-  /// Everyone shares the item; in unit mode this clears the units instead.
+  /// Everyone shares the item (claims and units cleared).
   void selectAll(String itemId) {
     if (_parsedBill?.items.any((i) => i.id == itemId) != true) return;
-
-    if (isInUnitMode(itemId)) {
-      _unitAssignments[itemId] = {};
-      _itemUnitModes[itemId] = false;
-    } else {
-      _itemAssignments[itemId] = _people.map((p) => p.id).toList();
-    }
+    _itemAssignments[itemId] = <String>[];
+    _unitAssignments[itemId] = {};
+    _itemUnitModes[itemId] = false;
     _recalculate();
   }
 
@@ -649,6 +805,9 @@ class BillSplitController extends ChangeNotifier {
     _imageFile = null;
     _parsedBill = null;
     _people.clear();
+    _selected.clear();
+    _placeholderIds.clear();
+    _hasShared = false;
     _clearAssignments();
     _splitCalculations = [];
     _selectedForSumming.clear();
@@ -691,6 +850,11 @@ class BillSplitController extends ChangeNotifier {
       if (isInUnitMode(itemId)) {
         assignments[itemId] = _unitAssignments[itemId]!;
       }
+    }
+    // An item nobody has claimed is shared by everyone.
+    final everyone = [for (final p in _people) p.id];
+    for (final item in effectiveItems) {
+      if (isShared(item.id)) assignments[item.id] = everyone;
     }
 
     final effectiveBill = ParsedBill(

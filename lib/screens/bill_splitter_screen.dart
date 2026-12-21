@@ -9,23 +9,28 @@ import '../l10n/l10n.dart';
 import '../models/bill_models.dart';
 import '../services/app_language.dart';
 import '../services/live_receipt_scanner.dart';
+import '../services/recent_names.dart';
 import '../widgets/alert_message.dart';
 import 'bill_splitter/add_bill_section.dart';
-import 'bill_splitter/add_people_section.dart';
 import 'bill_splitter/assign_items_section.dart';
-import 'bill_splitter/assignment_status_bar.dart';
+import 'bill_splitter/face_tile.dart';
+import 'bill_splitter/people_section.dart';
 import 'bill_splitter/split_results_section.dart';
 import 'live_scan_screen.dart';
 
-/// The app's single screen: add a bill, add people, assign items, see the
-/// split. State and rules live in [BillSplitController]; this widget lays
+/// The app's single screen: add a bill, then one page with who's
+/// splitting, the items and everyone's share. State and rules live in [BillSplitController]; this widget lays
 /// out the sections and handles the image picker.
 class BillSplitterScreen extends StatefulWidget {
   const BillSplitterScreen({
     super.key,
     this.controller,
     this.liveScanner = const LiveReceiptScanner(),
+    this.recentNames,
   });
+
+  /// Names from earlier bills; kept in a file on the phone unless given.
+  final RecentNames? recentNames;
 
   /// Supplied by tests; the screen creates its own otherwise.
   final BillSplitController? controller;
@@ -41,6 +46,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   late final BillSplitController _controller =
       widget.controller ?? BillSplitController();
   final _imagePicker = ImagePicker();
+  late final RecentNames _recentNames = widget.recentNames ?? FileRecentNames();
+  final _scroll = ScrollController();
+  final _bodyKey = GlobalKey();
+  final _stripKey = GlobalKey();
+  final _peopleKey = GlobalKey<PeopleSectionState>();
+
+  /// Whether the big faces have scrolled away, so the slim bar is pinned.
+  bool _pinned = false;
   ParsedBill? _lastBill;
 
   @override
@@ -51,15 +64,57 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
   /// Tells the app's language about each newly scanned receipt, so an
   /// Arabic receipt switches the app to Arabic.
+  ///
+  /// A bill after an empty screen also starts the group with "Me", once
+  /// the language has followed the receipt.
   void _reportNewBill() {
     final bill = _controller.parsedBill;
-    if (!mounted || bill == null || identical(bill, _lastBill)) return;
+    if (bill == null) {
+      _lastBill = null;
+      return;
+    }
+    if (!mounted || identical(bill, _lastBill)) return;
+    final first = _lastBill == null;
     _lastBill = bill;
     AppLanguageScope.read(context)?.receiptScanned(bill);
+    if (first) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.addMeIfEmpty(context.l10n.me);
+      });
+    }
+  }
+
+  /// Pins the slim faces bar once the strip of faces is out of sight.
+  void _updatePinned() {
+    if (!mounted) return;
+    final strip = _stripKey.currentContext?.findRenderObject() as RenderBox?;
+    final body = _bodyKey.currentContext?.findRenderObject() as RenderBox?;
+    var pinned = false;
+    if (strip != null && body != null && strip.attached && strip.hasSize) {
+      final bottom = strip
+          .localToGlobal(Offset(0, strip.size.height), ancestor: body)
+          .dy;
+      pinned = bottom < 8 && _controller.people.length >= 2;
+    }
+    if (pinned != _pinned) setState(() => _pinned = pinned);
+  }
+
+  void _afterLayout() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _updatePinned());
+
+  /// From the pinned bar's +: back up to the faces, with the name field open.
+  Future<void> _addFromPinned() async {
+    await _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+    _peopleKey.currentState?.startAdding();
   }
 
   @override
   void dispose() {
+    _scroll.dispose();
     _controller.removeListener(_reportNewBill);
     if (widget.controller == null) {
       _controller.dispose();
@@ -187,12 +242,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      bottomNavigationBar: SafeArea(
-        child: ListenableBuilder(
-          listenable: _controller,
-          builder: (context, _) => AssignmentStatusBar(controller: _controller),
-        ),
-      ),
       // The bar is laid out left-to-right in both languages, so the
       // language toggle stays in the top-right corner instead of jumping to
       // the other side when the app switches to Arabic.
@@ -217,13 +266,45 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         child: GestureDetector(
           // Dismiss the keyboard when tapping outside text fields.
           onTap: () => FocusScope.of(context).unfocus(),
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) => _buildSections(context),
-            ),
+          child: Stack(
+            key: _bodyKey,
+            children: [
+              NotificationListener<ScrollNotification>(
+                onNotification: (_) {
+                  _updatePinned();
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: ListenableBuilder(
+                    listenable: _controller,
+                    builder: (context, _) {
+                      _afterLayout();
+                      return _buildSections(context);
+                    },
+                  ),
+                ),
+              ),
+              if (_pinned)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: ListenableBuilder(
+                    listenable: _controller,
+                    builder: (context, _) => PinnedFacesBar(
+                      controller: _controller,
+                      onAdd: _addFromPinned,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -258,23 +339,27 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         ),
         const SizedBox(height: 12),
         if (hasBill) ...[
-          AddPeopleSection(controller: _controller),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          PeopleSection(
+            key: _peopleKey,
+            controller: _controller,
+            recentNames: _recentNames,
+            stripKey: _stripKey,
+          ),
           AssignItemsSection(controller: _controller),
-          const SizedBox(height: 12),
-          if (_controller.splitCalculations.isNotEmpty)
+          if (_controller.people.length >= 2 &&
+              _controller.effectiveItems.isNotEmpty)
             SplitResultsSection(controller: _controller),
-          const SizedBox(height: 12),
+          const SizedBox(height: 24),
           Center(
-            child: FilledButton(
+            child: TextButton.icon(
               onPressed: _confirmReset,
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.error,
-                foregroundColor: colors.onError,
-              ),
-              child: Text(context.l10n.startNewBill),
+              icon: const Icon(Icons.refresh),
+              label: Text(context.l10n.startNewBill),
+              style: TextButton.styleFrom(foregroundColor: colors.error),
             ),
           ),
+          const SizedBox(height: 12),
         ],
       ],
     );

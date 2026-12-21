@@ -206,9 +206,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
 
                   // Unit Price
                   Text(
-                    context.l10n.unitPrice(
-                      BillProcessor.currencyLabel(widget.currency),
-                    ),
+                    context.l10n.unitPrice,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),

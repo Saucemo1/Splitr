@@ -250,14 +250,7 @@
       }
     }
   },
-  "unitPrice": "Unit Price ({currency})",
-  "@unitPrice": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
-      }
-    }
-  },
+  "unitPrice": "Unit price",
   "unitPriceHint": "Enter unit price",
   "originalUnitPrice": "Original Unit Price: {price}",
   "@originalUnitPrice": {
@@ -400,5 +393,120 @@
         "type": "int"
       }
     }
-  }
+  },
+  "whosSplitting": "Who's splitting?",
+  "me": "Me",
+  "addPersonButton": "Add",
+  "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@peopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setHowMany": "Splitting evenly? Skip names, just set how many",
+  "howMany": "How many people?",
+  "personNumber": "Person {number}",
+  "@personNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "tapWhatOneHad": "Tap what {name} had",
+  "@tapWhatOneHad": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tapWhatSomeShared": "Tap what {names} shared",
+  "@tapWhatSomeShared": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "untappedStayShared": "Untapped items stay shared",
+  "pickPeopleHint": "Tap a face, then tap what they had. Everything else is shared.",
+  "sharedByEveryone": "Shared by everyone",
+  "shared": "Shared",
+  "whoHadIt": "Who had it",
+  "itemNames": "{item}: {names}",
+  "@itemNames": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "everyonesShare": "Everyone's share",
+  "eachAmount": "{amount} each",
+  "@eachAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitEvenlyBetween": "{count, plural, =1{Just you so far} other{Split evenly between {count}}}",
+  "@splitEvenlyBetween": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "personShare": "{name}'s share",
+  "@personShare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "togetherNames": "{names} together",
+  "@togetherNames": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "seeAllPeople": "All {count}",
+  "@seeAllPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addsUpTo": "Adds up to {total}",
+  "@addsUpTo": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "shareWithGroupHint": "Sends each person their share and what they had",
+  "share": "Share",
+  "rename": "Rename",
+  "remove": "Remove",
+  "tapAgainToFinish": "tap {names} again to finish",
+  "@tapAgainToFinish": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "viewReceiptPhoto": "View receipt photo"
 }

@@ -1,5 +1,6 @@
 import '../../l10n/l10n.dart';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -7,215 +8,232 @@ import '../../controllers/bill_split_controller.dart';
 import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
 import '../../services/split_share_text.dart';
-import '../../theme/person_colors.dart';
-import '../../widgets/combined_total_row.dart';
-import 'section_header.dart';
+import 'person_face.dart';
 
-/// Step 4: what each person owes, a breakdown per person, and a combined
-/// total for any group of people.
+/// Opens the share sheet with everyone's share and what they had.
+void shareWithGroup(BuildContext buttonContext, BillSplitController c) {
+  // iPad shows the share sheet as a popover anchored to the button.
+  final box = buttonContext.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  HapticFeedback.lightImpact();
+  c.markShared();
+  SharePlus.instance.share(
+    ShareParams(
+      text: buildGroupShareText(
+        splits: c.splitsLargestFirst,
+        currency: c.parsedBill!.currency,
+        billTotal: c.effectiveTotals.grandTotal,
+        notAssigned: c.remainingToAssign,
+        l10n: buttonContext.l10n,
+      ),
+      subject: buttonContext.l10n.ourBill,
+      sharePositionOrigin: origin,
+    ),
+  );
+}
+
+/// What each person owes, largest first, with what they had one tap away,
+/// and the button that sends it all to the group.
 class SplitResultsSection extends StatelessWidget {
   const SplitResultsSection({super.key, required this.controller});
 
   final BillSplitController controller;
 
-  void _showSelectionSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) => _CombinedTotalSheet(controller: controller),
-      ),
-    );
-  }
-
-  void _shareWithGroup(BuildContext buttonContext) {
-    // iPad shows the share sheet as a popover anchored to the button.
-    final box = buttonContext.findRenderObject() as RenderBox?;
-    final origin = box == null
-        ? null
-        : box.localToGlobal(Offset.zero) & box.size;
-
-    SharePlus.instance.share(
-      ShareParams(
-        text: buildGroupShareText(
-          splits: controller.splitCalculations,
-          currency: controller.parsedBill!.currency,
-          billTotal: controller.effectiveTotals.grandTotal,
-          notAssigned: controller.remainingToAssign,
-          l10n: buttonContext.l10n,
-        ),
-        subject: buttonContext.l10n.ourBill,
-        sharePositionOrigin: origin,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final splits = controller.splitCalculations;
+    final splits = controller.splitsLargestFirst;
+    final bill = controller.parsedBill!;
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final initials = initialsFor(controller.people);
+    final remaining = controller.remainingToAssign;
+    String money(double amount) =>
+        BillProcessor.formatCurrency(amount, bill.currency);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 40),
-        SectionHeader(step: 4, title: context.l10n.resultsStep),
-        const SizedBox(height: 24),
-        for (final split in splits)
-          _SplitCard(
-            key: ValueKey(split.personId),
-            controller: controller,
-            split: split,
+        const SizedBox(height: 28),
+        Text(
+          l10n.everyonesShare,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < splits.length; i++) ...[
+                if (i > 0)
+                  Divider(height: 1, indent: 66, color: colors.outline),
+                _ShareRow(
+                  key: ValueKey(splits[i].personId),
+                  controller: controller,
+                  split: splits[i],
+                  initials: initials,
+                ),
+              ],
+            ],
           ),
-        if (splits.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: Builder(
-              // Own context so the iPad share popover anchors to this button.
-              builder: (buttonContext) => FilledButton.icon(
-                onPressed: () => _shareWithGroup(buttonContext),
-                icon: const Icon(Icons.ios_share),
-                label: Text(context.l10n.shareWithGroup),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Icon(
+              remaining == 0 ? Icons.check_circle : Icons.info_outline,
+              size: 18,
+              color: remaining == 0
+                  ? Colors.green.shade700
+                  : Colors.orange.shade800,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                remaining == 0
+                    ? l10n.addsUpTo(
+                        money(controller.effectiveTotals.grandTotal),
+                      )
+                    : l10n.notAssignedYet(money(remaining)),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: remaining == 0
+                      ? Colors.green.shade800
+                      : Colors.orange.shade900,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: Builder(
+            // Own context so the iPad share popover anchors to this button.
+            builder: (buttonContext) => FilledButton.icon(
+              onPressed: () => shareWithGroup(buttonContext, controller),
+              icon: const Icon(Icons.ios_share),
+              label: Text(l10n.shareWithGroup),
+              style: FilledButton.styleFrom(
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          CombinedTotalRow(
-            amount: controller.summedTotal ?? 0.0,
-            currency: controller.parsedBill!.currency,
-            selectedCount: controller.selectedForSumming.length,
-            totalCount: controller.people.length,
-            onTap: () => _showSelectionSheet(context),
-            isEnabled: controller.selectedForSumming.isNotEmpty,
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: Text(
+            l10n.shareWithGroupHint,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
-        ],
+        ),
       ],
     );
   }
 }
 
-class _PersonAvatar extends StatelessWidget {
-  const _PersonAvatar({required this.person, required this.size});
-
-  final Person person;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorTheme = PersonColors.getColorTheme(person.color);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: colorTheme['unselected'],
-        borderRadius: BorderRadius.circular(size / 2),
-      ),
-      child: Center(
-        child: Text(
-          person.name[0].toUpperCase(),
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: colorTheme['text'],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SplitCard extends StatelessWidget {
-  const _SplitCard({super.key, required this.controller, required this.split});
+class _ShareRow extends StatelessWidget {
+  const _ShareRow({
+    super.key,
+    required this.controller,
+    required this.split,
+    required this.initials,
+  });
 
   final BillSplitController controller;
   final SplitCalculation split;
+  final Map<String, String> initials;
 
   @override
   Widget build(BuildContext context) {
     final person = controller.personById(split.personId);
     if (person == null) return const SizedBox.shrink();
-
     final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final isSelected = controller.isSelectedForSumming(split.personId);
+    final l10n = context.l10n;
+    final currency = controller.parsedBill!.currency;
     final isExpanded = controller.isExpanded(split.personId);
+    final had = [
+      for (final item in split.breakdown.items)
+        (item.assignedQuantity ?? item.quantity) > 1
+            ? '${item.assignedQuantity ?? item.quantity}× ${item.description}'
+            : item.description,
+    ].join(l10n.listSeparator);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        children: [
-          GestureDetector(
-            onTap: () => controller.toggleSumSelection(split.personId),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  _PersonAvatar(person: person, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      person.name,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: colors.primary,
+    return Column(
+      children: [
+        InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            controller.toggleExpanded(split.personId);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                PersonFace(
+                  person: person,
+                  initials: initials[person.id] ?? '',
+                  size: 36,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        person.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
+                      if (had.isNotEmpty)
+                        Text(
+                          had,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    BillProcessor.formatCurrency(
-                      split.totalOwed,
-                      controller.parsedBill!.currency,
-                    ),
-                    style: textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colors.primary,
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  BillProcessor.formatCurrency(split.totalOwed, currency),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: colors.primary,
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    isSelected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: isSelected
-                        ? colors.primary
-                        : colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  isExpanded ? Icons.expand_less : Icons.expand_more,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                  semanticLabel: isExpanded
+                      ? l10n.hideSummary
+                      : l10n.viewSummary,
+                ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => controller.toggleExpanded(split.personId),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  isExpanded
-                      ? context.l10n.hideSummary
-                      : context.l10n.viewSummary,
-                  style: TextStyle(fontSize: 12, color: colors.primary),
-                ),
-              ),
-            ),
-          ),
-          if (isExpanded)
-            _SplitBreakdownPanel(
-              split: split,
-              currency: controller.parsedBill!.currency,
-            ),
-        ],
-      ),
+        ),
+        if (isExpanded) _SplitBreakdownPanel(split: split, currency: currency),
+      ],
     );
   }
 }
@@ -425,66 +443,6 @@ class _FeeRow extends StatelessWidget {
               color: isDiscount ? colors.error : colors.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CombinedTotalSheet extends StatelessWidget {
-  const _CombinedTotalSheet({required this.controller});
-
-  final BillSplitController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.selectPeopleCombined,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 16),
-          for (final person in controller.people)
-            ListTile(
-              leading: _PersonAvatar(person: person, size: 32),
-              title: Text(person.name),
-              trailing: Checkbox(
-                value: controller.isSelectedForSumming(person.id),
-                onChanged: (_) => controller.toggleSumSelection(person.id),
-              ),
-              onTap: () => controller.toggleSumSelection(person.id),
-            ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(context.l10n.done),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () {
-                    controller.clearSumSelection();
-                    Navigator.pop(context);
-                  },
-                  child: Text(context.l10n.clearAll),
-                ),
-              ),
-            ],
           ),
         ],
       ),

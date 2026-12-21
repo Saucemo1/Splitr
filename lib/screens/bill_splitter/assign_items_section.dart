@@ -11,11 +11,14 @@ import '../../ui/chips/app_chip.dart';
 import '../../widgets/edit_item_sheet.dart';
 import '../../widgets/unit_selector_sheet.dart';
 import 'bill_summary_card.dart';
-import 'section_header.dart';
+import 'person_face.dart';
 import 'undo_snack_bar.dart';
 
-/// Step 3: one card per item, with a chip per person to assign it.
-/// Swipe right to delete an item, left to edit it.
+/// The receipt's items. Each says who had it: faces, or "Shared" when
+/// nobody has claimed it, so the bill always adds up. With faces picked
+/// above, a tap marks an item as theirs; with nobody picked, a tap opens the
+/// item to show every name and change who had it. Swipe toward the end to
+/// delete an item, toward the start to edit it.
 class AssignItemsSection extends StatelessWidget {
   const AssignItemsSection({super.key, required this.controller});
 
@@ -25,53 +28,53 @@ class AssignItemsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final isManual = controller.parsedBill!.source == ScanSource.manual;
     final hint = Theme.of(context).colorScheme.onSurfaceVariant;
+    final items = controller.effectiveItems;
+    final initials = initialsFor(controller.people);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 40),
-        SectionHeader(step: 3, title: context.l10n.assignStep),
-        const SizedBox(height: 24),
-        if (controller.people.isEmpty &&
-            controller.effectiveItems.isNotEmpty) ...[
-          Center(
-            child: Text(
-              context.l10n.addPeopleFirst,
-              style: TextStyle(color: hint),
+        const SizedBox(height: 28),
+        Text(
+          context.l10n.items,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                isManual
+                    ? context.l10n.manualBillEmpty
+                    : context.l10n.noItemsFound,
+                style: TextStyle(color: hint),
+                textAlign: TextAlign.center,
+              ),
             ),
+          )
+        else if (controller.people.length >= 2 &&
+            controller.selectedPeople.isEmpty)
+          Text(
+            context.l10n.pickPeopleHint,
+            style: TextStyle(color: hint, fontSize: 13),
           ),
-          if (isManual) const SizedBox(height: 16),
-        ] else if (controller.effectiveItems.isEmpty)
-          Center(
-            child: Text(
-              isManual
-                  ? context.l10n.manualBillEmpty
-                  : context.l10n.noItemsFound,
-              style: TextStyle(color: hint),
-              textAlign: TextAlign.center,
-            ),
+        const SizedBox(height: 12),
+        for (final item in items)
+          _ItemCard(
+            key: ValueKey(item.id),
+            controller: controller,
+            item: item,
+            initials: initials,
           ),
-        // A typed-in bill shows its items as they're added, people or not.
-        if (controller.people.isNotEmpty || isManual)
-          for (final item in controller.effectiveItems)
-            _ItemCard(
-              key: ValueKey(item.id),
-              controller: controller,
-              item: item,
-            ),
-        if (controller.people.isNotEmpty ||
-            isManual ||
-            controller.effectiveItems.isEmpty) ...[
-          const SizedBox(height: 4),
-          Center(
-            child: TextButton.icon(
-              onPressed: () => showAddItemSheet(context, controller),
-              icon: const Icon(Icons.add),
-              label: Text(context.l10n.addItem),
-            ),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => showAddItemSheet(context, controller),
+            icon: const Icon(Icons.add),
+            label: Text(context.l10n.addItem),
           ),
-          const SizedBox(height: 12),
-        ],
+        ),
         BillSummaryCard(controller: controller),
       ],
     );
@@ -106,22 +109,36 @@ void showAddItemSheet(BuildContext context, BillSplitController controller) {
   );
 }
 
-class _ItemCard extends StatelessWidget {
-  const _ItemCard({super.key, required this.controller, required this.item});
+class _ItemCard extends StatefulWidget {
+  const _ItemCard({
+    super.key,
+    required this.controller,
+    required this.item,
+    required this.initials,
+  });
 
   final BillSplitController controller;
   final BillItem item;
+  final Map<String, String> initials;
 
-  /// Long descriptions get a smaller font so they fit on the card.
+  @override
+  State<_ItemCard> createState() => _ItemCardState();
+}
+
+class _ItemCardState extends State<_ItemCard> {
+  bool _expanded = false;
+
+  BillSplitController get controller => widget.controller;
+  BillItem get item => widget.item;
+
+  /// Long descriptions get a smaller font so they fit.
   static double _descriptionFontSize(String description) {
-    const base = 22.0;
+    const base = 17.0;
     final length = description.length;
     if (length <= 30) return base;
-    if (length <= 50) return base * 0.95;
-    if (length <= 70) return base * 0.9;
+    if (length <= 60) return base * 0.92;
     if (length <= 90) return base * 0.85;
-    if (length <= 120) return base * 0.8;
-    return base * 0.75;
+    return base * 0.78;
   }
 
   /// Deletes at once and offers Undo, instead of asking first: deleting is
@@ -157,15 +174,53 @@ class _ItemCard extends StatelessWidget {
     );
   }
 
+  void _toggleExpanded() {
+    HapticFeedback.selectionClick();
+    setState(() => _expanded = !_expanded);
+  }
+
+  void _onTap() {
+    if (controller.claim(item.id)) {
+      HapticFeedback.selectionClick();
+    } else {
+      _toggleExpanded();
+    }
+  }
+
+  /// Hold an item with several units to split it by units: straight to
+  /// the picked person's units when one is picked, otherwise open it.
+  void _onLongPress(BuildContext context) {
+    final picked = controller.selectedPeople;
+    if (item.quantity > 1 && picked.length == 1) {
+      HapticFeedback.mediumImpact();
+      showUnitSelector(context, controller, item.id, picked.single.id);
+    } else if (!_expanded) {
+      _toggleExpanded();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final currency = controller.parsedBill!.currency;
     final colors = Theme.of(context).colorScheme;
-    final isMultiQuantity = item.quantity > 1;
-    final isInUnitMode = controller.isInUnitMode(item.id);
+    final l10n = context.l10n;
+    final claimers = controller.claimersOf(item.id);
+    final picked = controller.selectedPeople;
+    final pickedHaveIt =
+        picked.isNotEmpty && picked.every((p) => claimers.contains(p));
+    final tint = pickedHaveIt
+        ? PersonColors.getColorTheme(picked.first.color)['unselected']
+        : null;
     final isEdited = controller.isEdited(item.id);
-    final showTip =
-        isMultiQuantity && !isInUnitMode && !controller.hasShownLongPressTip;
+    final unpaid = controller.isUnassigned(item.id);
+    final names = claimers.isEmpty
+        ? l10n.sharedByEveryone
+        : [
+            for (final p in claimers)
+              controller.isInUnitMode(item.id)
+                  ? '${p.name} ×${controller.unitsFor(item.id, p.id)}'
+                  : p.name,
+          ].join(l10n.listSeparator);
 
     return _SwipeToEditOrDelete(
       key: Key('item_${item.id}'),
@@ -173,85 +228,196 @@ class _ItemCard extends StatelessWidget {
       onDelete: () => _deleteWithUndo(context),
       child: Card(
         margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        color: tint,
+        child: InkWell(
+          onTap: _onTap,
+          onLongPress: () => _onLongPress(context),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: AlignmentDirectional.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.description,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.description,
+                              style: TextStyle(
                                 fontSize: _descriptionFontSize(
                                   item.description,
                                 ),
+                                fontWeight: FontWeight.w600,
                                 color: controller.isDescriptionEdited(item)
                                     ? Colors.orange
                                     : null,
                               ),
-                        ),
-                        Text(
-                          context.l10n.quantityTimesPrice(
-                            item.quantity,
-                            BillProcessor.formatCurrency(
-                              item.totalPrice / item.quantity,
-                              currency,
                             ),
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: controller.isUnitPriceEdited(item)
-                                ? Colors.orange
-                                : colors.onSurfaceVariant,
+                            if (item.quantity > 1)
+                              Text(
+                                l10n.quantityTimesPrice(
+                                  item.quantity,
+                                  BillProcessor.formatCurrency(
+                                    item.totalPrice / item.quantity,
+                                    currency,
+                                  ),
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: controller.isUnitPriceEdited(item)
+                                      ? Colors.orange
+                                      : colors.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Semantics(
+                        button: true,
+                        label: l10n.itemNames(item.description, names),
+                        excludeSemantics: true,
+                        onTap: _toggleExpanded,
+                        child: GestureDetector(
+                          // The faces always open the item, even while
+                          // people are picked, to see every name.
+                          onTap: _toggleExpanded,
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: claimers.isEmpty
+                                ? _SharedPill(warning: unpaid)
+                                : FaceStack(
+                                    people: claimers,
+                                    initials: widget.initials,
+                                  ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        BillProcessor.formatCurrency(item.totalPrice, currency),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: controller.isQuantityOrUnitEdited(item)
+                              ? Colors.orange
+                              : colors.onSurface,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    BillProcessor.formatCurrency(item.totalPrice, currency),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: controller.isQuantityOrUnitEdited(item)
-                          ? Colors.orange
-                          : colors.primary,
+                  if (_expanded) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.whoHadIt,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _PersonChips(controller: controller, item: item),
-              if (showTip) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Expanded(child: _LongPressTip()),
-                    if (isEdited) ...[
-                      const SizedBox(width: 8),
-                      const _EditedBadge(),
+                    const SizedBox(height: 2),
+                    Text(names, style: const TextStyle(fontSize: 14)),
+                    const SizedBox(height: 12),
+                    _PersonChips(controller: controller, item: item),
+                    if (item.quantity > 1 &&
+                        !controller.isInUnitMode(item.id)) ...[
+                      const SizedBox(height: 10),
+                      const _LongPressTip(),
                     ],
                   ],
-                ),
-              ] else if (isEdited) ...[
-                const SizedBox(height: 12),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [_EditedBadge()],
-                ),
-              ],
-            ],
+                  if (isEdited) ...[
+                    const SizedBox(height: 8),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [_EditedBadge()],
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Nobody has claimed the item, so everyone pays for it; amber when units
+/// of it are still unpaid.
+class _SharedPill extends StatelessWidget {
+  const _SharedPill({required this.warning});
+
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: warning ? Colors.orange.shade50 : colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.groups_outlined,
+            size: 14,
+            color: warning ? Colors.orange.shade800 : colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            context.l10n.shared,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: warning ? Colors.orange.shade800 : colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the unit picker for one person on one item.
+void showUnitSelector(
+  BuildContext context,
+  BillSplitController controller,
+  String itemId,
+  String personId,
+) {
+  final current = controller.itemById(itemId);
+  final person = controller.personById(personId);
+  if (current == null || person == null) return;
+
+  final initialUnits = controller.unitsFor(itemId, personId);
+  final totalAssigned = controller.totalAssignedUnits(itemId);
+
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    sheetAnimationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 200),
+    ),
+    builder: (context) => UnitSelectorSheet(
+      item: current,
+      person: person,
+      initialUnits: initialUnits,
+      maxUnits: current.quantity - totalAssigned + initialUnits,
+      totalAssigned: totalAssigned,
+      onAssign: (units) => controller.setUnits(itemId, personId, units),
+    ),
+  );
 }
 
 class _PersonChips extends StatelessWidget {
@@ -260,31 +426,8 @@ class _PersonChips extends StatelessWidget {
   final BillSplitController controller;
   final BillItem item;
 
-  void _showUnitSelector(BuildContext context, String personId) {
-    final current = controller.itemById(item.id);
-    final person = controller.personById(personId);
-    if (current == null || person == null) return;
-
-    final initialUnits = controller.unitsFor(item.id, personId);
-    final totalAssigned = controller.totalAssignedUnits(item.id);
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 200),
-      ),
-      builder: (context) => UnitSelectorSheet(
-        item: current,
-        person: person,
-        initialUnits: initialUnits,
-        maxUnits: current.quantity - totalAssigned + initialUnits,
-        totalAssigned: totalAssigned,
-        onAssign: (units) => controller.setUnits(item.id, personId, units),
-      ),
-    );
-  }
+  void _showUnitSelector(BuildContext context, String personId) =>
+      showUnitSelector(context, controller, item.id, personId);
 
   @override
   Widget build(BuildContext context) {
@@ -293,11 +436,8 @@ class _PersonChips extends StatelessWidget {
     final isInUnitMode = controller.isInUnitMode(item.id);
     final costAssignment = controller.costAssignmentFor(item.id);
     final unitAssignment = controller.unitAssignmentFor(item.id);
-    final isAllSelected =
-        people.isNotEmpty &&
-        (isInUnitMode
-            ? controller.totalAssignedUnits(item.id) == item.quantity
-            : costAssignment.length == people.length);
+    // Nobody claimed is everyone sharing.
+    final isAllSelected = people.isNotEmpty && controller.isShared(item.id);
 
     return Wrap(
       spacing: 6,
@@ -315,9 +455,7 @@ class _PersonChips extends StatelessWidget {
             size: 20,
             color: isAllSelected ? colors.onSecondary : colors.onSurface,
           ),
-          onTap: () => isAllSelected
-              ? controller.clearAssignment(item.id)
-              : controller.selectAll(item.id),
+          onTap: () => controller.selectAll(item.id),
         ),
         for (final person in people)
           _personChip(

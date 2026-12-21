@@ -213,31 +213,34 @@ class BillProcessor {
       );
     }
 
-    // 4. Round to cents so the shares add up exactly. Once every item is
+    // 4. Round to the currency's smallest unit so the shares add up exactly. Once every item is
     //    assigned the shares must add up to the bill's grand total; before
     //    that they add up to the assigned portion only.
     final rawSum = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
     final targetTotal = everythingAssigned && bill.grandTotal != null
         ? bill.grandTotal!
         : rawSum;
-    return _roundToCents(results, targetTotal);
+    return _roundToMinorUnits(results, targetTotal, decimalsFor(bill.currency));
   }
 
-  /// Rounds each share to whole cents (largest-remainder method) so that the
-  /// rounded shares sum exactly to [target], rounded to cents.
-  static List<SplitCalculation> _roundToCents(
+  /// Rounds each share to the currency's smallest unit (cents, fils, or
+  /// whole yen) by the largest-remainder method, so that the rounded shares
+  /// sum exactly to [target] rounded the same way.
+  static List<SplitCalculation> _roundToMinorUnits(
     List<SplitCalculation> results,
     double target,
+    int decimals,
   ) {
     if (results.isEmpty) return results;
+    final unit = [1, 10, 100, 1000][decimals];
     final rawSum = results.fold<double>(0.0, (sum, r) => sum + r.totalOwed);
     final scale = rawSum.abs() > 1e-9 ? target / rawSum : 0.0;
     final exact = results
-        .map((r) => rawSum.abs() > 1e-9 ? r.totalOwed * scale * 100 : 0.0)
+        .map((r) => rawSum.abs() > 1e-9 ? r.totalOwed * scale * unit : 0.0)
         .toList();
     final cents = exact.map((c) => c.floor()).toList();
     var remaining =
-        (target * 100).round() - cents.fold<int>(0, (s, c) => s + c);
+        (target * unit).round() - cents.fold<int>(0, (s, c) => s + c);
     final order = List<int>.generate(results.length, (i) => i)
       ..sort((a, b) => (exact[b] - cents[b]).compareTo(exact[a] - cents[a]));
     for (var k = 0; remaining > 0 && k < order.length; k++, remaining--) {
@@ -250,15 +253,11 @@ class BillProcessor {
           personName: results[i].personName,
           itemsValue: results[i].itemsValue,
           sharedCostsAndDiscounts: results[i].sharedCostsAndDiscounts,
-          totalOwed: cents[i] / 100,
+          totalOwed: cents[i] / unit,
           breakdown: results[i].breakdown,
         ),
     ];
   }
-
-  /// Writes amounts the Arabic way, "14.50 ر.س", for Arab currencies.
-  /// Set by the app from its language; the digits stay 0–9.
-  static bool arabicStyle = false;
 
   /// Currencies divided into 1000 fils or baisa, shown with 3 decimals.
   static const _threeDecimals = {
@@ -271,57 +270,41 @@ class BillProcessor {
     'LYD',
   };
 
-  static const _arabicSymbols = {
-    'SAR': 'ر.س', 'AED': 'د.إ', 'KWD': 'د.ك', 'QAR': 'ر.ق', 'OMR': 'ر.ع', //
-    'BHD': 'د.ب', 'JOD': 'د.أ', 'EGP': 'ج.م', 'LBP': 'ل.ل', 'SYP': 'ل.س',
-    'IQD': 'د.ع', 'LYD': 'د.ل', 'TND': 'د.ت', 'DZD': 'د.ج', 'MAD': 'د.م',
+  /// Currencies with no minor unit in everyday use, shown without decimals.
+  static const _noDecimals = {
+    'JPY',
+    'KRW',
+    'VND',
+    'IDR',
+    'CLP',
+    'ISK',
+    'HUF',
+    'UGX',
+    'PYG',
   };
 
-  /// The currency's short name for labels: "ر.س" in Arabic for Arab
-  /// currencies, the code otherwise ("SAR").
-  static String currencyLabel(String currency) =>
-      (arabicStyle ? _arabicSymbols[currency.toUpperCase()] : null) ?? currency;
+  /// How many decimals amounts in [currency] are written and rounded with.
+  static int decimalsFor(String currency) {
+    final code = currency.toUpperCase();
+    if (_threeDecimals.contains(code)) return 3;
+    if (_noDecimals.contains(code)) return 0;
+    return 2;
+  }
 
+  /// An amount as a plain number, with no currency: "1,234.50", "1.250"
+  /// for dinars, "1,200" for yen. The app shows amounts this way
+  /// everywhere; the currency only sets the decimals. Digits stay 0–9.
   static String formatCurrency(double? amount, String currency) {
     if (amount == null) return 'N/A';
-
-    final code = currency.toUpperCase();
-    final decimals = _threeDecimals.contains(code) ? 3 : 2;
-    final arabicSymbol = arabicStyle ? _arabicSymbols[code] : null;
-    if (arabicSymbol != null) {
-      final number = NumberFormat('#,##0.${'0' * decimals}', 'en_US');
-      return '${number.format(amount)} $arabicSymbol';
-    }
-
-    try {
-      final formatter = NumberFormat.currency(
-        locale: 'en_US',
-        symbol: _getCurrencySymbol(currency),
-        decimalDigits: decimals,
-      );
-      return formatter.format(amount);
-    } catch (error) {
-      final formatter = NumberFormat('#,##0.00', 'en_US');
-      return '${_getCurrencySymbol(currency)} ${formatter.format(amount)}';
-    }
+    final decimals = decimalsFor(currency);
+    final pattern = decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}';
+    final text = NumberFormat(pattern, 'en_US').format(amount);
+    // Never show "-0.00".
+    return RegExp(r'^-[0.,]+$').hasMatch(text) ? text.substring(1) : text;
   }
 
-  static String _getCurrencySymbol(String currency) {
-    switch (currency.toUpperCase()) {
-      case 'USD':
-        return '\$';
-      case 'EUR':
-        return '€';
-      case 'GBP':
-        return '£';
-      case 'JPY':
-        return '¥';
-      case 'CAD':
-        return 'C\$';
-      case 'AUD':
-        return 'A\$';
-      default:
-        return currency;
-    }
-  }
+  /// An amount with its currency code, "43.40 SAR", for the one place the
+  /// currency is still written: the message sent outside the app.
+  static String formatWithCode(double amount, String currency) =>
+      '${formatCurrency(amount, currency)} ${currency.toUpperCase()}';
 }
