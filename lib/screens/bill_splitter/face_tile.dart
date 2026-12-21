@@ -135,7 +135,7 @@ class FaceTile extends StatelessWidget {
                 dimmed: dimmed,
                 size: faceSize,
               ),
-              SizedBox(height: faceSize > 40 ? 6 : 4),
+              const SizedBox(height: faceLabelGap),
               FoldAway(
                 shown: nameShown,
                 child: Text(

@@ -299,7 +299,7 @@ class PeopleSectionState extends State<PeopleSection> {
     // Face, gap, name (folding) and share, plus room for the ring.
     final stripHeight =
         face +
-        4 +
+        faceLabelGap +
         scale.scale(17) * shown +
         (hasShares ? scale.scale(17) : 0) +
         2 * _ringRoom;
@@ -456,7 +456,7 @@ class _AddTile extends StatelessWidget {
                 ),
                 child: Icon(Icons.add, size: 20, color: colors.primary),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: faceLabelGap),
               FoldAway(
                 shown: labelShown,
                 child: Text(
@@ -525,7 +525,7 @@ class _SavedFace extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: faceLabelGap),
               FoldAway(
                 shown: labelShown,
                 child: Text(
