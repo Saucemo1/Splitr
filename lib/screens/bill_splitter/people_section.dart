@@ -269,6 +269,10 @@ class PeopleSectionState extends State<PeopleSection> {
   /// shares, the +, the dotted saved names and the hint line. Pinned under
   /// the app bar the same card is drawn with [fold] going from 0 to 1 as
   /// the page scrolls, folding away the title line and the names.
+  /// Room above and below the faces for the selection ring, which
+  /// [PersonFace] draws 6 points outside the face; the strip clips.
+  static const _ringRoom = 7.0;
+
   Widget buildCard(
     BuildContext context, {
     double fold = 0,
@@ -288,7 +292,7 @@ class PeopleSectionState extends State<PeopleSection> {
         4 +
         scale.scale(17) * shown +
         (hasShares ? scale.scale(17) : 0) +
-        10;
+        2 * _ringRoom;
 
     return Container(
       // Faces slide edge to edge inside the card, never over its border.
@@ -361,7 +365,7 @@ class PeopleSectionState extends State<PeopleSection> {
                 // Room for the selection ring, and lined up with the title.
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 5,
+                  vertical: _ringRoom,
                 ),
                 children: [
                   for (final person in people)
