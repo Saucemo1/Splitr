@@ -486,6 +486,10 @@ class _ReadingPhotoState extends State<_ReadingPhoto>
                   file,
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
+                  cacheWidth: _decodeWidth(
+                    context,
+                    MediaQuery.sizeOf(context).width,
+                  ),
                 )
               else
                 Icon(
@@ -647,6 +651,7 @@ class _ReceiptSummary extends StatelessWidget {
                               file,
                               fit: BoxFit.cover,
                               alignment: Alignment.topCenter,
+                              cacheWidth: _decodeWidth(context, 56),
                             ),
                           ),
                         ),
@@ -823,3 +828,8 @@ class _ReceiptPhotoViewerState extends State<_ReceiptPhotoViewer>
     );
   }
 }
+
+/// Decodes a full-size photo only as wide as it is shown, so a 12 MP
+/// receipt doesn't hold 48 MB of memory for a thumbnail.
+int _decodeWidth(BuildContext context, double width) =>
+    (width * MediaQuery.devicePixelRatioOf(context)).ceil();
