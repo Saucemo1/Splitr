@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -222,9 +221,6 @@ class _SwipeActionsState extends State<SwipeActions>
           Transform.translate(
             offset: Offset(reveal * _toStart, 0),
             child: GestureDetector(
-              // Follow the finger from where it touched down, not from
-              // where the slide was recognised, so the card never lags.
-              dragStartBehavior: DragStartBehavior.down,
               onHorizontalDragStart: _dragStart,
               onHorizontalDragUpdate: _dragUpdate,
               onHorizontalDragEnd: _dragEnd,
