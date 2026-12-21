@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter/face_tile.dart';
+import 'package:split_the_check/screens/bill_splitter/people_section.dart';
 import 'package:split_the_check/screens/bill_splitter/person_face.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
@@ -56,6 +57,12 @@ void main() {
   String idOf(BillSplitController c, String name) =>
       c.people.firstWhere((p) => p.name == name).id;
 
+  /// Holding + opens the sheet for typing a name.
+  Future<void> openNameField(WidgetTester tester) async {
+    await tester.longPress(find.bySemanticsLabel('Add'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('before scanning, only the Add Bill step is shown', (
     tester,
   ) async {
@@ -102,9 +109,7 @@ void main() {
       await addItem(tester, 'Falafel', '8.50');
 
       expect(controller.effectiveItems.map((i) => i.description), ['Falafel']);
-      expect(find.text('Your receipt'), findsOneWidget);
       expect(find.text('1 item'), findsOneWidget);
-      expect(find.text('Typed in'), findsOneWidget);
       // A typed-in item shows before anyone is added.
       await tester.scrollUntilVisible(
         find.text('Falafel'),
@@ -139,7 +144,9 @@ void main() {
       tester,
     ) async {
       final controller = await pumpScannedScreen(tester);
-      expect(find.text('Your receipt'), findsOneWidget);
+      // The card names itself: no heading, no "Scanned".
+      expect(find.text('Your receipt'), findsNothing);
+      expect(find.text('Scanned'), findsNothing);
       expect(
         find.text('${controller.effectiveItems.length} items'),
         findsOneWidget,
@@ -169,18 +176,9 @@ void main() {
       expect(find.text('Split a bill'), findsOneWidget);
     });
 
-    testWidgets('the step bar says how far along the bill is', (tester) async {
-      final controller = await pumpScannedScreen(tester);
-      expect(find.bySemanticsLabel('Step 2 of 4'), findsOneWidget);
-      controller.addPerson('Alice');
-      await tester.pump();
-      expect(find.bySemanticsLabel('Step 2 of 4'), findsOneWidget);
-      controller.addPerson('Bob');
-      await tester.pump();
-      expect(find.bySemanticsLabel('Step 3 of 4'), findsOneWidget);
-      controller.markShared();
-      await tester.pump();
-      expect(find.bySemanticsLabel('Step 4 of 4'), findsOneWidget);
+    testWidgets('one page, so no step bar', (tester) async {
+      await pumpScannedScreen(tester);
+      expect(find.bySemanticsLabel(RegExp(r'^Step \d')), findsNothing);
     });
   });
 
@@ -194,7 +192,7 @@ void main() {
     expect(find.text('Shared'), findsNWidgets(2));
   });
 
-  testWidgets('a bill scanned on the open screen starts the group with Me', (
+  testWidgets('a bill scanned on the open screen starts the group with P1', (
     tester,
   ) async {
     final controller = BillSplitController(scanner: (_) async => sampleBill());
@@ -209,14 +207,16 @@ void main() {
     await tester.runAsync(() => controller.scan(receipt));
     await tester.pump();
     await tester.pump();
-    expect(controller.people.map((p) => p.name), ['Me']);
+    expect(controller.people.map((p) => p.name), ['P1']);
   });
 
   testWidgets('typing a name and pressing Done adds the person', (
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
+    expect(find.byType(TextField), findsNothing);
 
+    await openNameField(tester);
     await tester.enterText(find.byType(TextField), 'Alice');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
@@ -224,7 +224,7 @@ void main() {
     expect(controller.people.map((p) => p.name), ['Alice']);
   });
 
-  testWidgets('names from earlier bills are one tap away, and remembered', (
+  testWidgets('saved names are dotted faces after +, and remembered', (
     tester,
   ) async {
     final names = MemoryRecentNames(['Noor', 'Alice']);
@@ -233,20 +233,81 @@ void main() {
     await tester.pump();
 
     // Alice is already in, so only Noor is offered.
-    expect(find.widgetWithText(ActionChip, 'Alice'), findsNothing);
-    await tapVisible(tester, find.widgetWithText(ActionChip, 'Noor'));
+    expect(find.bySemanticsLabel('Add Alice'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Add Noor'));
+    await tester.pump();
     expect(controller.people.map((p) => p.name), ['Alice', 'Noor']);
+    expect(find.bySemanticsLabel('Add Noor'), findsNothing);
 
+    await openNameField(tester);
     await tester.enterText(find.byType(TextField), 'Sam');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(await names.load(), ['Sam', 'Noor', 'Alice']);
   });
 
+  testWidgets('holding a saved name edits it or stops suggesting it', (
+    tester,
+  ) async {
+    final names = MemoryRecentNames(['Noor', 'Sam']);
+    await pumpScannedScreen(tester, recentNames: names);
+    await tester.pump();
+
+    await tester.longPress(find.bySemanticsLabel('Add Noor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Nour');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(await names.load(), ['Nour', 'Sam']);
+    expect(find.bySemanticsLabel('Add Nour'), findsOneWidget);
+
+    await tester.longPress(find.bySemanticsLabel('Add Sam'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from suggestions'));
+    await tester.pumpAndSettle();
+    expect(await names.load(), ['Nour']);
+    expect(find.bySemanticsLabel('Add Sam'), findsNothing);
+  });
+
+  testWidgets('tapping + adds P2, P3 and splits evenly at once', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    controller.addNumberedIfEmpty((n) => 'P$n');
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.bySemanticsLabel('Add'));
+      await tester.pump();
+    }
+    expect(controller.people.map((p) => p.name), ['P1', 'P2', 'P3', 'P4']);
+    expect(find.text('6.25'), findsWidgets);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('holding a face names it, and the name is saved', (tester) async {
+    final names = MemoryRecentNames();
+    final controller = await pumpScannedScreen(tester, recentNames: names);
+    controller
+      ..addNumberedIfEmpty((n) => 'P$n')
+      ..addNumbered((n) => 'P$n');
+    await tester.pump();
+
+    await tester.longPress(find.text('P2').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Name P2'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Sara');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(controller.people.map((p) => p.name), ['P1', 'Sara']);
+    expect(controller.isPlaceholder(idOf(controller, 'Sara')), isFalse);
+    expect(await names.load(), ['Sara']);
+  });
+
   testWidgets('the field stays open between names while typing', (
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
+    await openNameField(tester);
     for (final name in ['Alice', 'Bob', 'Cara']) {
       await tester.enterText(find.byType(TextField), name);
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -261,6 +322,7 @@ void main() {
     tester,
   ) async {
     await pumpScannedScreen(tester);
+    await openNameField(tester);
 
     for (var i = 0; i < 2; i++) {
       await tester.enterText(find.byType(TextField), 'Alice');
@@ -282,7 +344,8 @@ void main() {
     await tester.pump();
 
     expect(find.text("Everyone's share"), findsOneWidget);
-    expect(find.text('Adds up to 25.00'), findsWidgets);
+    // It always adds up, so no line says so.
+    expect(find.textContaining('Adds up to'), findsNothing);
     final bob = tester.getTopLeft(find.text('17.50').last);
     final alice = tester.getTopLeft(find.text('7.50').last);
     expect(bob.dy, lessThan(alice.dy));
@@ -302,19 +365,29 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Alice, 12.50'));
     await tester.pump();
     expect(find.textContaining('Tap what Alice had'), findsOneWidget);
-    expect(find.textContaining('tap Alice again to finish'), findsOneWidget);
+    expect(find.textContaining('again to finish'), findsNothing);
     expect(find.text('Done'), findsNothing);
 
     await tapVisible(tester, find.text('Burger'));
     expect(controller.claimersOf('burger').map((p) => p.name), ['Alice']);
 
-    // Scrolled down to the items, the faces stay pinned with live shares.
+    // Scrolled down to the items, the card stays pinned with live shares,
+    // its title line and names folded away.
     await tester.ensureVisible(find.text('Start a new bill'));
     await tester.pumpAndSettle();
-    expect(find.byType(PinnedFacesBar), findsOneWidget);
+    expect(find.byType(PinnedPeopleCard), findsOneWidget);
+    for (final folded in ["Who's splitting?", 'Alice']) {
+      expect(
+        find.descendant(
+          of: find.byType(PinnedPeopleCard),
+          matching: find.text(folded),
+        ),
+        findsNothing,
+      );
+    }
     expect(
       find.descendant(
-        of: find.byType(PinnedFacesBar),
+        of: find.byType(PinnedPeopleCard),
         matching: find.text('17.50'),
       ),
       findsOneWidget,
@@ -328,13 +401,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(PinnedFacesBar),
-        matching: find.text('Alice'),
+        of: find.byType(PinnedPeopleCard),
+        matching: find.bySemanticsLabel(RegExp('^Alice')),
       ),
     );
     await tester.pump();
     expect(controller.selectedPeople, isEmpty);
-    expect(find.textContaining('again to finish'), findsNothing);
+    expect(find.textContaining('Tap what Alice had'), findsNothing);
   });
 
   testWidgets('with nobody picked, tapping an item opens it with every name', (
@@ -370,30 +443,47 @@ void main() {
     expect(controller.claimersOf('burger'), hasLength(5));
   });
 
-  testWidgets('an even split can skip names and just set how many', (
+  testWidgets('the pinned card keeps the faces where they were slid to', (
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
-    controller.addPerson('Me');
+    // More faces than fit across the card.
+    for (var i = 0; i < 24; i++) {
+      controller.addNumbered((n) => 'P$n');
+    }
     await tester.pump();
 
-    await tapVisible(
-      tester,
-      find.text('Splitting evenly? Skip names, just set how many'),
-    );
-    for (var i = 0; i < 3; i++) {
-      await tapVisible(tester, find.byIcon(Icons.add_circle_outline));
-    }
-    expect(controller.people.map((p) => p.name), [
-      'Me',
-      'Person 2',
-      'Person 3',
-      'Person 4',
-    ]);
-    expect(find.text('6.25'), findsWidgets);
+    ScrollPosition stripIn(Finder card) => tester
+        .state<ScrollableState>(
+          find.descendant(of: card, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    final inPlace = find.byType(PeopleSection);
 
-    await tapVisible(tester, find.byIcon(Icons.remove_circle_outline));
-    expect(controller.people, hasLength(3));
+    await tester.drag(
+      find.bySemanticsLabel(RegExp('^P3,')),
+      const Offset(-150, 0),
+    );
+    await tester.pumpAndSettle();
+    final slid = stripIn(inPlace).pixels;
+    expect(slid, greaterThan(0));
+
+    await tester.ensureVisible(find.text('Start a new bill'));
+    await tester.pumpAndSettle();
+    final pinned = find.byType(PinnedPeopleCard);
+    expect(stripIn(pinned).pixels, closeTo(slid, 1));
+
+    // Sliding the pinned faces moves the card in place too.
+    await tester.drag(
+      find.descendant(
+        of: pinned,
+        matching: find.bySemanticsLabel(RegExp('^P5,')),
+      ),
+      const Offset(-60, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(stripIn(inPlace).pixels, closeTo(stripIn(pinned).pixels, 1));
+    expect(stripIn(pinned).pixels, greaterThan(slid));
   });
 
   testWidgets('tapping the receipt photo opens it full screen', (tester) async {

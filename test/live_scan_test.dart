@@ -666,6 +666,6 @@ void main() {
     expect(controller.error, isNull);
     // Straight to the split: the items, with "Me" already in the group.
     expect(find.text("Who's splitting?"), findsOneWidget);
-    expect(controller.people.map((p) => p.name), ['Me']);
+    expect(controller.people.map((p) => p.name), ['P1']);
   });
 }

@@ -53,8 +53,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   final _stripKey = GlobalKey();
   final _peopleKey = GlobalKey<PeopleSectionState>();
 
-  /// Whether the big faces have scrolled away, so the slim bar is pinned.
-  bool _pinned = false;
+  /// Once the people card reaches the top: how far its title line and
+  /// names have folded away (0 to 1), or null while it's in its place.
+  final _fold = ValueNotifier<double?>(null);
   ParsedBill? _lastBill;
 
   @override
@@ -80,42 +81,40 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     AppLanguageScope.read(context)?.receiptScanned(bill);
     if (first) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.addMeIfEmpty(context.l10n.me);
+        if (mounted) _controller.addNumberedIfEmpty(context.l10n.personNumber);
       });
     }
   }
 
-  /// Pins the slim faces bar once the strip of faces is out of sight.
+  /// Gap left above the pinned card.
+  static const _pinGap = 6.0;
+
+  /// How far the page scrolls while the card's title line folds away.
+  static const _foldDistance = 44.0;
+
+  /// Pins a copy of the people card once the card reaches the top, folding
+  /// its title line and names as the page keeps scrolling.
   void _updatePinned() {
     if (!mounted) return;
-    final strip = _stripKey.currentContext?.findRenderObject() as RenderBox?;
+    final card = _stripKey.currentContext?.findRenderObject() as RenderBox?;
     final body = _bodyKey.currentContext?.findRenderObject() as RenderBox?;
-    var pinned = false;
-    if (strip != null && body != null && strip.attached && strip.hasSize) {
-      final bottom = strip
-          .localToGlobal(Offset(0, strip.size.height), ancestor: body)
-          .dy;
-      pinned = bottom < 8 && _controller.people.length >= 2;
+    double? fold;
+    if (card != null && body != null && card.attached && card.hasSize) {
+      final top = card.localToGlobal(Offset.zero, ancestor: body).dy;
+      if (top < _pinGap && _controller.people.isNotEmpty) {
+        fold = ((_pinGap - top) / _foldDistance).clamp(0.0, 1.0);
+      }
     }
-    if (pinned != _pinned) setState(() => _pinned = pinned);
+    _fold.value = fold;
   }
 
   void _afterLayout() =>
       WidgetsBinding.instance.addPostFrameCallback((_) => _updatePinned());
 
-  /// From the pinned bar's +: back up to the faces, with the name field open.
-  Future<void> _addFromPinned() async {
-    await _scroll.animateTo(
-      0,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
-    _peopleKey.currentState?.startAdding();
-  }
-
   @override
   void dispose() {
     _scroll.dispose();
+    _fold.dispose();
     _controller.removeListener(_reportNewBill);
     if (widget.controller == null) {
       _controller.dispose();
@@ -304,19 +303,39 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                   ),
                 ),
               ),
-              if (_pinned)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: ListenableBuilder(
-                    listenable: _controller,
-                    builder: (context, _) => PinnedFacesBar(
-                      controller: _controller,
-                      onAdd: _addFromPinned,
+              ValueListenableBuilder(
+                valueListenable: _fold,
+                builder: (context, fold, _) {
+                  final people = _peopleKey.currentState;
+                  if (fold == null || people == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: ColoredBox(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, _pinGap, 16, 0),
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _controller,
+                            people.saved,
+                          ]),
+                          builder: (context, _) => PinnedPeopleCard(
+                            child: people.buildCard(
+                              context,
+                              fold: fold,
+                              pinned: true,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
+              ),
             ],
           ),
         ),

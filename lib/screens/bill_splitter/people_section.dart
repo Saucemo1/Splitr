@@ -1,5 +1,7 @@
 import '../../l10n/l10n.dart';
 
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,9 +15,9 @@ import 'undo_snack_bar.dart';
 
 /// "Who's splitting?": a sideways strip of faces that holds any size of
 /// group. Tap faces to pick who you're assigning for, then tap items below.
-/// New names go in a field that keeps the keyboard up between names, with
-/// names from earlier bills one tap away. An even split can skip names and
-/// just set how many people there are.
+/// Names are optional: + adds the next numbered person (P2, P3…), holding +
+/// types a name, and holding a face names it. Names from earlier bills sit
+/// after the + as dotted faces; hold one to edit it or stop suggesting it.
 class PeopleSection extends StatefulWidget {
   const PeopleSection({
     super.key,
@@ -36,71 +38,195 @@ class PeopleSection extends StatefulWidget {
 }
 
 class PeopleSectionState extends State<PeopleSection> {
-  final _nameController = TextEditingController();
-  final _nameFocusNode = FocusNode();
   List<String> _recent = [];
-  bool _adding = false;
-  bool _settingHowMany = false;
+
+  /// Ticks when the saved names change, so the pinned copy of the card
+  /// redraws too.
+  final saved = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    saved.value++;
+  }
+
+  /// The faces' sideways position, shared by the card in place and its
+  /// pinned copy: sliding one moves the other, and the pinned copy opens
+  /// where the card was.
+  late final _strip = ScrollController()..addListener(_syncPinned);
+  late final _pinnedStrip = _FollowingController(_strip)
+    ..addListener(_syncInPlace);
+  bool _syncing = false;
+
+  void _syncPinned() => _follow(_strip, _pinnedStrip);
+  void _syncInPlace() => _follow(_pinnedStrip, _strip);
+
+  void _follow(ScrollController from, ScrollController to) {
+    if (_syncing || !from.hasClients || !to.hasClients) return;
+    if ((to.offset - from.offset).abs() < 0.5) return;
+    _syncing = true;
+    to.jumpTo(
+      from.offset.clamp(
+        to.position.minScrollExtent,
+        to.position.maxScrollExtent,
+      ),
+    );
+    _syncing = false;
+  }
+
+  @override
+  void dispose() {
+    _strip.dispose();
+    _pinnedStrip.dispose();
+    saved.dispose();
+    super.dispose();
+  }
 
   BillSplitController get _c => widget.controller;
 
   @override
   void initState() {
     super.initState();
-    _nameFocusNode.addListener(() {
-      if (_nameFocusNode.hasFocus) {
-        // Keep the field (and keyboard) up while names are being added,
-        // even once the group is big enough to hide it otherwise.
-        if (!_adding) setState(() => _adding = true);
-      } else {
-        _c.clearAddPersonError();
-        if (_nameController.text.trim().isEmpty && _adding) {
-          setState(() => _adding = false);
-        }
-      }
-    });
     widget.recentNames.load().then((names) {
       if (mounted) setState(() => _recent = names);
     });
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _nameFocusNode.dispose();
-    super.dispose();
+  /// Saved names not already in the group, newest first.
+  List<String> _suggestions() => [
+    for (final name in _recent)
+      if (!_c.people.any((p) => p.name.toLowerCase() == name.toLowerCase()))
+        name,
+  ];
+
+  void _remember(String name) {
+    widget.recentNames.remember(name);
+    setState(() {
+      _recent = [
+        name,
+        ..._recent.where((n) => n.toLowerCase() != name.toLowerCase()),
+      ];
+    });
   }
 
-  /// Opens the name field, as the + tile does.
-  void startAdding() => _startAdding();
-
-  void _startAdding() {
-    HapticFeedback.selectionClick();
-    setState(() => _adding = true);
-    _nameFocusNode.requestFocus();
-  }
-
-  void _submitName() {
-    final name = _nameController.text;
-    if (name.trim().isEmpty) {
-      // Return on an empty field means the user is done adding people.
-      _nameFocusNode.unfocus();
-      _c.clearAddPersonError();
-      setState(() => _adding = false);
-      return;
+  /// The + tile: the next numbered person, at once.
+  void addNumbered() {
+    if (_c.addNumbered(context.l10n.personNumber)) {
+      HapticFeedback.lightImpact();
     }
-    _add(name);
   }
 
-  void _add(String name) {
+  /// Holding +: type a name. The sheet stays open for the next one.
+  void startAdding() {
+    HapticFeedback.selectionClick();
+    final l10n = context.l10n;
+    _openNameSheet(
+      title: l10n.addSomeone,
+      hint: l10n.personNameHint,
+      keepOpen: true,
+      onName: (name) {
+        if (!_c.addPerson(name)) return false;
+        HapticFeedback.lightImpact();
+        _remember(name.trim());
+        return true;
+      },
+    );
+  }
+
+  /// Holding a face: name them (or rename), or remove them.
+  void _name(Person person) {
+    HapticFeedback.selectionClick();
+    final l10n = context.l10n;
+    _openNameSheet(
+      title: l10n.nameSomeone(person.name),
+      hint: l10n.nameOptional,
+      initial: _c.isPlaceholder(person.id) ? '' : person.name,
+      keepOpen: false,
+      onName: (name) {
+        if (name.trim() == person.name) return true;
+        if (!_c.renamePerson(person.id, name)) return false;
+        _remember(name.trim());
+        return true;
+      },
+      removeLabel: l10n.removeFromGroup(person.name),
+      onRemove: () => _removePerson(person),
+    );
+  }
+
+  void _openNameSheet({
+    required String title,
+    required String hint,
+    required bool keepOpen,
+    required bool Function(String name) onName,
+    String initial = '',
+    String? removeLabel,
+    VoidCallback? onRemove,
+  }) {
+    _c.clearAddPersonError();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => ListenableBuilder(
+        listenable: _c,
+        builder: (sheetContext, _) => _NameSheet(
+          title: title,
+          hint: hint,
+          initial: initial,
+          keepOpen: keepOpen,
+          error: _c.addPersonError == null
+              ? null
+              : sheetContext.l10n.duplicateName,
+          suggestions: _suggestions(),
+          onName: onName,
+          onEdited: _c.clearAddPersonError,
+          removeLabel: removeLabel,
+          onRemove: onRemove,
+        ),
+      ),
+    ).whenComplete(_c.clearAddPersonError);
+  }
+
+  /// Holding a dotted face: edit the saved name, or stop suggesting it.
+  void _editSaved(String name) {
+    HapticFeedback.selectionClick();
+    final l10n = context.l10n;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _NameSheet(
+        title: l10n.editSavedName,
+        hint: l10n.personNameHint,
+        initial: name,
+        keepOpen: false,
+        suggestions: const [],
+        onName: (to) {
+          final next = to.trim();
+          if (next.isNotEmpty && next != name) {
+            widget.recentNames.rename(name, next);
+            setState(() => _recent = renamedIn(_recent, name, next));
+          }
+          return true;
+        },
+        removeLabel: l10n.forgetSavedName,
+        onRemove: () {
+          widget.recentNames.forget(name);
+          setState(
+            () => _recent = [
+              for (final n in _recent)
+                if (n.toLowerCase() != name.toLowerCase()) n,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _addSaved(String name) {
     if (!_c.addPerson(name)) return;
     HapticFeedback.lightImpact();
-    widget.recentNames.remember(name.trim());
-    // Clear after the keyboard has processed the Return key. Keeping the
-    // field focused keeps the keyboard up for the next name.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _nameController.clear();
-    });
+    _remember(name);
   }
 
   void _removePerson(Person person) {
@@ -115,7 +241,7 @@ class PeopleSectionState extends State<PeopleSection> {
     );
   }
 
-  void _showPeople({Person? focus}) {
+  void _showPeople() {
     HapticFeedback.selectionClick();
     showModalBottomSheet<void>(
       context: context,
@@ -125,7 +251,7 @@ class PeopleSectionState extends State<PeopleSection> {
         listenable: _c,
         builder: (sheetContext, _) => _PeopleSheet(
           controller: _c,
-          focus: focus,
+          onRenamed: _remember,
           onRemove: (person) {
             Navigator.of(sheetContext).pop();
             _removePerson(person);
@@ -136,149 +262,166 @@ class PeopleSectionState extends State<PeopleSection> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      KeyedSubtree(key: widget.stripKey, child: buildCard(context));
+
+  /// The card: "Who's splitting?" with the count, the faces with their
+  /// shares, the +, the dotted saved names and the hint line. Pinned under
+  /// the app bar the same card is drawn with [fold] going from 0 to 1 as
+  /// the page scrolls, folding away the title line and the names.
+  /// Room above and below the faces for the selection ring, which
+  /// [PersonFace] draws 6 points outside the face; the strip clips.
+  static const _ringRoom = 7.0;
+
+  Widget buildCard(
+    BuildContext context, {
+    double fold = 0,
+    bool pinned = false,
+  }) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final people = _c.people;
     final initials = initialsFor(people);
-    final suggestions = [
-      for (final name in _recent)
-        if (!people.any((p) => p.name.toLowerCase() == name.toLowerCase()))
-          name,
-    ].take(6).toList();
-    final showField = _adding || people.length < 2;
-    final canSetHowMany = _c.isEvenSplit && !_adding;
+    final shown = 1 - fold.clamp(0.0, 1.0);
+    final scale = MediaQuery.textScalerOf(context);
+    final hasShares = people.length >= 2 && _c.parsedBill != null;
+    const face = 36.0;
+    // Face, gap, name (folding) and share, plus room for the ring.
+    final stripHeight =
+        face +
+        4 +
+        scale.scale(17) * shown +
+        (hasShares ? scale.scale(17) : 0) +
+        2 * _ringRoom;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.whosSplitting,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            if (people.length >= 2)
-              ActionChip(
-                label: Text(l10n.peopleCount(people.length)),
-                avatar: const Icon(Icons.people_outline, size: 18),
-                onPressed: _showPeople,
-                shape: const StadiumBorder(),
-                side: BorderSide(color: colors.outline),
-                backgroundColor: colors.surface,
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          key: widget.stripKey,
-          height: people.length >= 2 ? 100 : 84,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            // Room for the selection ring.
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            clipBehavior: Clip.none,
-            children: [
-              for (final person in people)
-                FaceTile(
-                  key: ValueKey(person.id),
-                  person: person,
-                  initials: initials[person.id]!,
-                  selected: _c.isSelected(person.id),
-                  dimmed:
-                      _c.selectedPeople.isNotEmpty && !_c.isSelected(person.id),
-                  share: shareTextOf(_c, person.id),
-                  onTap: () => _c.toggleSelected(person.id),
-                  onLongPress: () => _showPeople(focus: person),
+    return Container(
+      // Faces slide edge to edge inside the card, never over its border.
+      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outline),
+        boxShadow: fold > 0
+            ? const [
+                BoxShadow(
+                  color: Color(0x24281E5A),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
                 ),
-              _AddTile(onTap: _startAdding),
-            ],
-          ),
-        ),
-        FacesHintLine(controller: _c),
-        if (showField) ...[
-          const SizedBox(height: 8),
-          TextField(
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            decoration: InputDecoration(
-              hintText: l10n.personNameHint,
-              prefixIcon: const Icon(Icons.person_add_alt),
-              filled: true,
-              fillColor: colors.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: colors.outline),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: colors.outline),
-              ),
-              errorText: _c.addPersonError == null ? null : l10n.duplicateName,
-            ),
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.words,
-            // The iOS autocorrect buffer can re-send the previous name right
-            // after the field is cleared; names don't need it anyway.
-            autocorrect: false,
-            enableSuggestions: false,
-            // onEditingComplete (not onSubmitted) keeps the keyboard up
-            // between names.
-            onEditingComplete: _submitName,
-            onChanged: (_) => _c.clearAddPersonError(),
-          ),
-          if (suggestions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final name in suggestions)
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 16),
-                    label: Text(name),
-                    shape: const StadiumBorder(),
-                    side: BorderSide(color: colors.outline),
-                    backgroundColor: colors.surface,
-                    onPressed: () {
-                      // Stay open so several names can be tapped in a row.
-                      setState(() => _adding = true);
-                      _add(name);
-                    },
+              ]
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FoldAway(
+            shown: shown,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.whosSplitting,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
-              ],
+                  if (people.isNotEmpty)
+                    ActionChip(
+                      label: Text(l10n.peopleCount(people.length)),
+                      avatar: const Icon(Icons.people_outline, size: 16),
+                      onPressed: _showPeople,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: colors.outline),
+                      backgroundColor: colors.surface,
+                    ),
+                ],
+              ),
             ),
-          ],
-        ],
-        if (canSetHowMany) ...[
-          const SizedBox(height: 4),
-          _settingHowMany
-              ? _HowMany(controller: _c)
-              : TextButton.icon(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _settingHowMany = true);
-                  },
-                  icon: const Icon(Icons.tag, size: 18),
-                  label: Text(l10n.setHowMany),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    alignment: AlignmentDirectional.centerStart,
-                  ),
+          ),
+          SizedBox(
+            height: stripHeight,
+            child: ShaderMask(
+              // Faces fade out at the card's sides as they slide, which
+              // also hints that there are more.
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) => LinearGradient(
+                colors: const [
+                  Color(0x00000000),
+                  Color(0xFF000000),
+                  Color(0xFF000000),
+                  Color(0x00000000),
+                ],
+                stops: [0, 12 / bounds.width, 1 - 12 / bounds.width, 1],
+              ).createShader(bounds),
+              child: ListView(
+                controller: pinned ? _pinnedStrip : _strip,
+                scrollDirection: Axis.horizontal,
+                // Room for the selection ring, and lined up with the title.
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: _ringRoom,
                 ),
+                children: [
+                  for (final person in people)
+                    FaceTile(
+                      key: ValueKey(person.id),
+                      person: person,
+                      initials: initials[person.id]!,
+                      selected: _c.isSelected(person.id),
+                      dimmed:
+                          _c.selectedPeople.isNotEmpty &&
+                          !_c.isSelected(person.id),
+                      share: shareTextOf(_c, person.id),
+                      onTap: () => _c.toggleSelected(person.id),
+                      onLongPress: () => _name(person),
+                      faceSize: face,
+                      minWidth: 52,
+                      fontSize: 11.5,
+                      nameShown: shown,
+                    ),
+                  _AddTile(
+                    onTap: addNumbered,
+                    onLongPress: startAdding,
+                    labelShown: shown,
+                  ),
+                  for (final name in _suggestions().take(8))
+                    _SavedFace(
+                      key: ValueKey('saved_$name'),
+                      name: name,
+                      onTap: () => _addSaved(name),
+                      onLongPress: () => _editSaved(name),
+                      labelShown: shown,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FacesHintLine(controller: _c),
+          ),
         ],
-      ],
+      ),
     );
   }
 }
 
 class _AddTile extends StatelessWidget {
-  const _AddTile({required this.onTap});
+  const _AddTile({
+    required this.onTap,
+    required this.onLongPress,
+    required this.labelShown,
+  });
 
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final double labelShown;
 
   @override
   Widget build(BuildContext context) {
@@ -289,27 +432,32 @@ class _AddTile extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
+        onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: 64,
+          width: 52,
           child: Column(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: colors.primaryContainer,
                 ),
-                child: Icon(Icons.add, color: colors.primary),
+                child: Icon(Icons.add, size: 20, color: colors.primary),
               ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.addPersonButton,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.primary,
+              const SizedBox(height: 4),
+              FoldAway(
+                shown: labelShown,
+                child: Text(
+                  context.l10n.addPersonButton,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
+                  ),
                 ),
               ),
             ],
@@ -320,61 +468,240 @@ class _AddTile extends StatelessWidget {
   }
 }
 
-/// For an even split: just the number of people, no names.
-class _HowMany extends StatelessWidget {
-  const _HowMany({required this.controller});
+/// A name from an earlier bill, drawn as a dotted face after the +.
+class _SavedFace extends StatelessWidget {
+  const _SavedFace({
+    super.key,
+    required this.name,
+    required this.onTap,
+    required this.onLongPress,
+    required this.labelShown,
+  });
 
-  final BillSplitController controller;
+  final String name;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final double labelShown;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final letter = name.trim().characters.firstOrNull?.toUpperCase() ?? '?';
+    return Semantics(
+      button: true,
+      label: context.l10n.addSavedName(name),
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 52,
+          child: Column(
+            children: [
+              CustomPaint(
+                painter: _DashedCircle(colors.primary.withValues(alpha: 0.5)),
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: Center(
+                    child: Text(
+                      letter,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              FoldAway(
+                shown: labelShown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedCircle extends CustomPainter {
+  const _DashedCircle(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    final rect = Offset.zero & size;
+    const dashes = 16;
+    const sweep = 2 * math.pi / dashes;
+    for (var i = 0; i < dashes; i++) {
+      canvas.drawArc(rect.deflate(1), i * sweep, sweep * 0.55, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedCircle old) => old.color != color;
+}
+
+/// A name field with saved names below it, for adding someone (stays open
+/// between names) or naming one person (closes when done).
+class _NameSheet extends StatefulWidget {
+  const _NameSheet({
+    required this.title,
+    required this.hint,
+    required this.keepOpen,
+    required this.suggestions,
+    required this.onName,
+    this.initial = '',
+    this.error,
+    this.onEdited,
+    this.removeLabel,
+    this.onRemove,
+  });
+
+  final String title;
+  final String hint;
+  final String initial;
+  final bool keepOpen;
+  final String? error;
+  final List<String> suggestions;
+
+  /// False keeps the sheet open, as when the name is taken.
+  final bool Function(String name) onName;
+  final VoidCallback? onEdited;
+  final String? removeLabel;
+  final VoidCallback? onRemove;
+
+  @override
+  State<_NameSheet> createState() => _NameSheetState();
+}
+
+class _NameSheetState extends State<_NameSheet> {
+  late final _field = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _submit(String name) {
+    if (name.trim().isEmpty) {
+      // Return on an empty field means done.
+      Navigator.of(context).pop();
+      return;
+    }
+    if (!widget.onName(name)) return;
+    if (!widget.keepOpen) {
+      Navigator.of(context).pop();
+      return;
+    }
+    // Clear after the keyboard has processed the Return key; the field
+    // keeps focus, so the keyboard stays up for the next name.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _field.clear();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final count = controller.people.length;
-    final named = controller.people
-        .where((p) => !controller.isPlaceholder(p.id))
-        .length;
-
-    void set(int n) {
-      HapticFeedback.selectionClick();
-      controller.setHeadcount(n, l10n.personNumber);
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outline),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              l10n.howMany,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.title,
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _field,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  filled: true,
+                  fillColor: colors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  errorText: widget.error,
+                ),
+                textInputAction: TextInputAction.done,
+                textCapitalization: TextCapitalization.words,
+                // The iOS autocorrect buffer can re-send the previous name
+                // right after the field is cleared; names don't need it.
+                autocorrect: false,
+                enableSuggestions: false,
+                // onEditingComplete (not onSubmitted) keeps the keyboard up.
+                onEditingComplete: () => _submit(_field.text),
+                onChanged: (_) => widget.onEdited?.call(),
+              ),
+              if (widget.suggestions.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  l10n.savedNames,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final name in widget.suggestions.take(8))
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 16),
+                        label: Text(name),
+                        shape: const StadiumBorder(),
+                        side: BorderSide(color: colors.outline),
+                        backgroundColor: colors.surface,
+                        onPressed: () => _submit(name),
+                      ),
+                  ],
+                ),
+              ],
+              if (widget.onRemove != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onRemove!();
+                  },
+                  style: TextButton.styleFrom(foregroundColor: colors.error),
+                  child: Text(widget.removeLabel!),
+                ),
+              ],
+            ],
           ),
-          IconButton(
-            onPressed: count > named && count > 1 ? () => set(count - 1) : null,
-            icon: const Icon(Icons.remove_circle_outline),
-            tooltip: '−',
-          ),
-          SizedBox(
-            width: 32,
-            child: Text(
-              '$count',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-          ),
-          IconButton(
-            onPressed: count < 50 ? () => set(count + 1) : null,
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: '+',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -385,12 +712,12 @@ class _PeopleSheet extends StatelessWidget {
   const _PeopleSheet({
     required this.controller,
     required this.onRemove,
-    this.focus,
+    required this.onRenamed,
   });
 
   final BillSplitController controller;
   final ValueChanged<Person> onRemove;
-  final Person? focus;
+  final ValueChanged<String> onRenamed;
 
   Future<void> _rename(BuildContext context, Person person) async {
     final name = await showDialog<String>(
@@ -400,7 +727,9 @@ class _PeopleSheet extends StatelessWidget {
         hint: person.name,
       ),
     );
-    if (name != null) controller.renamePerson(person.id, name);
+    if (name != null && controller.renamePerson(person.id, name)) {
+      onRenamed(name.trim());
+    }
   }
 
   @override
@@ -434,10 +763,6 @@ class _PeopleSheet extends StatelessWidget {
                   for (final person in people)
                     ListTile(
                       key: ValueKey('sheet_${person.id}'),
-                      selected: person.id == focus?.id,
-                      selectedTileColor: colors.primaryContainer.withValues(
-                        alpha: 0.4,
-                      ),
                       leading: PersonFace(
                         person: person,
                         initials: initials[person.id]!,
@@ -527,4 +852,15 @@ class _RenameDialogState extends State<_RenameDialog> {
       ],
     );
   }
+}
+
+/// Starts wherever [lead] is, so a newly pinned card opens on the same
+/// faces as the card it copies.
+class _FollowingController extends ScrollController {
+  _FollowingController(this.lead);
+
+  final ScrollController lead;
+
+  @override
+  double get initialScrollOffset => lead.hasClients ? lead.offset : 0;
 }

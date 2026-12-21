@@ -298,7 +298,6 @@
   "typeItIn": "Type it in",
   "readingTitle": "Reading receipt",
   "readingHint": "This takes a second or two.",
-  "yourReceipt": "Your receipt",
   "receiptItemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@receiptItemCount": {
     "placeholders": {
@@ -308,23 +307,10 @@
     }
   },
   "scanned": "Scanned",
-  "typedIn": "Typed in",
   "scanAgain": "Scan again",
   "addItem": "Add item",
   "manualBillEmpty": "Add each item from the receipt.",
-  "stepProgress": "Step {step} of {total}",
-  "@stepProgress": {
-    "placeholders": {
-      "step": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "whosSplitting": "Who's splitting?",
-  "me": "Me",
   "addPersonButton": "Add",
   "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
   "@peopleCount": {
@@ -334,9 +320,7 @@
       }
     }
   },
-  "setHowMany": "Splitting evenly? Skip names, just set how many",
-  "howMany": "How many people?",
-  "personNumber": "Person {number}",
+  "personNumber": "P{number}",
   "@personNumber": {
     "placeholders": {
       "number": {
@@ -376,25 +360,37 @@
     }
   },
   "everyonesShare": "Everyone's share",
-  "addsUpTo": "Adds up to {total}",
-  "@addsUpTo": {
-    "placeholders": {
-      "total": {
-        "type": "String"
-      }
-    }
-  },
-  "shareWithGroupHint": "Sends each person their share and what they had",
   "share": "Share",
   "rename": "Rename",
   "remove": "Remove",
-  "tapAgainToFinish": "tap {names} again to finish",
-  "@tapAgainToFinish": {
+  "viewReceiptPhoto": "View receipt photo",
+  "addSomeone": "Add someone",
+  "nameSomeone": "Name {name}",
+  "@nameSomeone": {
     "placeholders": {
-      "names": {
+      "name": {
         "type": "String"
       }
     }
   },
-  "viewReceiptPhoto": "View receipt photo"
+  "nameOptional": "Name (optional)",
+  "savedNames": "Saved names",
+  "removeFromGroup": "Remove {name}",
+  "@removeFromGroup": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editSavedName": "Saved name",
+  "forgetSavedName": "Remove from suggestions",
+  "addSavedName": "Add {name}",
+  "@addSavedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

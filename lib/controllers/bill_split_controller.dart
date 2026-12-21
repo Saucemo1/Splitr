@@ -41,6 +41,7 @@ class BillSnapshot {
     required this.deletedItems,
     required this.selectedForSumming,
     required this.expandedSplitCards,
+    required this.placeholderIds,
   });
 
   final ParsedBill? bill;
@@ -52,6 +53,7 @@ class BillSnapshot {
   final Set<String> deletedItems;
   final List<String> selectedForSumming;
   final Set<String> expandedSplitCards;
+  final Set<String> placeholderIds;
 }
 
 /// Holds the state of one bill split and the rules for changing it:
@@ -536,8 +538,10 @@ class BillSplitController extends ChangeNotifier {
 
   /// Adds [name] as the first person when nobody has been added yet, so a
   /// new bill starts with the phone's owner.
-  void addMeIfEmpty(String name) {
-    if (_people.isEmpty) addPerson(name);
+  /// Starts the group with one unnamed person ("P1") for whoever is
+  /// splitting, if nobody has been added yet.
+  void addNumberedIfEmpty(String Function(int number) nameFor) {
+    if (_people.isEmpty) addNumbered(nameFor);
   }
 
   /// Renames a person; false (and [addPersonError]) if the name is taken.
@@ -559,26 +563,23 @@ class BillSplitController extends ChangeNotifier {
     return true;
   }
 
-  /// Makes the group [count] people for an even split, adding people
-  /// named by [nameFor] (such as "Person 3") or removing the ones added
-  /// this way, newest first. People with typed names are kept.
-  void setHeadcount(int count, String Function(int number) nameFor) {
-    while (_people.length < count) {
-      var number = _people.length + 1;
-      // Skip numbers already used by name; give up rather than loop if
-      // [nameFor] keeps returning taken names.
-      for (var tries = 0; tries < 1000; tries++) {
-        if (!_people.any((p) => p.name == nameFor(number))) break;
-        number++;
+  /// Adds the next unnamed person, named by [nameFor] (such as "P3"):
+  /// numbered after the group's size, skipping numbers already taken.
+  /// They can be named later; until then they go by their number.
+  bool addNumbered(String Function(int number) nameFor) {
+    var number = _people.length + 1;
+    // Give up rather than loop if [nameFor] keeps returning taken names.
+    for (var tries = 0; tries < 1000; tries++) {
+      if (!_people.any(
+        (p) => p.name.toLowerCase() == nameFor(number).toLowerCase(),
+      )) {
+        break;
       }
-      if (!addPerson(nameFor(number))) break;
-      _placeholderIds.add(_people.last.id);
+      number++;
     }
-    for (final person in _people.reversed.toList()) {
-      if (_people.length <= count) break;
-      if (_placeholderIds.contains(person.id)) removePerson(person.id);
-    }
-    _recalculate();
+    if (!addPerson(nameFor(number))) return false;
+    _placeholderIds.add(_people.last.id);
+    return true;
   }
 
   void clearAddPersonError() {
@@ -811,6 +812,7 @@ class BillSplitController extends ChangeNotifier {
     deletedItems: Set<String>.from(_deletedItems),
     selectedForSumming: List<String>.from(_selectedForSumming),
     expandedSplitCards: Set<String>.from(_expandedSplitCards),
+    placeholderIds: Set<String>.from(_placeholderIds),
   );
 
   /// Puts back a [snapshot]. Returns false, changing nothing, if a different
@@ -837,6 +839,9 @@ class BillSplitController extends ChangeNotifier {
     _expandedSplitCards
       ..clear()
       ..addAll(snapshot.expandedSplitCards);
+    _placeholderIds
+      ..clear()
+      ..addAll(snapshot.placeholderIds);
     _addPersonError = null;
     _invalidate();
     _recalculate();

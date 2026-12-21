@@ -501,29 +501,40 @@ void main() {
   });
 
   group('people', () {
-    test('Me is added only to an empty group', () async {
+    String p(int n) => 'P$n';
+
+    test('the group starts with P1, only when empty', () async {
       final c = await scannedController();
-      c.addMeIfEmpty('Me');
-      c.addMeIfEmpty('Me');
-      expect(c.people.map((p) => p.name), ['Me']);
+      c.addNumberedIfEmpty(p);
+      c.addNumberedIfEmpty(p);
+      expect(c.people.map((p) => p.name), ['P1']);
+      expect(c.isPlaceholder(c.people.single.id), isTrue);
     });
 
-    test('headcount adds and removes numbered people only', () async {
+    test('+ adds the next number, skipping taken ones', () async {
       final c = await scannedController();
-      c.addPerson('Alice');
-      c.setHeadcount(4, (n) => 'Person $n');
-      expect(c.people.map((p) => p.name), [
-        'Alice',
-        'Person 2',
-        'Person 3',
-        'Person 4',
-      ]);
-      expect(owed(c, 'Person 3'), 6.25);
+      c.addNumberedIfEmpty(p);
+      c.addPerson('Sara');
+      c.addNumbered(p);
+      c.addNumbered(p);
+      expect(c.people.map((p) => p.name), ['P1', 'Sara', 'P3', 'P4']);
+      expect(owed(c, 'P3'), 6.25);
 
-      c.setHeadcount(2, (n) => 'Person $n');
-      expect(c.people.map((p) => p.name), ['Alice', 'Person 2']);
-      c.setHeadcount(1, (n) => 'Person $n');
-      expect(c.people.map((p) => p.name), ['Alice']);
+      // Renaming P3 leaves P4 alone; the next + skips past P4.
+      c.renamePerson(idOf(c, 'P3'), 'Noor');
+      expect(c.isPlaceholder(idOf(c, 'Noor')), isFalse);
+      c.addNumbered(p);
+      expect(c.people.last.name, 'P5');
+    });
+
+    test('undo brings back a numbered person as numbered', () async {
+      final c = await scannedController();
+      c.addNumberedIfEmpty(p);
+      c.addNumbered(p);
+      final snapshot = c.snapshot();
+      c.removePerson(idOf(c, 'P2'));
+      c.restore(snapshot);
+      expect(c.isPlaceholder(idOf(c, 'P2')), isTrue);
     });
 
     test('renaming checks for a taken name', () async {

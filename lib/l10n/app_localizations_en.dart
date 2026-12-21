@@ -393,9 +393,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingHint => 'This takes a second or two.';
 
   @override
-  String get yourReceipt => 'Your receipt';
-
-  @override
   String receiptItemCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -410,9 +407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanned => 'Scanned';
 
   @override
-  String get typedIn => 'Typed in';
-
-  @override
   String get scanAgain => 'Scan again';
 
   @override
@@ -422,15 +416,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBillEmpty => 'Add each item from the receipt.';
 
   @override
-  String stepProgress(int step, int total) {
-    return 'Step $step of $total';
-  }
-
-  @override
   String get whosSplitting => 'Who\'s splitting?';
-
-  @override
-  String get me => 'Me';
 
   @override
   String get addPersonButton => 'Add';
@@ -447,14 +433,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get setHowMany => 'Splitting evenly? Skip names, just set how many';
-
-  @override
-  String get howMany => 'How many people?';
-
-  @override
   String personNumber(int number) {
-    return 'Person $number';
+    return 'P$number';
   }
 
   @override
@@ -489,15 +469,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get everyonesShare => 'Everyone\'s share';
 
   @override
-  String addsUpTo(String total) {
-    return 'Adds up to $total';
-  }
-
-  @override
-  String get shareWithGroupHint =>
-      'Sends each person their share and what they had';
-
-  @override
   String get share => 'Share';
 
   @override
@@ -507,10 +478,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remove => 'Remove';
 
   @override
-  String tapAgainToFinish(String names) {
-    return 'tap $names again to finish';
+  String get viewReceiptPhoto => 'View receipt photo';
+
+  @override
+  String get addSomeone => 'Add someone';
+
+  @override
+  String nameSomeone(String name) {
+    return 'Name $name';
   }
 
   @override
-  String get viewReceiptPhoto => 'View receipt photo';
+  String get nameOptional => 'Name (optional)';
+
+  @override
+  String get savedNames => 'Saved names';
+
+  @override
+  String removeFromGroup(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get editSavedName => 'Saved name';
+
+  @override
+  String get forgetSavedName => 'Remove from suggestions';
+
+  @override
+  String addSavedName(String name) {
+    return 'Add $name';
+  }
 }
