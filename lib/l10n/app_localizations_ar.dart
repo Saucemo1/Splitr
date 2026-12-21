@@ -473,7 +473,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get rename => 'تغيير الاسم';
 
   @override
-  String get remove => 'إزالة';
+  String get remove => 'حذف';
 
   @override
   String get viewReceiptPhoto => 'عرض صورة الفاتورة';
@@ -494,14 +494,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String removeFromGroup(String name) {
-    return 'إزالة $name';
+    return 'حذف $name';
   }
 
   @override
   String get editSavedName => 'اسم محفوظ';
 
   @override
-  String get forgetSavedName => 'إزالة من الاقتراحات';
+  String get forgetSavedName => 'حذف من الاقتراحات';
 
   @override
   String addSavedName(String name) {
