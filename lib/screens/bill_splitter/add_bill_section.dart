@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/bill_split_controller.dart';
 import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
+import '../../ui/press_fade.dart';
 
 /// Step 1: scan the receipt (the main way in), pick a photo, or type it in.
 /// While a photo is read it stays large under a scanning sweep; once there's
@@ -615,7 +616,7 @@ class _ReceiptSummary extends StatelessWidget {
                         button: true,
                         label: l10n.viewReceiptPhoto,
                         excludeSemantics: true,
-                        child: GestureDetector(
+                        child: PressFade(
                           key: const ValueKey('receipt-photo'),
                           onTap: () => showReceiptPhoto(context, file),
                           child: Hero(

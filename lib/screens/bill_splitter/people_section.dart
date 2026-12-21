@@ -12,6 +12,7 @@ import '../../services/recent_names.dart';
 import 'face_tile.dart';
 import 'person_face.dart';
 import 'undo_snack_bar.dart';
+import '../../ui/press_fade.dart';
 
 /// "Who's splitting?": a sideways strip of faces that holds any size of
 /// group. Tap faces to pick who you're assigning for, then tap items below.
@@ -330,15 +331,10 @@ class PeopleSectionState extends State<PeopleSection> {
                     ),
                   ),
                   if (people.isNotEmpty)
-                    ActionChip(
-                      label: Text(l10n.peopleCount(people.length)),
-                      avatar: const Icon(Icons.people_outline, size: 16),
+                    _PillButton(
+                      icon: Icons.people_outline,
+                      label: l10n.peopleCount(people.length),
                       onPressed: _showPeople,
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const StadiumBorder(),
-                      side: BorderSide(color: colors.outline),
-                      backgroundColor: colors.surface,
                     ),
                 ],
               ),
@@ -431,10 +427,9 @@ class _AddTile extends StatelessWidget {
       button: true,
       label: context.l10n.addPersonButton,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: PressFade(
         onTap: onTap,
         onLongPress: onLongPress,
-        behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: 52,
           child: Column(
@@ -492,10 +487,9 @@ class _SavedFace extends StatelessWidget {
       button: true,
       label: context.l10n.addSavedName(name),
       excludeSemantics: true,
-      child: GestureDetector(
+      child: PressFade(
         onTap: onTap,
         onLongPress: onLongPress,
-        behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: 52,
           child: Column(
@@ -678,12 +672,9 @@ class _NameSheetState extends State<_NameSheet> {
                   runSpacing: 6,
                   children: [
                     for (final name in widget.suggestions.take(8))
-                      ActionChip(
-                        avatar: const Icon(Icons.add, size: 16),
-                        label: Text(name),
-                        shape: const StadiumBorder(),
-                        side: BorderSide(color: colors.outline),
-                        backgroundColor: colors.surface,
+                      _PillButton(
+                        icon: Icons.add,
+                        label: name,
                         onPressed: () => _submit(name),
                       ),
                   ],
@@ -864,4 +855,39 @@ class _FollowingController extends ScrollController {
 
   @override
   double get initialScrollOffset => lead.hasClients ? lead.offset : 0;
+}
+
+/// A small outlined pill with an icon, like a chip, whose label fades
+/// while held.
+class _PillButton extends StatelessWidget {
+  const _PillButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 16),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colors.onSurface,
+        iconColor: colors.primary,
+        backgroundColor: colors.surface,
+        side: BorderSide(color: colors.outline),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 14, 6),
+        minimumSize: const Size(0, 30),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: Theme.of(context).textTheme.labelLarge,
+      ),
+    );
+  }
 }

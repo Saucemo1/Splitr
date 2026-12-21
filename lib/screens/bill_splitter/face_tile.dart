@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
 import 'person_face.dart';
+import '../../ui/press_fade.dart';
 
 /// What [personId] pays so far, written as a plain number, or null before
 /// there is a bill or a split. With [l10n], 100,000 or more is written
@@ -116,13 +117,12 @@ class FaceTile extends StatelessWidget {
           ? person.name
           : '${person.name}, ${shareSpoken ?? share}',
       excludeSemantics: true,
-      child: GestureDetector(
+      child: PressFade(
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
         onLongPress: onLongPress,
-        behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: width,
           child: Column(
