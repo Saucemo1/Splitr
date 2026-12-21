@@ -34,6 +34,7 @@ class FaceTile extends StatelessWidget {
     this.faceSize = 46,
     this.minWidth = 64,
     this.fontSize = 12,
+    this.nameShown = 1,
   });
 
   final Person person;
@@ -46,6 +47,9 @@ class FaceTile extends StatelessWidget {
   final double faceSize;
   final double minWidth;
   final double fontSize;
+
+  /// How much of the name shows, 1 to 0, as it folds away when pinned.
+  final double nameShown;
 
   @override
   Widget build(BuildContext context) {
@@ -95,14 +99,17 @@ class FaceTile extends StatelessWidget {
                 size: faceSize,
               ),
               SizedBox(height: faceSize > 40 ? 6 : 4),
-              Text(
-                person.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: fontSize - (share == null ? 0 : 1),
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: dimmed ? colors.onSurfaceVariant : colors.onSurface,
+              FoldAway(
+                shown: nameShown,
+                child: Text(
+                  person.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: fontSize - (share == null ? 0 : 1),
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: dimmed ? colors.onSurfaceVariant : colors.onSurface,
+                  ),
                 ),
               ),
               if (share != null)
@@ -182,105 +189,34 @@ class FacesHintLine extends StatelessWidget {
   }
 }
 
-/// The slim bar that pins under the app bar once the big faces scroll off:
-/// small faces with their shares and the +, and the hint line when needed.
-class PinnedFacesBar extends StatelessWidget {
-  const PinnedFacesBar({
-    super.key,
-    required this.controller,
-    required this.onAdd,
-    this.onAddLongPress,
-  });
+/// Shows [shown] of [child]'s height (1 all, 0 none), fading as it goes,
+/// so a line can fold away with the scroll.
+class FoldAway extends StatelessWidget {
+  const FoldAway({super.key, required this.shown, required this.child});
 
-  final BillSplitController controller;
-
-  /// Tap +: the next numbered person. Hold +: type a name.
-  final VoidCallback onAdd;
-  final VoidCallback? onAddLongPress;
+  final double shown;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final c = controller;
-    final colors = Theme.of(context).colorScheme;
-    final initials = initialsFor(c.people);
-    return Material(
-      color: colors.surfaceContainerLow,
-      elevation: 3,
-      shadowColor: Colors.black26,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 76,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                clipBehavior: Clip.none,
-                children: [
-                  for (final person in c.people)
-                    FaceTile(
-                      key: ValueKey('pinned-${person.id}'),
-                      person: person,
-                      initials: initials[person.id]!,
-                      selected: c.isSelected(person.id),
-                      dimmed:
-                          c.selectedPeople.isNotEmpty &&
-                          !c.isSelected(person.id),
-                      share: shareTextOf(c, person.id),
-                      onTap: () => c.toggleSelected(person.id),
-                      faceSize: 30,
-                      minWidth: 50,
-                      fontSize: 11,
-                    ),
-                  Semantics(
-                    button: true,
-                    label: context.l10n.addPersonButton,
-                    excludeSemantics: true,
-                    child: GestureDetector(
-                      onTap: onAdd,
-                      onLongPress: onAddLongPress,
-                      behavior: HitTestBehavior.opaque,
-                      child: SizedBox(
-                        width: 50,
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: colors.primaryContainer,
-                              ),
-                              child: Icon(
-                                Icons.add,
-                                size: 18,
-                                color: colors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              context.l10n.addPersonButton,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: colors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            FacesHintLine(controller: c),
-          ],
-        ),
+    if (shown >= 1) return child;
+    if (shown <= 0) return const SizedBox.shrink();
+    return ClipRect(
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: shown,
+        child: Opacity(opacity: shown, child: child),
       ),
     );
   }
+}
+
+/// Marks the people card pinned under the app bar.
+class PinnedPeopleCard extends StatelessWidget {
+  const PinnedPeopleCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }

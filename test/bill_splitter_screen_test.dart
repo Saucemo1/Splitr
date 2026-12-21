@@ -370,13 +370,23 @@ void main() {
     await tapVisible(tester, find.text('Burger'));
     expect(controller.claimersOf('burger').map((p) => p.name), ['Alice']);
 
-    // Scrolled down to the items, the faces stay pinned with live shares.
+    // Scrolled down to the items, the card stays pinned with live shares,
+    // its title line and names folded away.
     await tester.ensureVisible(find.text('Start a new bill'));
     await tester.pumpAndSettle();
-    expect(find.byType(PinnedFacesBar), findsOneWidget);
+    expect(find.byType(PinnedPeopleCard), findsOneWidget);
+    for (final folded in ["Who's splitting?", 'Alice']) {
+      expect(
+        find.descendant(
+          of: find.byType(PinnedPeopleCard),
+          matching: find.text(folded),
+        ),
+        findsNothing,
+      );
+    }
     expect(
       find.descendant(
-        of: find.byType(PinnedFacesBar),
+        of: find.byType(PinnedPeopleCard),
         matching: find.text('17.50'),
       ),
       findsOneWidget,
@@ -390,8 +400,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(PinnedFacesBar),
-        matching: find.text('Alice'),
+        of: find.byType(PinnedPeopleCard),
+        matching: find.bySemanticsLabel(RegExp('^Alice')),
       ),
     );
     await tester.pump();

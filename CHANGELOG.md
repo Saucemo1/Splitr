@@ -13,6 +13,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Names are optional. You start as P1; tapping + adds P2, P3… at once, so an even split is just tapping + until the count is right. Holding + opens a sheet to type names (Return adds and keeps it open). Holding a face names or removes that person. Unnamed people go by their number in shared messages.
 - Saved names from earlier bills sit after the + as dotted faces: tap one to add that person, hold it to edit the saved name or stop suggesting it. Names you give are saved.
 - The "N people" button shows from the first person.
+- "Who's splitting?" is one compact card (36-point faces, title and count on one line). Scrolling down, the same card pins under the app bar; its title line and the names under the faces fold away with the scroll, leaving the faces and their shares. It replaces the separate slim bar.
 - Requires iOS 16 or later.
 - A new first step: one large "Scan receipt" card for the automatic camera, with "From photos" and "Type it in" beside it, and a thin bar showing how far along the bill is. Once there's a bill, a short summary shows its item count and total. A photo being read stays large under a scanning sweep.
 - Swiping an item: the colour behind it has the card's rounded shape and says "Delete" or "Edit", and the phone ticks when letting go will act.

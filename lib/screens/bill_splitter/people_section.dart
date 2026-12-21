@@ -40,6 +40,22 @@ class PeopleSection extends StatefulWidget {
 class PeopleSectionState extends State<PeopleSection> {
   List<String> _recent = [];
 
+  /// Ticks when the saved names change, so the pinned copy of the card
+  /// redraws too.
+  final saved = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    saved.value++;
+  }
+
+  @override
+  void dispose() {
+    saved.dispose();
+    super.dispose();
+  }
+
   BillSplitController get _c => widget.controller;
 
   @override
@@ -220,79 +236,136 @@ class PeopleSectionState extends State<PeopleSection> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      KeyedSubtree(key: widget.stripKey, child: buildCard(context));
+
+  /// The card: "Who's splitting?" with the count, the faces with their
+  /// shares, the +, the dotted saved names and the hint line. Pinned under
+  /// the app bar the same card is drawn with [fold] going from 0 to 1 as
+  /// the page scrolls, folding away the title line and the names.
+  Widget buildCard(BuildContext context, {double fold = 0}) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final people = _c.people;
     final initials = initialsFor(people);
+    final shown = 1 - fold.clamp(0.0, 1.0);
+    final scale = MediaQuery.textScalerOf(context);
+    final hasShares = people.length >= 2 && _c.parsedBill != null;
+    const face = 36.0;
+    // Face, gap, name (folding) and share, plus room for the ring.
+    final stripHeight =
+        face +
+        4 +
+        scale.scale(17) * shown +
+        (hasShares ? scale.scale(17) : 0) +
+        10;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.whosSplitting,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outline),
+        boxShadow: fold > 0
+            ? const [
+                BoxShadow(
+                  color: Color(0x24281E5A),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                ),
+              ]
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FoldAway(
+            shown: shown,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.whosSplitting,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  if (people.isNotEmpty)
+                    ActionChip(
+                      label: Text(l10n.peopleCount(people.length)),
+                      avatar: const Icon(Icons.people_outline, size: 16),
+                      onPressed: _showPeople,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: const StadiumBorder(),
+                      side: BorderSide(color: colors.outline),
+                      backgroundColor: colors.surface,
+                    ),
+                ],
               ),
             ),
-            if (people.isNotEmpty)
-              ActionChip(
-                label: Text(l10n.peopleCount(people.length)),
-                avatar: const Icon(Icons.people_outline, size: 18),
-                onPressed: _showPeople,
-                shape: const StadiumBorder(),
-                side: BorderSide(color: colors.outline),
-                backgroundColor: colors.surface,
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          key: widget.stripKey,
-          height: people.length >= 2 ? 100 : 84,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            // Room for the selection ring.
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            clipBehavior: Clip.none,
-            children: [
-              for (final person in people)
-                FaceTile(
-                  key: ValueKey(person.id),
-                  person: person,
-                  initials: initials[person.id]!,
-                  selected: _c.isSelected(person.id),
-                  dimmed:
-                      _c.selectedPeople.isNotEmpty && !_c.isSelected(person.id),
-                  share: shareTextOf(_c, person.id),
-                  onTap: () => _c.toggleSelected(person.id),
-                  onLongPress: () => _name(person),
-                ),
-              _AddTile(onTap: addNumbered, onLongPress: startAdding),
-              for (final name in _suggestions().take(8))
-                _SavedFace(
-                  key: ValueKey('saved_$name'),
-                  name: name,
-                  onTap: () => _addSaved(name),
-                  onLongPress: () => _editSaved(name),
-                ),
-            ],
           ),
-        ),
-        FacesHintLine(controller: _c),
-      ],
+          SizedBox(
+            height: stripHeight,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              // Room for the selection ring.
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              clipBehavior: Clip.none,
+              children: [
+                for (final person in people)
+                  FaceTile(
+                    key: ValueKey(person.id),
+                    person: person,
+                    initials: initials[person.id]!,
+                    selected: _c.isSelected(person.id),
+                    dimmed:
+                        _c.selectedPeople.isNotEmpty &&
+                        !_c.isSelected(person.id),
+                    share: shareTextOf(_c, person.id),
+                    onTap: () => _c.toggleSelected(person.id),
+                    onLongPress: () => _name(person),
+                    faceSize: face,
+                    minWidth: 52,
+                    fontSize: 11.5,
+                    nameShown: shown,
+                  ),
+                _AddTile(
+                  onTap: addNumbered,
+                  onLongPress: startAdding,
+                  labelShown: shown,
+                ),
+                for (final name in _suggestions().take(8))
+                  _SavedFace(
+                    key: ValueKey('saved_$name'),
+                    name: name,
+                    onTap: () => _addSaved(name),
+                    onLongPress: () => _editSaved(name),
+                    labelShown: shown,
+                  ),
+              ],
+            ),
+          ),
+          FacesHintLine(controller: _c),
+        ],
+      ),
     );
   }
 }
 
 class _AddTile extends StatelessWidget {
-  const _AddTile({required this.onTap, required this.onLongPress});
+  const _AddTile({
+    required this.onTap,
+    required this.onLongPress,
+    required this.labelShown,
+  });
 
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final double labelShown;
 
   @override
   Widget build(BuildContext context) {
@@ -306,25 +379,29 @@ class _AddTile extends StatelessWidget {
         onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: 64,
+          width: 52,
           child: Column(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: colors.primaryContainer,
                 ),
-                child: Icon(Icons.add, color: colors.primary),
+                child: Icon(Icons.add, size: 20, color: colors.primary),
               ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.addPersonButton,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.primary,
+              const SizedBox(height: 4),
+              FoldAway(
+                shown: labelShown,
+                child: Text(
+                  context.l10n.addPersonButton,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
+                  ),
                 ),
               ),
             ],
@@ -342,11 +419,13 @@ class _SavedFace extends StatelessWidget {
     required this.name,
     required this.onTap,
     required this.onLongPress,
+    required this.labelShown,
   });
 
   final String name;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+  final double labelShown;
 
   @override
   Widget build(BuildContext context) {
@@ -361,19 +440,19 @@ class _SavedFace extends StatelessWidget {
         onLongPress: onLongPress,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: 64,
+          width: 52,
           child: Column(
             children: [
               CustomPaint(
                 painter: _DashedCircle(colors.primary.withValues(alpha: 0.5)),
                 child: SizedBox(
-                  width: 46,
-                  height: 46,
+                  width: 36,
+                  height: 36,
                   child: Center(
                     child: Text(
                       letter,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: colors.primary,
                       ),
@@ -381,12 +460,18 @@ class _SavedFace extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              const SizedBox(height: 4),
+              FoldAway(
+                shown: labelShown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
               ),
             ],
           ),
