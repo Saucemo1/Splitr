@@ -101,6 +101,7 @@ void showAddItemSheet(BuildContext context, BillSplitController controller) {
       originalItem: blank,
       currency: bill.currency,
       isNew: true,
+      biggestOtherItem: _biggestItem(bill.items),
       onSave: (item) {
         controller.addItem(item);
         HapticFeedback.lightImpact();
@@ -108,6 +109,11 @@ void showAddItemSheet(BuildContext context, BillSplitController controller) {
     ),
   );
 }
+
+/// The biggest line total among [items], or null if there are none.
+double? _biggestItem(Iterable<BillItem> items) => items.isEmpty
+    ? null
+    : items.map((i) => i.totalPrice).reduce((a, b) => a > b ? a : b);
 
 class _ItemCard extends StatefulWidget {
   const _ItemCard({
@@ -165,6 +171,9 @@ class _ItemCardState extends State<_ItemCard> {
         item: item,
         originalItem: controller.originalScannedItem(item.id) ?? item,
         currency: controller.parsedBill!.currency,
+        biggestOtherItem: _biggestItem(
+          controller.parsedBill!.items.where((i) => i.id != item.id),
+        ),
         onSave: (updated) {
           controller.editItem(item.id, updated);
           HapticFeedback.lightImpact();
@@ -242,12 +251,16 @@ class _ItemCardState extends State<_ItemCard> {
                 children: [
                   Row(
                     children: [
+                      // The name keeps most of the row; a huge price
+                      // shrinks to fit instead of squeezing it.
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               item.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: _descriptionFontSize(
                                   item.description,
@@ -267,6 +280,8 @@ class _ItemCardState extends State<_ItemCard> {
                                     currency,
                                   ),
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: controller.isUnitPriceEdited(item)
@@ -300,14 +315,26 @@ class _ItemCardState extends State<_ItemCard> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        BillProcessor.formatCurrency(item.totalPrice, currency),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: controller.isQuantityOrUnitEdited(item)
-                              ? Colors.orange
-                              : colors.onSurface,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.38,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(
+                            BillProcessor.formatCurrency(
+                              item.totalPrice,
+                              currency,
+                            ),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: controller.isQuantityOrUnitEdited(item)
+                                  ? Colors.orange
+                                  : colors.onSurface,
+                            ),
+                          ),
                         ),
                       ),
                     ],

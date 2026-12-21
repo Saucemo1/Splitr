@@ -222,38 +222,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editItem => 'Edit Item';
 
   @override
-  String get itemDescription => 'Item Description';
+  String get itemDescription => 'Item';
 
   @override
-  String get itemDescriptionHint => 'Enter item description';
+  String get itemDescriptionHint => 'e.g. Fries';
 
   @override
-  String get quantity => 'Quantity';
-
-  @override
-  String get quantityHint => 'Enter quantity';
+  String get quantity => 'Qty';
 
   @override
   String originalQuantity(int quantity) {
-    return 'Original Quantity: $quantity';
+    return 'Was $quantity';
   }
 
   @override
-  String get unitPrice => 'Unit price';
+  String get unitPrice => 'Price each';
 
   @override
-  String get unitPriceHint => 'Enter unit price';
+  String get unitPriceHint => '0.00';
 
   @override
   String originalUnitPrice(String price) {
-    return 'Original Unit Price: $price';
+    return 'Was $price';
   }
 
   @override
   String get saveChanges => 'Save Changes';
-
-  @override
-  String get invalidFields => 'Please fill in all fields with valid values';
 
   @override
   String get assignUnits => 'Assign Units';
@@ -508,5 +502,58 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String addSavedName(String name) {
     return 'Add $name';
+  }
+
+  @override
+  String get needItemName => 'Give it a name';
+
+  @override
+  String quantityRange(int max) {
+    return '1 to $max';
+  }
+
+  @override
+  String get needPrice => 'Enter a price';
+
+  @override
+  String itemLimits(int quantity, int digits) {
+    return 'Up to $quantity each, and $digits digits before the decimal';
+  }
+
+  @override
+  String get bigItemCheck => 'for one item: is that right?';
+
+  @override
+  String bigItemCheckOthers(int times) {
+    return 'for one item: is that right? It\'s more than $times times anything else on this bill.';
+  }
+
+  @override
+  String get fixIt => 'Fix it';
+
+  @override
+  String get addIt => 'Add it';
+
+  @override
+  String get saveIt => 'Save it';
+
+  @override
+  String amountThousands(String amount) {
+    return '${amount}K';
+  }
+
+  @override
+  String amountMillions(String amount) {
+    return '${amount}M';
+  }
+
+  @override
+  String amountBillions(String amount) {
+    return '${amount}B';
+  }
+
+  @override
+  String amountTrillions(String amount) {
+    return '${amount}T';
   }
 }

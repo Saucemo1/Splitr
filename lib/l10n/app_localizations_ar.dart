@@ -219,38 +219,32 @@ class AppLocalizationsAr extends AppLocalizations {
   String get editItem => 'تعديل الصنف';
 
   @override
-  String get itemDescription => 'اسم الصنف';
+  String get itemDescription => 'الصنف';
 
   @override
-  String get itemDescriptionHint => 'اكتب اسم الصنف';
+  String get itemDescriptionHint => 'مثلاً: بطاطس';
 
   @override
   String get quantity => 'الكمية';
 
   @override
-  String get quantityHint => 'اكتب الكمية';
-
-  @override
   String originalQuantity(int quantity) {
-    return 'الكمية في الفاتورة: $quantity';
+    return 'كانت $quantity';
   }
 
   @override
   String get unitPrice => 'سعر الواحدة';
 
   @override
-  String get unitPriceHint => 'اكتب سعر الواحدة';
+  String get unitPriceHint => '0.00';
 
   @override
   String originalUnitPrice(String price) {
-    return 'السعر في الفاتورة: $price';
+    return 'كان $price';
   }
 
   @override
   String get saveChanges => 'حفظ';
-
-  @override
-  String get invalidFields => 'املأ كل الحقول بقيم صحيحة';
 
   @override
   String get assignUnits => 'تقسيم الكمية';
@@ -515,5 +509,58 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String addSavedName(String name) {
     return 'إضافة $name';
+  }
+
+  @override
+  String get needItemName => 'اكتب اسم الصنف';
+
+  @override
+  String quantityRange(int max) {
+    return 'من 1 إلى $max';
+  }
+
+  @override
+  String get needPrice => 'اكتب السعر';
+
+  @override
+  String itemLimits(int quantity, int digits) {
+    return 'حتى $quantity من الصنف، و$digits أرقام قبل الفاصلة';
+  }
+
+  @override
+  String get bigItemCheck => 'لصنف واحد: هل هذا صحيح؟';
+
+  @override
+  String bigItemCheckOthers(int times) {
+    return 'لصنف واحد: هل هذا صحيح؟ هذا أكثر من $times أضعاف أي صنف آخر في الفاتورة.';
+  }
+
+  @override
+  String get fixIt => 'تعديل';
+
+  @override
+  String get addIt => 'إضافة';
+
+  @override
+  String get saveIt => 'حفظ';
+
+  @override
+  String amountThousands(String amount) {
+    return '$amount ألف';
+  }
+
+  @override
+  String amountMillions(String amount) {
+    return '$amount مليون';
+  }
+
+  @override
+  String amountBillions(String amount) {
+    return '$amount مليار';
+  }
+
+  @override
+  String amountTrillions(String amount) {
+    return '$amount تريليون';
   }
 }

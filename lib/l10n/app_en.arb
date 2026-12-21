@@ -168,11 +168,10 @@
   "nothingAssignedBody": "They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.",
   "done": "Done",
   "editItem": "Edit Item",
-  "itemDescription": "Item Description",
-  "itemDescriptionHint": "Enter item description",
-  "quantity": "Quantity",
-  "quantityHint": "Enter quantity",
-  "originalQuantity": "Original Quantity: {quantity}",
+  "itemDescription": "Item",
+  "itemDescriptionHint": "e.g. Fries",
+  "quantity": "Qty",
+  "originalQuantity": "Was {quantity}",
   "@originalQuantity": {
     "placeholders": {
       "quantity": {
@@ -180,9 +179,9 @@
       }
     }
   },
-  "unitPrice": "Unit price",
-  "unitPriceHint": "Enter unit price",
-  "originalUnitPrice": "Original Unit Price: {price}",
+  "unitPrice": "Price each",
+  "unitPriceHint": "0.00",
+  "originalUnitPrice": "Was {price}",
   "@originalUnitPrice": {
     "placeholders": {
       "price": {
@@ -191,7 +190,6 @@
     }
   },
   "saveChanges": "Save Changes",
-  "invalidFields": "Please fill in all fields with valid values",
   "assignUnits": "Assign Units",
   "unassignedUnits": "Unassigned: {remaining} / {total}",
   "@unassignedUnits": {
@@ -389,6 +387,71 @@
   "@addSavedName": {
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "needItemName": "Give it a name",
+  "quantityRange": "1 to {max}",
+  "needPrice": "Enter a price",
+  "itemLimits": "Up to {quantity} each, and {digits} digits before the decimal",
+  "bigItemCheck": "for one item: is that right?",
+  "bigItemCheckOthers": "for one item: is that right? It's more than {times} times anything else on this bill.",
+  "fixIt": "Fix it",
+  "addIt": "Add it",
+  "saveIt": "Save it",
+  "amountThousands": "{amount}K",
+  "amountMillions": "{amount}M",
+  "amountBillions": "{amount}B",
+  "amountTrillions": "{amount}T",
+  "@quantityRange": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "@itemLimits": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      },
+      "digits": {
+        "type": "int"
+      }
+    }
+  },
+  "@bigItemCheckOthers": {
+    "placeholders": {
+      "times": {
+        "type": "int"
+      }
+    }
+  },
+  "@amountThousands": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@amountMillions": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@amountBillions": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@amountTrillions": {
+    "placeholders": {
+      "amount": {
         "type": "String"
       }
     }

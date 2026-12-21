@@ -377,7 +377,8 @@ class PeopleSectionState extends State<PeopleSection> {
                       dimmed:
                           _c.selectedPeople.isNotEmpty &&
                           !_c.isSelected(person.id),
-                      share: shareTextOf(_c, person.id),
+                      share: shareTextOf(_c, person.id, l10n: context.l10n),
+                      shareSpoken: shareTextOf(_c, person.id),
                       onTap: () => _c.toggleSelected(person.id),
                       onLongPress: () => _name(person),
                       faceSize: face,

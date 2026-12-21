@@ -452,49 +452,43 @@ abstract class AppLocalizations {
   /// No description provided for @itemDescription.
   ///
   /// In en, this message translates to:
-  /// **'Item Description'**
+  /// **'Item'**
   String get itemDescription;
 
   /// No description provided for @itemDescriptionHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter item description'**
+  /// **'e.g. Fries'**
   String get itemDescriptionHint;
 
   /// No description provided for @quantity.
   ///
   /// In en, this message translates to:
-  /// **'Quantity'**
+  /// **'Qty'**
   String get quantity;
-
-  /// No description provided for @quantityHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter quantity'**
-  String get quantityHint;
 
   /// No description provided for @originalQuantity.
   ///
   /// In en, this message translates to:
-  /// **'Original Quantity: {quantity}'**
+  /// **'Was {quantity}'**
   String originalQuantity(int quantity);
 
   /// No description provided for @unitPrice.
   ///
   /// In en, this message translates to:
-  /// **'Unit price'**
+  /// **'Price each'**
   String get unitPrice;
 
   /// No description provided for @unitPriceHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter unit price'**
+  /// **'0.00'**
   String get unitPriceHint;
 
   /// No description provided for @originalUnitPrice.
   ///
   /// In en, this message translates to:
-  /// **'Original Unit Price: {price}'**
+  /// **'Was {price}'**
   String originalUnitPrice(String price);
 
   /// No description provided for @saveChanges.
@@ -502,12 +496,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save Changes'**
   String get saveChanges;
-
-  /// No description provided for @invalidFields.
-  ///
-  /// In en, this message translates to:
-  /// **'Please fill in all fields with valid values'**
-  String get invalidFields;
 
   /// No description provided for @assignUnits.
   ///
@@ -904,6 +892,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add {name}'**
   String addSavedName(String name);
+
+  /// No description provided for @needItemName.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it a name'**
+  String get needItemName;
+
+  /// No description provided for @quantityRange.
+  ///
+  /// In en, this message translates to:
+  /// **'1 to {max}'**
+  String quantityRange(int max);
+
+  /// No description provided for @needPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a price'**
+  String get needPrice;
+
+  /// No description provided for @itemLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {quantity} each, and {digits} digits before the decimal'**
+  String itemLimits(int quantity, int digits);
+
+  /// No description provided for @bigItemCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'for one item: is that right?'**
+  String get bigItemCheck;
+
+  /// No description provided for @bigItemCheckOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'for one item: is that right? It\'s more than {times} times anything else on this bill.'**
+  String bigItemCheckOthers(int times);
+
+  /// No description provided for @fixIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix it'**
+  String get fixIt;
+
+  /// No description provided for @addIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add it'**
+  String get addIt;
+
+  /// No description provided for @saveIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Save it'**
+  String get saveIt;
+
+  /// No description provided for @amountThousands.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}K'**
+  String amountThousands(String amount);
+
+  /// No description provided for @amountMillions.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}M'**
+  String amountMillions(String amount);
+
+  /// No description provided for @amountBillions.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}B'**
+  String amountBillions(String amount);
+
+  /// No description provided for @amountTrillions.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount}T'**
+  String amountTrillions(String amount);
 }
 
 class _AppLocalizationsDelegate
