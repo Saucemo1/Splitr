@@ -10,6 +10,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- Swiping an item shows Edit in orange, matching edited parts and the item sheet's button.
 - The item sheet puts quantity and price side by side, shows the line total as you type, and points out each problem under its own field instead of one message for all.
 - A price can use a comma as the decimal mark ("5,50"), as comma-decimal keyboards type it.
 - Quantity is 1–999 and a price up to 9 digits before the decimal; letters, minus signs, "NaN" or "1e9" can't be typed or pasted in.

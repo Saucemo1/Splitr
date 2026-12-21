@@ -588,8 +588,9 @@ class _SwipeToEditOrDeleteState extends State<_SwipeToEditOrDelete> {
             armed: _armed,
           ),
           secondaryBackground: _SwipeAction(
-            color: colors.primary,
-            foreground: colors.onPrimary,
+            // Orange, like edited parts and the sheet's button.
+            color: Colors.orange,
+            foreground: Colors.white,
             icon: Icons.edit_outlined,
             label: l10n.editAction,
             atStart: false,
