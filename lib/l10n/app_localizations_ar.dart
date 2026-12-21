@@ -58,9 +58,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get readingReceipt => 'جارٍ قراءة الفاتورة…';
 
   @override
-  String get retry => 'إعادة القراءة';
-
-  @override
   String get tryAgain => 'إعادة المحاولة';
 
   @override
@@ -84,9 +81,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorGeneric => 'حدث خطأ ما. حاول مرة أخرى.';
 
   @override
-  String get addPeopleStep => 'إضافة الأشخاص';
-
-  @override
   String get personNameHint => 'اسم الشخص';
 
   @override
@@ -104,12 +98,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get undo => 'تراجع';
-
-  @override
-  String get assignStep => 'توزيع الأصناف';
-
-  @override
-  String get addPeopleFirst => 'أضف الأشخاص أولًا لتوزيع الأصناف.';
 
   @override
   String get noItemsFound => 'لم يُعثر على أصناف في الفاتورة.';
@@ -173,39 +161,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get everythingCovered => 'اكتمل التوزيع';
-
-  @override
   String notAssignedYet(String amount) {
     return '$amount لم تُوزَّع بعد';
   }
-
-  @override
-  String sharesAddUp(String total) {
-    return 'مجموع الحصص يساوي $total';
-  }
-
-  @override
-  String ofTotal(String total) {
-    return 'من أصل $total';
-  }
-
-  @override
-  String itemsLeftOfTotal(int count, String total) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'بقي $count صنف',
-      many: 'بقي $count صنفًا',
-      few: 'بقيت $count أصناف',
-      two: 'بقي صنفان',
-      one: 'بقي صنف واحد',
-    );
-    return '$_temp0 · من أصل $total';
-  }
-
-  @override
-  String get resultsStep => 'النتائج';
 
   @override
   String get shareWithGroup => 'مشاركة مع المجموعة';
@@ -255,26 +213,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا مبلغ مستحق حتى تُوزَّع الأصناف. اضغط على الاسم في أي صنف بالأعلى لإضافته إلى النصيب.';
 
   @override
-  String get selectPeopleCombined => 'اختر الأشخاص للحساب المشترك';
-
-  @override
   String get done => 'تم';
-
-  @override
-  String get clearAll => 'مسح الكل';
-
-  @override
-  String get combinedTotal => 'المبلغ المشترك';
-
-  @override
-  String combinedTotalValue(String amount, int selected, int total) {
-    return '$amount، المحددون $selected من $total';
-  }
-
-  @override
-  String selectedOfTotal(int selected, int total) {
-    return '$selected من $total';
-  }
 
   @override
   String get editItem => 'تعديل الصنف';
@@ -393,9 +332,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listSeparator => '، ';
-
-  @override
-  String get liveScanTitle => 'مسح الفاتورة';
 
   @override
   String get liveScanAim => 'وجّه الكاميرا إلى إجمالي الفاتورة';
@@ -539,9 +475,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get untappedStayShared => 'الأصناف التي لا تضغط عليها تبقى مشتركة';
-
-  @override
   String get pickPeopleHint =>
       'اضغط على شخص، ثم على ما طلبه. الباقي مشترك بين الجميع.';
 
@@ -561,40 +494,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get everyonesShare => 'حصة كل شخص';
-
-  @override
-  String eachAmount(String amount) {
-    return '$amount لكل شخص';
-  }
-
-  @override
-  String splitEvenlyBetween(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'مقسّمة بالتساوي على $count شخص',
-      many: 'مقسّمة بالتساوي على $count شخصًا',
-      few: 'مقسّمة بالتساوي على $count أشخاص',
-      two: 'مقسّمة بالتساوي على شخصين',
-      one: 'أنت فقط حتى الآن',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String personShare(String name) {
-    return 'حصة $name';
-  }
-
-  @override
-  String togetherNames(String names) {
-    return '$names معًا';
-  }
-
-  @override
-  String seeAllPeople(int count) {
-    return 'الكل ($count)';
-  }
 
   @override
   String addsUpTo(String total) {

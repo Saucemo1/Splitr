@@ -19,7 +19,11 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Each face shows what that person pays. Once the faces scroll away they pin under the title as a slim bar, so you can switch who you're assigning for anywhere on the page; tap a picked face again to finish (no Done button). A line under the faces shows only while picking, or when units of an item have nobody. Long amounts widen their face instead of being cut off. Everyone's share is listed largest first, with what each person had and one "Share with the group" button at the end.
 - Amounts are plain numbers, with no currency symbol anywhere in the app; the receipt's currency only sets the decimals (3 for dinars, none for yen) and the rounding. Messages shared with the group still say the currency once, on the total ("Our bill: 43.40 SAR").
 
+### Removed
+- AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
+
 ### Fixed
+- An item with several units that people share (2 teas between three) showed "2× Tea" for each of them; the count now shows only for someone who has those units.
 - The group share text said "3× Beer" for someone given 1 of 3 beers; it now says how many units each person had.
 - Receipts that print «الاجمالي» before VAT and the real total («المجموع النهائي») after it lost the VAT; the first amount is now read as the subtotal.
 - On receipts with total, price and quantity columns, an item whose total was misread, or whose name sat slightly below its prices on a tilted photo, was dropped; prices and quantities no longer end up in item names, and a missing quantity is worked out from the price.

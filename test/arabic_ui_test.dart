@@ -86,11 +86,11 @@ void main() {
     final ar = lookupAppLocalizations(const Locale('ar'));
 
     test('counts use the right Arabic plural', () {
-      expect(ar.itemsLeftOfTotal(1, 'X'), 'بقي صنف واحد · من أصل X');
-      expect(ar.itemsLeftOfTotal(2, 'X'), 'بقي صنفان · من أصل X');
-      expect(ar.itemsLeftOfTotal(3, 'X'), 'بقيت 3 أصناف · من أصل X');
-      expect(ar.itemsLeftOfTotal(11, 'X'), 'بقي 11 صنفًا · من أصل X');
-      expect(ar.itemsLeftOfTotal(100, 'X'), 'بقي 100 صنف · من أصل X');
+      expect(ar.receiptItemCount(1), 'صنف واحد');
+      expect(ar.receiptItemCount(2), 'صنفان');
+      expect(ar.receiptItemCount(3), '3 أصناف');
+      expect(ar.receiptItemCount(11), '11 صنفًا');
+      expect(ar.receiptItemCount(100), '100 صنف');
     });
 
     test('amounts are plain numbers; the currency sets the decimals', () {
@@ -120,7 +120,9 @@ void main() {
       );
       expect(text, startsWith('🧾 المبلغ الإجمالي: 20.70 SAR'));
       expect(text, contains('• سارة: 10.35'));
-      expect(text, contains('2× شاي، فلافل'));
+      // Two teas shared by two people: nobody had 2 teas.
+      expect(text, contains('   شاي، فلافل'));
+      expect(text, isNot(contains('2×')));
       expect(text, endsWith('تم التقسيم باستخدام تطبيق Splitr'));
     });
   });

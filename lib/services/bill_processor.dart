@@ -85,6 +85,8 @@ class BillProcessor {
                   quantity: item.quantity,
                   unitPrice: item.unitPrice,
                   totalPrice: pricePerAssignee,
+                  // Every unit is theirs only when nobody shares the item.
+                  assignedQuantity: numAssignees == 1 ? item.quantity : null,
                 ),
               ],
               sharedItemContributions: updatedSharedContributions,

@@ -13,7 +13,7 @@
 - Install (takes ~10GB, 30+ minutes)
 
 ### 3. Scanning
-`flutter run` reads receipts on the phone with Apple Vision. To test AI scanning, pass the Firebase settings and an App Check debug token as described in [backend.md](backend.md#connect-the-app). No API key is needed.
+`flutter run` reads receipts on the phone with Apple Vision. No API key or backend is needed.
 
 ## iPhone Setup
 
@@ -70,7 +70,7 @@ flutter run
 
 #### Bill Scanning
 - Use a clear photo of a restaurant bill
-- Wait for AI processing (may take 10-30 seconds)
+- Reading takes a second or two on the phone
 - Verify items are extracted correctly
 
 #### Adding People
@@ -99,10 +99,9 @@ flutter run
 - Restart the app
 - Try a different photo
 
-### AI Scanning Fails
-- Check internet connection
-- Verify API key is set correctly
-- Try a clearer photo of the bill
+### Scanning Misses Items
+- Use a flat, well-lit photo with the whole receipt in frame
+- Fix or add items by hand; the receipt check shows what doesn't add up
 
 ### Build Errors
 ```bash
@@ -152,4 +151,3 @@ If you encounter issues:
 1. Check Flutter documentation
 2. Verify all permissions are granted
 3. Test with different bill types
-4. Check network connectivity for AI features

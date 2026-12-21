@@ -50,13 +50,7 @@ platform :ios do
       app_identifier: APP_ID
     ) + 1
 
-    # Firebase settings for AI scanning (not secrets). Without them the app
-    # reads receipts on the phone only.
-    defines = %w[FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_PROJECT_ID FIREBASE_SENDER_ID]
-      .reject { |name| ENV[name].to_s.empty? }
-      .map { |name| "--dart-define=#{name}=#{ENV[name]}" }
-      .join(" ")
-    sh("cd ../.. && flutter build ios --release --config-only --build-number=#{build_number} #{defines}")
+    sh("cd ../.. && flutter build ios --release --config-only --build-number=#{build_number}")
 
     build_app(
       workspace: "Runner.xcworkspace",

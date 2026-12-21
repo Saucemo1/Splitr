@@ -355,6 +355,32 @@ void main() {
       expect(text, contains('Burger'));
       expect(text, contains('Not assigned yet: 10.00'));
     });
+    test('a count shows only for units that are one person\'s', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPerson('Bob');
+      // Alice has all 3 beers; the burger is shared by everyone.
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.claim('beer');
+      c.clearSelection();
+      String group() => buildGroupShareText(
+        splits: c.splitCalculations,
+        currency: 'USD',
+        billTotal: c.effectiveTotals.grandTotal,
+        notAssigned: c.remainingToAssign,
+      );
+      expect(group(), contains('   3× Beer, Burger'));
+      expect(group(), contains('   Burger'));
+
+      // Shared by both, the 3 beers are nobody's 3 beers.
+      c.toggleSelected(idOf(c, 'Alice'));
+      c.toggleSelected(idOf(c, 'Bob'));
+      c.claim('beer');
+      expect(group(), isNot(contains('×')));
+      final bob = c.splitCalculations.firstWhere((s) => s.personName == 'Bob');
+      expect(buildShareText(bob, 'USD'), isNot(contains('3x')));
+    });
   });
 
   group('claiming by person', () {

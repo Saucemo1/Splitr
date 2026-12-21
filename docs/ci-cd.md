@@ -4,8 +4,7 @@ These GitHub Actions workflows live in `.github/workflows/`.
 
 | Workflow | Runs when | What it does |
 |---|---|---|
-| `ci.yml` | Every push to `main`, every pull request, or by hand | `flutter analyze` (fails on errors only), `flutter test`, then an unsigned iOS release build; also builds and tests the backend with the Firestore emulator |
-| `deploy-backend.yml` | Backend files change on `main`, or by hand | Deploys the Cloud Function and Firestore rules. Idle until set up: [backend.md](backend.md#automatic-deploys) |
+| `ci.yml` | Every push to `main`, every pull request, or by hand | `flutter analyze` (fails on errors only), `flutter test`, then an unsigned iOS release build |
 | `release-ios.yml` | You push a tag like `v1.0.1`, or start it by hand in the Actions tab | Runs tests, builds a signed release with fastlane and uploads it to **TestFlight** (it does not submit to App Review) |
 
 Both workflows pin **Flutter 3.50.3** in `FLUTTER_VERSION`. Upgrade Flutter on purpose, in its own PR, and change the pin in both workflows together.
@@ -24,7 +23,7 @@ Add these in GitHub: **Settings → Environments → New environment `production
 
 Never commit `.p8`, `.p12` or `.mobileprovision` files; `.gitignore` blocks them.
 
-For AI scanning, release builds also read the repository **variables** `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID` and `FIREBASE_SENDER_ID` (see [backend.md](backend.md#connect-the-app)). They are not secrets. Without them the build reads receipts on the phone only. Delete the old `GEMINI_API_KEY` secret if it exists.
+Release builds need no other settings: receipts are read on the phone. Delete the old `GEMINI_API_KEY` secret and the `FIREBASE_*` repository variables if they exist.
 
 ## Releasing
 

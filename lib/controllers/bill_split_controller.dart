@@ -5,9 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
-import '../services/app_scanner.dart';
 import '../services/scan_failure.dart';
-import '../services/smart_scanner.dart';
 import '../services/on_device_scanner.dart';
 import '../theme/person_colors.dart';
 
@@ -15,7 +13,7 @@ import '../theme/person_colors.dart';
 enum UploadState { idle, loading, ready }
 
 /// Reads a receipt image and returns the parsed bill.
-typedef BillScanner = ScanFunction;
+typedef BillScanner = Future<ParsedBill> Function(Uint8List imageBytes);
 
 /// Bill totals after the user's edits and deletions.
 class EffectiveTotals {
@@ -63,7 +61,7 @@ class BillSnapshot {
 /// the rules can be tested without building any widgets.
 class BillSplitController extends ChangeNotifier {
   BillSplitController({BillScanner? scanner, Random? random})
-    : _scanner = scanner ?? ((bytes) => appScanner(bytes)),
+    : _scanner = scanner ?? OnDeviceScanner().scan,
       _random = random ?? Random();
 
   final BillScanner _scanner;

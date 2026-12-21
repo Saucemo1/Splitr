@@ -36,7 +36,7 @@ class TextLine {
 /// Gulf, Levant, Egyptian and North African currencies, including the
 /// three-decimal dinars and rials.
 ///
-/// It is a best effort, not a substitute for the AI scan: odd layouts,
+/// It is a best effort: odd layouts,
 /// faded print or handwriting can be misread, which the app's receipt check
 /// and item editing are there to catch.
 class ReceiptTextParser {

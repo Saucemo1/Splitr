@@ -5,8 +5,6 @@ import 'l10n/l10n.dart';
 
 import 'screens/bill_splitter_screen.dart';
 import 'services/app_language.dart';
-import 'services/app_scanner.dart';
-import 'services/firebase_setup.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
@@ -19,9 +17,6 @@ void main() async {
     debugPrint('Flutter Error: ${details.exception}');
     debugPrint('Stack trace: ${details.stack}');
   };
-
-  // AI scanning needs Firebase; without it receipts are read on the phone.
-  configureAppScanner(aiEnabled: await initFirebase());
 
   // Catch any errors during app initialization
   try {
@@ -86,26 +81,6 @@ class _BillSplitterAppState extends State<BillSplitterApp>
     WidgetsBinding.instance.removeObserver(this);
     if (widget.language == null) _language.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    debugPrint('App lifecycle state changed: $state');
-
-    switch (state) {
-      case AppLifecycleState.paused:
-        debugPrint('App paused - cleaning up resources...');
-        break;
-      case AppLifecycleState.detached:
-        debugPrint('App detached - forcing cleanup...');
-        break;
-      case AppLifecycleState.resumed:
-        debugPrint('App resumed');
-        break;
-      default:
-        break;
-    }
   }
 
   @override
