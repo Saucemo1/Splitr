@@ -13,6 +13,7 @@ import 'face_tile.dart';
 import 'person_face.dart';
 import 'undo_snack_bar.dart';
 import '../../ui/press_fade.dart';
+import '../../ui/text_size.dart';
 
 /// "Who's splitting?": a sideways strip of faces that holds any size of
 /// group. Tap faces to pick who you're assigning for, then tap items below.
@@ -284,7 +285,15 @@ class PeopleSectionState extends State<PeopleSection> {
     final people = _c.people;
     final initials = initialsFor(people);
     final shown = 1 - fold.clamp(0.0, 1.0);
-    final scale = MediaQuery.textScalerOf(context);
+    // Names and shares under the faces stop growing at faceTextScale.
+    final scale = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: faceTextScale);
+    final big = isBigText(context);
+    final title = Text(
+      l10n.whosSplitting,
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(fontWeight: FontWeight.w700),
+    );
     final hasShares = people.length >= 2 && _c.parsedBill != null;
     const face = 36.0;
     // Face, gap, name (folding) and share, plus room for the ring.
@@ -321,15 +330,16 @@ class PeopleSectionState extends State<PeopleSection> {
             shown: shown,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              child: Row(
+              // With big text the count goes under the title.
+              child: Flex(
+                direction: big ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: big ? MainAxisSize.min : MainAxisSize.max,
+                crossAxisAlignment: big
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
+                spacing: big ? 6 : 0,
                 children: [
-                  Expanded(
-                    child: Text(
-                      l10n.whosSplitting,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
+                  big ? title : Expanded(child: title),
                   if (people.isNotEmpty)
                     _PillButton(
                       icon: Icons.people_outline,
@@ -342,60 +352,63 @@ class PeopleSectionState extends State<PeopleSection> {
           ),
           SizedBox(
             height: stripHeight,
-            child: ShaderMask(
-              // Faces fade out at the card's sides as they slide, which
-              // also hints that there are more.
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => LinearGradient(
-                colors: const [
-                  Color(0x00000000),
-                  Color(0xFF000000),
-                  Color(0xFF000000),
-                  Color(0x00000000),
-                ],
-                stops: [0, 12 / bounds.width, 1 - 12 / bounds.width, 1],
-              ).createShader(bounds),
-              child: ListView(
-                controller: pinned ? _pinnedStrip : _strip,
-                scrollDirection: Axis.horizontal,
-                // Room for the selection ring, and lined up with the title.
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: _ringRoom,
-                ),
-                children: [
-                  for (final person in people)
-                    FaceTile(
-                      key: ValueKey(person.id),
-                      person: person,
-                      initials: initials[person.id]!,
-                      selected: _c.isSelected(person.id),
-                      dimmed:
-                          _c.selectedPeople.isNotEmpty &&
-                          !_c.isSelected(person.id),
-                      share: shareTextOf(_c, person.id, l10n: context.l10n),
-                      shareSpoken: shareTextOf(_c, person.id),
-                      onTap: () => _c.toggleSelected(person.id),
-                      onLongPress: () => _name(person),
-                      faceSize: face,
-                      minWidth: 52,
-                      fontSize: 11.5,
-                      nameShown: shown,
-                    ),
-                  _AddTile(
-                    onTap: addNumbered,
-                    onLongPress: startAdding,
-                    labelShown: shown,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: scale),
+              child: ShaderMask(
+                // Faces fade out at the card's sides as they slide, which
+                // also hints that there are more.
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  colors: const [
+                    Color(0x00000000),
+                    Color(0xFF000000),
+                    Color(0xFF000000),
+                    Color(0x00000000),
+                  ],
+                  stops: [0, 12 / bounds.width, 1 - 12 / bounds.width, 1],
+                ).createShader(bounds),
+                child: ListView(
+                  controller: pinned ? _pinnedStrip : _strip,
+                  scrollDirection: Axis.horizontal,
+                  // Room for the selection ring, and lined up with the title.
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: _ringRoom,
                   ),
-                  for (final name in _suggestions().take(8))
-                    _SavedFace(
-                      key: ValueKey('saved_$name'),
-                      name: name,
-                      onTap: () => _addSaved(name),
-                      onLongPress: () => _editSaved(name),
+                  children: [
+                    for (final person in people)
+                      FaceTile(
+                        key: ValueKey(person.id),
+                        person: person,
+                        initials: initials[person.id]!,
+                        selected: _c.isSelected(person.id),
+                        dimmed:
+                            _c.selectedPeople.isNotEmpty &&
+                            !_c.isSelected(person.id),
+                        share: shareTextOf(_c, person.id, l10n: context.l10n),
+                        shareSpoken: shareTextOf(_c, person.id),
+                        onTap: () => _c.toggleSelected(person.id),
+                        onLongPress: () => _name(person),
+                        faceSize: face,
+                        minWidth: 52,
+                        fontSize: 11.5,
+                        nameShown: shown,
+                      ),
+                    _AddTile(
+                      onTap: addNumbered,
+                      onLongPress: startAdding,
                       labelShown: shown,
                     ),
-                ],
+                    for (final name in _suggestions().take(8))
+                      _SavedFace(
+                        key: ValueKey('saved_$name'),
+                        name: name,
+                        onTap: () => _addSaved(name),
+                        onLongPress: () => _editSaved(name),
+                        labelShown: shown,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -502,6 +515,7 @@ class _SavedFace extends StatelessWidget {
                   child: Center(
                     child: Text(
                       letter,
+                      textScaler: TextScaler.noScaling,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
