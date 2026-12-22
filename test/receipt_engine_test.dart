@@ -215,6 +215,28 @@ void main() {
       expect(bill.items.map((i) => i.totalPrice), [10.0]);
     });
 
+    test('a printed box around the total is not part of it', () {
+      for (final total in [
+        ['TOTAL DUE', '| 1448.19 |'],
+        ['TOTAL DUE |', '1448.19|'],
+        ['[TOTAL DUE', '1448.19]'],
+        ['TOTAL DUE', '1448.19 l'],
+        ['I TOTAL DUE', '1448.19 I'],
+      ]) {
+        final bill = parse(
+          receipt([
+            ['Lamb', '1134.22'],
+            ['Net Sales', '1134.22'],
+            ['Service12%', '136.11'],
+            ['Tax', '177.86'],
+            total,
+          ]),
+        );
+        expect(bill.grandTotal, 1448.19, reason: total.join(' '));
+        expect(addsUp(bill), isTrue, reason: total.join(' '));
+      }
+    });
+
     test('nothing adding up keeps the closest reading', () {
       // An item the camera missed: the bill still comes back, short, and
       // the app says so.

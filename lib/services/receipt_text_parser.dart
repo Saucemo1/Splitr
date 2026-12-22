@@ -261,7 +261,7 @@ class ReceiptTextParser {
     bool startFirst = false,
     bool wholeNumbers = false,
   }) {
-    final rows = [for (final r in rawRows) normalizeDigits(r)];
+    final rows = [for (final r in rawRows) withoutRules(normalizeDigits(r))];
     final currency = detectCurrency(rows.join('\n'));
     final amounts = _AmountPatterns.forDecimals(
       _threeDecimalCurrencies.contains(currency) ? 3 : 2,
@@ -714,6 +714,16 @@ class ReceiptTextParser {
 
   /// Arabic-Indic and Persian digits to 0–9, the Arabic decimal and
   /// thousands signs to `.` and `,`, and drops direction marks.
+  /// [text] without the printed lines and boxes read as characters: a box
+  /// around "TOTAL DUE  1448.19" comes through as "|" or "[" at its edges
+  /// and between the words and the number, or as a lone "l" or "I".
+  static String withoutRules(String text) => text
+      .replaceAll(RegExp('[|¦│┃║\\[\\]{}_]+'), ' ')
+      .replaceAll(RegExp(r'(?<=\d)\s+[lI]\s*$'), '')
+      .replaceAll(RegExp(r'^\s*[lI]\s+(?=\S)'), '')
+      .replaceAll(RegExp(r'\s{2,}'), '  ')
+      .trim();
+
   static String normalizeDigits(String text) {
     final out = StringBuffer();
     for (final rune in text.runes) {
