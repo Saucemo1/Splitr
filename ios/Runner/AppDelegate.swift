@@ -381,13 +381,15 @@ final class ReceiptTextRecognizer: NSObject, FlutterPlugin {
           guard let candidate = observation.topCandidates(1).first else { return nil }
           // Vision boxes are normalised with a bottom-left origin.
           let box = observation.boundingBox
-          return [
+          var line: [String: Any] = [
             "text": candidate.string,
             "left": Double(box.minX),
             "top": Double(1 - box.maxY),
             "right": Double(box.maxX),
             "bottom": Double(1 - box.minY),
           ]
+          if let slope = Self.slope(of: candidate) { line["slope"] = slope }
+          return line
         }
         DispatchQueue.main.async { result(lines) }
       } catch {
@@ -396,6 +398,26 @@ final class ReceiptTextRecognizer: NSObject, FlutterPlugin {
         }
       }
     }
+  }
+}
+
+extension ReceiptTextRecognizer {
+  /// How far a line drops per unit across, from the middles of its first
+  /// and last letters (Vision's own box for a line stays level on a
+  /// tilted photo). Nil for lines too short to tell.
+  static func slope(of text: VNRecognizedText) -> Double? {
+    let string = text.string
+    guard string.count >= 4 else { return nil }
+    let first = string.startIndex..<string.index(after: string.startIndex)
+    let last = string.index(before: string.endIndex)..<string.endIndex
+    guard
+      let a = (try? text.boundingBox(for: first))?.boundingBox,
+      let b = (try? text.boundingBox(for: last))?.boundingBox
+    else { return nil }
+    let run = b.midX - a.midX
+    guard abs(run) >= 0.05 else { return nil }
+    // Vision's y grows upwards.
+    return Double((a.midY - b.midY) / run)
   }
 }
 
