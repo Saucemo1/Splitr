@@ -182,6 +182,39 @@ void main() {
       expect(bill.items, isEmpty);
     });
 
+    test('prices whose names were not read fill the gap exactly', () {
+      // The phone read neither "مياه معدنية" and "طحينة" nor the faint
+      // "Tax": their rows came through as bare numbers.
+      final bill = parse(
+        savedReceipts()['egypt_faint_tax_receipt_vision.tsv']!,
+        currency: 'EGP',
+      );
+      expect(bill.items, hasLength(9));
+      expect(bill.items[0].description, 'صنف');
+      expect(bill.items[0].quantity, 2);
+      expect(bill.items[0].totalPrice, 26.32);
+      expect(bill.items[1].totalPrice, 15.79);
+      expect(bill.serviceCharges.single.amount, 136.11);
+      expect(bill.otherCharges.map((c) => (c.description, c.amount)), [
+        ('رسوم', 177.86),
+      ]);
+      expect(bill.grandTotal, 1448.19);
+      expect(addsUp(bill), isTrue);
+    });
+
+    test('unnamed prices are not guessed when two sets would fit', () {
+      final bill = parse(
+        receipt([
+          ['Burger', '10.00'],
+          ['5.00'],
+          ['5.00'],
+          ['Subtotal', '15.00'],
+          ['Total', '15.00'],
+        ]),
+      );
+      expect(bill.items.map((i) => i.totalPrice), [10.0]);
+    });
+
     test('nothing adding up keeps the closest reading', () {
       // An item the camera missed: the bill still comes back, short, and
       // the app says so.

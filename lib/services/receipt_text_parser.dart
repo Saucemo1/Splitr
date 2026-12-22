@@ -167,9 +167,35 @@ class ReceiptTextParser {
       yield _joinRows(_rowsByOverlap(lines));
       yield _joinRows(_rowsByMiddle(lines, 0));
     }
+    // By the spacing between lines, not their height: when the boxes are
+    // taller than the rows are apart, every height-based way joins rows.
+    final pitch = _linePitch(lines, skew);
+    if (pitch != null) {
+      yield _joinRows(_rowsByMiddle(lines, skew, within: pitch * 0.45));
+    }
     // Lines stacked in one column allowed in a row (a name printed over
     // two lines beside one price).
     yield _joinRows(_rowsByOverlap(lines, allowStacked: true));
+  }
+
+  /// How far apart the rows are: the commonest step between the middles of
+  /// lines one above the other in a column. Null with too few.
+  static double? _linePitch(List<TextLine> lines, double skew) {
+    double middle(TextLine l) => l.centerY - skew * (l.centerX - 0.5);
+    final steps = <double>[];
+    for (final a in lines) {
+      double? next;
+      for (final b in lines) {
+        final step = middle(b) - middle(a);
+        if (step > 0.002 && _stacked(a, b) && (next == null || step < next)) {
+          next = step;
+        }
+      }
+      if (next != null) steps.add(next);
+    }
+    if (steps.length < 4) return null;
+    steps.sort();
+    return steps[steps.length ~/ 2];
   }
 
   /// A score this high means the reading adds up with nothing odd in it.
@@ -252,7 +278,10 @@ class ReceiptTextParser {
     double? total;
     var afterSubtotal = false;
     String? pendingLabel; // A name whose price wrapped onto the next row.
-    final unnamed = <double>[];
+    // Prices whose names weren't read (faint print, or the name printed
+    // elsewhere): items before the subtotal, charges after it.
+    final unnamed = <({double amount, int at, String label})>[];
+    final unnamedCharges = <double>[];
 
     double sum(Iterable<double> values) => values.fold(0.0, (a, b) => a + b);
 
@@ -351,7 +380,13 @@ class ReceiptTextParser {
         // A price with no name: its name may have printed elsewhere
         // (among the column headings, say). Kept aside, in case it is
         // exactly what the items are short of.
-        if (!afterSubtotal && amount > 0) unnamed.add(amount);
+        if (amount > 0) {
+          if (!afterSubtotal) {
+            unnamed.add((amount: amount, at: items.length, label: label));
+          } else {
+            unnamedCharges.add(amount);
+          }
+        }
         continue;
       } else if (_isNoise(label)) {
         continue;
@@ -372,36 +407,60 @@ class ReceiptTextParser {
       }
     }
 
-    // The items short by exactly one unnamed price: that is the item.
-    final short =
-        (subtotal ??
-            (total == null
-                ? null
-                : total -
-                      sum(
-                        [
-                          ...taxes,
-                          ...serviceCharges,
-                          ...otherCharges,
-                        ].map((c) => c.amount),
-                      ) +
-                      sum(discounts.map((c) => c.amount)))) ??
-        0;
-    final gap = short - sum(items.map((i) => i.totalPrice));
-    final fits = [
-      for (final amount in unnamed)
-        if ((amount - gap).abs() < 0.005) amount,
-    ];
-    if (fits.length == 1) {
-      final arabic = RegExp('[\u0621-\u064A]').hasMatch(rows.join());
-      items.add(
-        BillItem(
-          id: 'item-$seed-${items.length}',
-          description: arabic ? 'صنف' : 'Item',
-          quantity: 1,
-          totalPrice: fits.single,
-        ),
+    // The items short by exactly what some unnamed prices come to: those
+    // are the items. Only when one set of them fits, never a guess.
+    final arabic = RegExp('[\u0621-\u064A]').hasMatch(rows.join());
+    double extras() =>
+        sum(
+          [...taxes, ...serviceCharges, ...otherCharges].map((c) => c.amount),
+        ) -
+        sum(discounts.map((c) => c.amount));
+    var fixed = false;
+    final itemsShort = subtotal ?? (total == null ? null : total - extras());
+    if (itemsShort != null && unnamed.isNotEmpty) {
+      final count = items.length + unnamed.length;
+      final chosen = _onlySet(
+        [for (final u in unnamed) u.amount],
+        itemsShort - sum(items.map((i) => i.totalPrice)),
+        // With a subtotal, the per-line rounding a receipt may have.
+        subtotal != null ? 0.02 * count + 0.005 : 0.005,
       );
+      if (chosen != null) {
+        fixed = true;
+        for (final index in chosen.reversed) {
+          final u = unnamed[index];
+          final quantity = _quantityOf(u.label, u.amount);
+          items.insert(
+            u.at,
+            BillItem(
+              id: 'item-$seed-${items.length}',
+              description: arabic ? 'صنف' : 'Item',
+              quantity: quantity,
+              unitPrice: quantity > 1
+                  ? ((u.amount / quantity) * 1000).round() / 1000
+                  : null,
+              totalPrice: u.amount,
+            ),
+          );
+        }
+      }
+    }
+    // The total short by what some unnamed amounts after the subtotal come
+    // to: those are charges whose names weren't read (a faint "Tax").
+    if (total != null && unnamedCharges.isNotEmpty) {
+      final base = subtotal ?? sum(items.map((i) => i.totalPrice));
+      final chosen = _onlySet(unnamedCharges, total - base - extras(), 0.005);
+      if (chosen != null) {
+        fixed = true;
+        for (final index in chosen) {
+          otherCharges.add(
+            Charge(
+              description: arabic ? 'رسوم' : 'Charge',
+              amount: unnamedCharges[index],
+            ),
+          );
+        }
+      }
     }
 
     final before = [subtotal, total, ...items.map((i) => i.totalPrice)];
@@ -428,8 +487,53 @@ class ReceiptTextParser {
       currency: currency,
       source: ScanSource.onDevice,
     );
-    if (fits.length == 1 || !listEquals(before, after)) _repaired[bill] = true;
+    if (fixed || !listEquals(before, after)) _repaired[bill] = true;
     return bill;
+  }
+
+  /// The one set of [values] (by index, in order) whose sum is within
+  /// [tolerance] of [target]; null when none is, or more than one.
+  static List<int>? _onlySet(
+    List<double> values,
+    double target,
+    double tolerance,
+  ) {
+    if (target <= 0 || values.length > 10) return null;
+    List<int>? found;
+    for (var mask = 1; mask < 1 << values.length; mask++) {
+      var total = 0.0;
+      for (var i = 0; i < values.length; i++) {
+        if (mask & (1 << i) != 0) total += values[i];
+      }
+      if ((total - target).abs() > tolerance) continue;
+      if (found != null) return null; // Two ways to fill it: guess none.
+      found = [
+        for (var i = 0; i < values.length; i++)
+          if (mask & (1 << i) != 0) i,
+      ];
+    }
+    return found;
+  }
+
+  /// The quantity in a row's leftover numbers ("2.00  13.1" for 26.32):
+  /// a whole count whose unit price makes the total, else 1.
+  static int _quantityOf(String label, double total) {
+    final numbers = [
+      for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(label))
+        _toDouble(m.group(0)!),
+    ];
+    for (final count in numbers) {
+      if (count < 2 || count > 99 || count != count.roundToDouble()) continue;
+      for (final unit in numbers) {
+        if (unit == count && numbers.where((n) => n == count).length < 2) {
+          continue;
+        }
+        if ((count * unit - total).abs() <= count * 0.1 + 0.005) {
+          return count.round();
+        }
+      }
+    }
+    return 1;
   }
 
   /// Readings whose sums agree only after a fix: a 0 and 8 swap, or an
@@ -462,6 +566,7 @@ class ReceiptTextParser {
     List<TextLine> lines,
     double skew, {
     double near = 0.6,
+    double? within,
   }) {
     double middle(TextLine l) => l.centerY - skew * (l.centerX - 0.5);
     // A line's own height, without the extra a tilt adds to a wide box.
@@ -469,14 +574,14 @@ class ReceiptTextParser {
       for (final l in lines)
         max(l.bottom - l.top - l.width * skew.abs(), (l.bottom - l.top) * 0.3),
     ]..sort();
-    final within = heights[heights.length ~/ 2] * near;
+    final gap = within ?? heights[heights.length ~/ 2] * near;
     final sorted = [...lines]..sort((a, b) => middle(a).compareTo(middle(b)));
     final rows = <List<TextLine>>[];
     var rowMiddle = 0.0;
     for (final line in sorted) {
       final y = middle(line);
       if (rows.isNotEmpty &&
-          y - rowMiddle <= within &&
+          y - rowMiddle <= gap &&
           !rows.last.any((l) => _stacked(l, line))) {
         final row = rows.last..add(line);
         rowMiddle += (y - rowMiddle) / row.length;
