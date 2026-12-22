@@ -195,7 +195,7 @@ void main() {
     tester,
   ) async {
     await pumpScannedScreen(tester);
-    expect(find.textContaining('Tap + for each person'), findsOneWidget);
+    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
     expect(find.text('Beer'), findsOneWidget);
     expect(find.text('Burger'), findsOneWidget);
     // Nobody yet, so nothing is "Shared" and nothing can be sent.

@@ -659,7 +659,7 @@ void main() {
     expect(controller.parsedBill?.items, hasLength(2));
     expect(controller.error, isNull);
     // Straight to the items, with nobody to set up first.
-    expect(find.textContaining('Tap + for each person'), findsOneWidget);
+    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
     expect(controller.people, isEmpty);
   });
 }

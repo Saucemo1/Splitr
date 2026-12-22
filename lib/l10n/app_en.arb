@@ -338,7 +338,7 @@
       }
     }
   },
-  "tapPlusHint": "Tap + for each person who had it. Everything else is shared.",
+  "tapPlusHint": "Tap + to add a person who had it. Everything else is shared.",
   "whosHere": "Who's here?",
   "addName": "Add name",
   "someoneNew": "Someone new",

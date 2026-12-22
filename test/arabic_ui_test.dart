@@ -152,10 +152,12 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.textContaining('اضغط + لكل شخص'), findsOneWidget);
+    expect(find.textContaining('اضغط + لإضافة شخص'), findsOneWidget);
     expect(find.text('20.70'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.textContaining('اضغط + لكل شخص'))),
+      Directionality.of(
+        tester.element(find.textContaining('اضغط + لإضافة شخص')),
+      ),
       TextDirection.rtl,
     );
     expect(controller.people, isEmpty);
@@ -178,11 +180,11 @@ void main() {
       tester.getRect(find.text('العربية')).right,
       moreOrLessEquals(englishToggle.right),
     );
-    expect(find.textContaining('Tap + for each person'), findsOneWidget);
+    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
     expect(find.text('10.35'), findsWidgets);
     expect(
       Directionality.of(
-        tester.element(find.textContaining('Tap + for each person')),
+        tester.element(find.textContaining('Tap + to add a person')),
       ),
       TextDirection.ltr,
     );

@@ -467,7 +467,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tapPlusHint =>
-      'اضغط + لكل شخص طلب الصنف. الباقي مشترك بين الجميع.';
+      'اضغط + لإضافة شخص طلب الصنف. الباقي مشترك بين الجميع.';
 
   @override
   String get whosHere => 'المشاركون في الفاتورة';

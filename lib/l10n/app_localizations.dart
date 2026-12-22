@@ -848,7 +848,7 @@ abstract class AppLocalizations {
   /// No description provided for @tapPlusHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap + for each person who had it. Everything else is shared.'**
+  /// **'Tap + to add a person who had it. Everything else is shared.'**
   String get tapPlusHint;
 
   /// No description provided for @whosHere.

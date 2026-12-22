@@ -463,7 +463,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tapPlusHint =>
-      'Tap + for each person who had it. Everything else is shared.';
+      'Tap + to add a person who had it. Everything else is shared.';
 
   @override
   String get whosHere => 'Who\'s here?';
