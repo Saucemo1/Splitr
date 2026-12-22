@@ -2,26 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../controllers/bill_split_controller.dart';
 import '../../models/bill_models.dart';
-import '../../theme/person_colors.dart';
+import '../../theme/fruits.dart';
 
 /// Two letters for each named person: the first of each name for "Maya
 /// Ali" (MA), else the first two (Maya, Ma). When someone earlier has the
 /// same pair, the first letter goes with the next free one (Mazen, Mz).
 ///
-/// People [isUnnamed] says nobody named are only a colour, so their label
-/// is empty, until there are more people than colours; then it's their
-/// number.
+/// People [isUnnamed] says nobody named have none: they're a fruit. Once
+/// there are more people than fruits, the second Blueberry is "#2".
 Map<String, String> initialsFor(
   List<Person> people, {
   bool Function(String personId)? isUnnamed,
 }) {
   final result = <String, String>{};
   final used = <String>{};
+  final fruits = <String, int>{};
   for (final p in people) {
     if (isUnnamed?.call(p.id) ?? false) {
-      result[p.id] = people.length > PersonColors.colorNames.length
-          ? RegExp(r'\d+').firstMatch(p.name)?.group(0) ?? ''
-          : '';
+      final count = fruits.update(p.color, (n) => n + 1, ifAbsent: () => 1);
+      result[p.id] = count == 1 ? '' : '#$count';
       continue;
     }
     final words = [
@@ -55,69 +54,92 @@ Map<String, String> initialsFor(
 Map<String, String> initialsOf(BillSplitController controller) =>
     initialsFor(controller.people, isUnnamed: controller.isPlaceholder);
 
-Color personColor(Person person) =>
-    PersonColors.getColorTheme(person.color)['ring']!;
+Color personColor(Person person) => Fruit.named(person.color).color;
 
-/// A person's round face with their initials, if they have any.
+/// A person's round face: their fruit, or their letters once named.
 class PersonFace extends StatelessWidget {
   const PersonFace({
     super.key,
     required this.person,
     required this.initials,
     this.size = 46,
-    this.border = 0,
+    this.ring,
   });
 
   final Person person;
   final String initials;
   final double size;
 
-  /// A white ring, to separate overlapping faces.
-  final double border;
+  /// A ring in this colour, to separate overlapping faces.
+  final Color? ring;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: personColor(person),
-        shape: BoxShape.circle,
-        border: border > 0
-            ? Border.all(color: Colors.white, width: border)
-            : null,
-      ),
-      alignment: Alignment.center,
-      child: FaceLetters(initials, size: size, color: Colors.white),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: personColor(person),
+      shape: BoxShape.circle,
+      border: ring == null ? null : Border.all(color: ring!, width: 2),
+    ),
+    alignment: Alignment.center,
+    child: FaceMark(
+      person: person,
+      initials: initials,
+      size: size,
+      color: Colors.white,
+      on: personColor(person),
+    ),
+  );
 }
 
-/// The letters in a circle [size] across.
-class FaceLetters extends StatelessWidget {
-  const FaceLetters(
-    this.letters, {
+/// What a circle [size] across holds, drawn in [color] over [on]: the
+/// person's letters, or their fruit.
+class FaceMark extends StatelessWidget {
+  const FaceMark({
     super.key,
+    required this.person,
+    required this.initials,
     required this.size,
     required this.color,
+    required this.on,
   });
 
-  final String letters;
+  final Person person;
+  final String initials;
   final double size;
   final Color color;
+  final Color on;
 
-  @override
-  Widget build(BuildContext context) => Text(
-    letters,
+  Widget _letters(String text, double scale) => Text(
+    text,
     maxLines: 1,
-    // The letters stay the circle's size whatever the text size.
+    // They stay the circle's size whatever the text size.
     textScaler: TextScaler.noScaling,
     style: TextStyle(
       color: color,
       fontWeight: FontWeight.w800,
-      fontSize: size * 0.36,
+      fontSize: size * scale,
+      height: 1.1,
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final again = initials.startsWith('#');
+    if (initials.isNotEmpty && !again) return _letters(initials, 0.36);
+    final fruit = FruitIcon(
+      Fruit.named(person.color),
+      size: size * (again ? 0.42 : 0.6),
+      color: color,
+      detail: on,
+    );
+    if (!again) return fruit;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [fruit, _letters(initials.substring(1), 0.3)],
+    );
+  }
 }
 
 /// Up to [max] overlapping faces, then "+N".
@@ -126,36 +148,39 @@ class FaceStack extends StatelessWidget {
     super.key,
     required this.people,
     required this.initials,
-    this.max = 3,
-    this.size = 24,
+    this.max = 4,
+    this.size = 32,
+    this.ring = Colors.white,
   });
 
   final List<Person> people;
   final Map<String, String> initials;
   final int max;
   final double size;
+  final Color ring;
 
   @override
   Widget build(BuildContext context) {
+    if (people.isEmpty) return const SizedBox.shrink();
     final shown = people.take(max).toList();
     final more = people.length - shown.length;
-    final overlap = size * 0.35;
+    final step = size * 0.76;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: size + (shown.length - 1) * (size - overlap),
+          width: size + (shown.length - 1) * step,
           height: size,
           child: Stack(
             children: [
-              for (var i = 0; i < shown.length; i++)
+              for (final (i, person) in shown.indexed)
                 PositionedDirectional(
-                  start: i * (size - overlap),
+                  start: i * step,
                   child: PersonFace(
-                    person: shown[i],
-                    initials: initials[shown[i].id] ?? '',
+                    person: person,
+                    initials: initials[person.id] ?? '',
                     size: size,
-                    border: 2,
+                    ring: ring,
                   ),
                 ),
             ],
@@ -167,8 +192,8 @@ class FaceStack extends StatelessWidget {
             child: Text(
               '+$more',
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),

@@ -5,7 +5,7 @@ import 'package:split_the_check/l10n/l10n.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
-import 'package:split_the_check/widgets/edit_item_sheet.dart';
+import 'package:split_the_check/widgets/item_editor.dart';
 
 void main() {
   group('reading typed numbers', () {
@@ -83,7 +83,7 @@ void main() {
 
   test('an item is checked only when far out of line with the bill', () {
     bool big(double total, double? other, [String currency = 'SAR']) =>
-        EditItemSheet.isUnusuallyBig(
+        ItemEditor.isUnusuallyBig(
           total,
           biggestOther: other,
           currency: currency,
@@ -112,41 +112,32 @@ void main() {
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (_) => EditItemSheet(
-                    item: blank,
-                    originalItem: blank,
-                    currency: 'SAR',
-                    isNew: true,
-                    biggestOtherItem: biggestOther,
-                    onSave: saved.add,
-                  ),
-                ),
-                child: const Text('open'),
-              ),
+            body: ItemEditor(
+              item: blank,
+              originalItem: blank,
+              currency: 'SAR',
+              isNew: true,
+              biggestOtherItem: biggestOther,
+              onSave: saved.add,
+              onCancel: () {},
             ),
           ),
         ),
       );
-      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       return saved;
     }
 
     Finder field(int i) => find
         .descendant(
-          of: find.byType(EditItemSheet),
+          of: find.byType(ItemEditor),
           matching: find.byType(TextField),
         )
         .at(i);
 
-    Finder addButton() => find.widgetWithText(FilledButton, 'Add item');
+    Finder addButton() => find.text('Done');
 
-    testWidgets('shows each problem under its own field', (tester) async {
+    testWidgets('says what is wrong with each field', (tester) async {
       final saved = await pumpSheet(tester);
       expect(find.text('Give it a name'), findsNothing);
       await tester.enterText(field(1), '0');
@@ -168,7 +159,6 @@ void main() {
       await tester.enterText(field(1), '2');
       await tester.enterText(field(2), '5,50');
       await tester.pump();
-      expect(find.text('2 x 5.50'), findsOneWidget);
       expect(find.text('11.00'), findsOneWidget);
 
       await tester.tap(addButton());
@@ -225,6 +215,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('333,000,000,005'), findsNWidgets(3));
+    expect(find.textContaining('333,000,000,005'), findsNWidgets(6));
   });
 }

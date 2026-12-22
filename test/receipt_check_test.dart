@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
-import 'package:split_the_check/screens/bill_splitter/bill_summary_card.dart';
+import 'package:split_the_check/screens/bill_splitter/bill_totals.dart';
 
 /// Items of 15 + 10 = 25 against the receipt's printed [subtotal].
 ParsedBill _bill(double subtotal) => ParsedBill(
@@ -26,9 +26,7 @@ Future<void> _pump(WidgetTester tester, double subtotal) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: SingleChildScrollView(
-          child: BillSummaryCard(controller: controller),
-        ),
+        body: SingleChildScrollView(child: BillTotals(controller: controller)),
       ),
     ),
   );

@@ -6,11 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/screens/bill_splitter/live_bar.dart';
 import 'package:split_the_check/screens/bill_splitter/person_face.dart';
+import 'package:split_the_check/screens/bill_splitter/ticket_popup.dart';
 import 'package:split_the_check/screens/bill_splitter/undo_snack_bar.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
-import 'package:split_the_check/widgets/edit_item_sheet.dart';
+import 'package:split_the_check/theme/fruits.dart';
+import 'package:split_the_check/widgets/item_editor.dart';
 
 import 'support/sample_bill.dart';
 
@@ -82,7 +85,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Split a bill'), findsOneWidget);
+    expect(find.text('Who had what?'), findsOneWidget);
     expect(find.text('Scan receipt'), findsOneWidget);
     expect(find.text('From photos'), findsOneWidget);
     expect(find.text('Type it in'), findsOneWidget);
@@ -92,7 +95,7 @@ void main() {
   group('the new Add Bill step', () {
     Future<void> addItem(WidgetTester tester, String name, String price) async {
       final fields = find.descendant(
-        of: find.byType(EditItemSheet),
+        of: find.byType(ItemEditor),
         matching: find.byType(TextField),
       );
       await tester.enterText(fields.at(0), name);
@@ -110,11 +113,14 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: BillSplitterScreen(controller: controller)),
       );
+      await tester.pumpAndSettle(); // The paper comes out.
+      await tester.ensureVisible(find.text('Type it in'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Type it in'));
       await tester.pumpAndSettle();
 
       expect(controller.parsedBill?.source, ScanSource.manual);
-      expect(find.text('Add item'), findsWidgets); // The sheet's title.
+      expect(find.byType(ItemEditor), findsOneWidget);
       await addItem(tester, 'Falafel', '8.50');
 
       expect(controller.effectiveItems.map((i) => i.description), ['Falafel']);
@@ -131,7 +137,7 @@ void main() {
     testWidgets('Add item adds what the scan missed', (tester) async {
       final controller = await pumpScannedScreen(tester);
       controller.addPerson('Alice');
-      await tester.pump();
+      await tester.pumpAndSettle();
       final before = controller.effectiveItems.length;
 
       await tester.scrollUntilVisible(
@@ -160,7 +166,9 @@ void main() {
         find.text('${controller.effectiveItems.length} items'),
         findsOneWidget,
       );
-      expect(find.text('Scan again'), findsOneWidget);
+      expect(find.text('Scan again'), findsNothing);
+      expect(find.text('From photos'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
       expect(find.text('Scan receipt'), findsNothing);
     });
 
@@ -182,7 +190,7 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(controller.isScanning, isFalse);
-      expect(find.text('Split a bill'), findsOneWidget);
+      expect(find.text('Who had what?'), findsOneWidget);
     });
 
     testWidgets('one page, so no step bar', (tester) async {
@@ -195,12 +203,12 @@ void main() {
     tester,
   ) async {
     await pumpScannedScreen(tester);
-    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
+    expect(find.text('Tap + to add who had it'), findsOneWidget);
     expect(find.text('Beer'), findsOneWidget);
     expect(find.text('Burger'), findsOneWidget);
     // Nobody yet, so nothing is "Shared" and nothing can be sent.
     expect(find.text('Shared'), findsNothing);
-    expect(find.textContaining('Tap + on an item, or'), findsOneWidget);
+    expect(find.text('Tap + on a line to start'), findsOneWidget);
   });
 
   testWidgets('+ on each item adds who had it: three taps for three people', (
@@ -243,59 +251,56 @@ void main() {
     expect(shared.right, moreOrLessEquals(price.right, epsilon: 1));
   });
 
-  testWidgets('unnamed circles are a colour or a tick, named ones letters', (
+  testWidgets('unnamed circles hold a fruit, named ones letters', (
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
     await tapVisible(tester, plus('burger'));
     final id = controller.people.single.id;
+    expect(controller.people.single.name, 'Blueberry');
     final burger = circle('burger', id);
-    Finder tick() =>
-        find.descendant(of: burger, matching: find.byIcon(Icons.check));
-    expect(tick(), findsOneWidget);
-    expect(
-      find.descendant(
-        of: circle('beer', id),
-        matching: find.byIcon(Icons.check),
-      ),
-      findsNothing,
-    );
+    Finder fruit() =>
+        find.descendant(of: burger, matching: find.byType(FruitIcon));
+    expect(tester.widget<FruitIcon>(fruit()).fruit, Fruit.blueberry);
 
     controller.renamePerson(id, 'Nour');
     await tester.pump();
-    expect(tick(), findsNothing);
+    expect(fruit(), findsNothing);
     expect(
       find.descendant(of: burger, matching: find.text('No')),
       findsOneWidget,
     );
   });
 
-  testWidgets('from six people an item shows only who had it, and opens', (
+  testWidgets('from six people a line shows only who had it, and opens', (
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
     for (final name in ['Alice', 'Bob', 'Cara', 'Dan', 'Eve']) {
-      controller
-        ..addPerson(name)
-        ..tapPerson('burger', idOf(controller, name));
+      controller.addPerson(name);
     }
+    controller.tapPerson('burger', idOf(controller, 'Alice'));
     await tester.pump();
-    expect(find.byKey(const ValueKey('item-people')), findsNWidgets(2));
+    expect(find.text('Everyone'), findsNothing);
+    expect(circle('burger', idOf(controller, 'Bob')), findsOneWidget);
 
     controller.addPerson('Finn');
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('item-people')), findsNothing);
-    expect(find.text('+2'), findsOneWidget); // Three faces and two more.
+    final finn = circle('burger', idOf(controller, 'Finn'));
+    expect(finn, findsNothing);
+    expect(circle('burger', idOf(controller, 'Alice')), findsOneWidget);
+    expect(plus('burger'), findsOneWidget);
 
-    await tapVisible(tester, find.text('Burger'));
+    final everyone = find.byKey(const ValueKey('everyone_burger'));
+    await tapVisible(tester, everyone);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('item-people')), findsOneWidget);
-    await tapVisible(tester, circle('burger', idOf(controller, 'Finn')));
-    expect(controller.claimersOf('burger'), hasLength(6));
+    await tapVisible(tester, finn);
+    expect(controller.claimersOf('burger'), hasLength(2));
 
-    await tapVisible(tester, find.text('Burger'));
+    await tapVisible(tester, everyone);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('item-people')), findsNothing);
+    expect(finn, findsOneWidget); // Finn had it now.
+    expect(circle('burger', idOf(controller, 'Bob')), findsNothing);
   });
 
   testWidgets('holding a circle sets units; leftovers show under the price', (
@@ -395,7 +400,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.people, hasLength(4));
       expect(controller.isEvenSplit, isTrue);
-      expect(find.text('6.25'), findsNWidgets(4));
+      expect(find.text('6.25'), findsNWidgets(8));
       expect(find.text('Shared'), findsNWidgets(2));
     });
 
@@ -489,27 +494,22 @@ void main() {
 
       await tester.tapAt(const Offset(20, 5));
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Burger'));
+      await tapVisible(tester, find.byKey(const ValueKey('everyone_burger')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('item-people')), findsOneWidget);
       expect(plus('burger'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the summary has no naming: a tap opens the share', (
-      tester,
-    ) async {
+    testWidgets('a ticket has no naming: a tap opens it', (tester) async {
       final controller = await pumpScannedScreen(tester);
       await tapVisible(tester, plus('burger'));
-      expect(controller.people.single.name, 'Person 1');
+      final id = controller.people.single.id;
       expect(find.text('Add name'), findsNothing);
-      final row = find.text('Person 1');
-      expect(row, findsOneWidget);
-      final before = find.text('Burger').evaluate().length;
-      await tapVisible(tester, row);
+      await tapVisible(tester, find.byKey(ValueKey('ticket_$id')));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
-      expect(find.text('Burger').evaluate().length, greaterThan(before));
+      expect(find.byType(TicketPaper), findsOneWidget);
+      expect(find.text('Send'), findsOneWidget);
     });
   });
 
@@ -521,13 +521,17 @@ void main() {
       ..addPerson('Alice')
       ..addPerson('Bob');
     controller.tapPerson('burger', idOf(controller, 'Bob'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text("Everyone's share"), findsOneWidget);
     // It always adds up, so no line says so.
     expect(find.textContaining('Adds up to'), findsNothing);
-    final bob = tester.getTopLeft(find.text('17.50').last);
-    final alice = tester.getTopLeft(find.text('7.50').last);
+    final bob = tester.getTopLeft(
+      find.byKey(ValueKey('ticket_${idOf(controller, 'Bob')}')),
+    );
+    final alice = tester.getTopLeft(
+      find.byKey(ValueKey('ticket_${idOf(controller, 'Alice')}')),
+    );
     expect(bob.dy, lessThan(alice.dy));
   });
 
@@ -543,6 +547,7 @@ void main() {
       ),
     );
 
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('receipt-photo')));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
@@ -556,7 +561,7 @@ void main() {
   group('letters in the circles', () {
     List<Person> people(List<String> names) => [
       for (final (i, name) in names.indexed)
-        Person(id: '$i', name: name, color: 'Sky'),
+        Person(id: '$i', name: name, color: 'blueberry'),
     ];
     List<String> letters(List<String> names) =>
         initialsFor(people(names)).values.toList();
@@ -572,13 +577,13 @@ void main() {
       expect(letters(['محمد', 'محمود', 'نور']), ['مح', 'مم', 'نو']);
     });
 
-    test('unnamed people have none, until colours run out', () {
-      List<String> unnamed(int count) => initialsFor(
-        people([for (var i = 1; i <= count; i++) 'Person $i']),
-        isUnnamed: (_) => true,
-      ).values.toList();
-      expect(unnamed(8).toSet(), {''});
-      expect(unnamed(9).last, '9');
+    test('unnamed people have none, until fruits run out', () {
+      List<String> unnamed(int count) => initialsFor([
+        for (var i = 0; i < count; i++)
+          Person(id: '$i', name: '$i', color: Fruit.values[i % 10].name),
+      ], isUnnamed: (_) => true).values.toList();
+      expect(unnamed(10).toSet(), {''});
+      expect(unnamed(11).last, '#2');
     });
   });
 
@@ -587,9 +592,10 @@ void main() {
   ) async {
     final controller = await pumpScannedScreen(tester);
     controller.addPerson('Alice');
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Start a new bill'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Start a new bill'));
     await tester.pumpAndSettle();
     expect(controller.parsedBill, isNotNull);
@@ -624,11 +630,21 @@ void main() {
     tester,
   ) async {
     final controller = await pumpScannedScreen(tester);
-    Color? colorOf(String text) =>
-        tester.widget<Text>(find.text(text)).style?.color;
+    final orange = Colors.orange.shade800;
+    Color? colorOf(String text) => tester
+        .widget<Text>(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('item_beer')),
+                matching: find.text(text),
+              )
+              .first,
+        )
+        .style
+        ?.color;
 
-    expect(colorOf('Beer'), isNot(Colors.orange));
-    expect(colorOf('15.00'), isNot(Colors.orange));
+    expect(colorOf('Beer'), isNot(orange));
+    expect(colorOf('15.00'), isNot(orange));
 
     // A new name: only the name changes colour.
     controller.editItem(
@@ -642,9 +658,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(colorOf('Lager'), Colors.orange);
-    expect(colorOf('3 x 5.00'), isNot(Colors.orange));
-    expect(colorOf('15.00'), isNot(Colors.orange));
+    expect(colorOf('Lager'), orange);
+    expect(colorOf('3 × 5.00'), isNot(orange));
+    expect(colorOf('15.00'), isNot(orange));
 
     // A new price each: the price line and the total too.
     controller.editItem(
@@ -658,8 +674,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(colorOf('3 x 6.00'), Colors.orange);
-    expect(colorOf('18.00'), Colors.orange);
+    expect(colorOf('3 × 6.00'), orange);
+    expect(colorOf('18.00'), orange);
 
     // Put back as it was read: nothing is orange any more.
     controller.editItem(
@@ -673,101 +689,164 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(colorOf('Beer'), isNot(Colors.orange));
-    expect(colorOf('15.00'), isNot(Colors.orange));
+    expect(colorOf('Beer'), isNot(orange));
+    expect(colorOf('15.00'), isNot(orange));
   });
 
-  group('sliding an item', () {
-    late List<String> haptics;
-
-    setUp(() {
-      haptics = [];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-            if (call.method == 'HapticFeedback.vibrate') {
-              haptics.add(call.arguments as String);
-            }
-            return null;
-          });
-    });
-
-    tearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null);
-    });
-
-    Future<BillSplitController> pumpWithAlice(WidgetTester tester) async {
-      final controller = await pumpScannedScreen(tester);
-      controller.addPerson('Alice');
-      await tester.pump();
-      await tester.ensureVisible(find.text('Burger'));
-      await tester.pumpAndSettle();
-      return controller;
-    }
-
-    testWidgets('shows Edit and Delete; Delete offers Undo', (tester) async {
-      final controller = await pumpWithAlice(tester);
-      await tester.drag(find.text('Burger'), const Offset(-300, 0));
-      await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsOneWidget);
-      expect(find.text('Delete'), findsOneWidget);
-      expect(controller.effectiveItems, hasLength(2)); // Nothing yet.
-
-      await tester.tap(find.text('Delete'));
-      await tester.pumpAndSettle();
-      expect(controller.effectiveItems.map((i) => i.id), ['beer']);
-      expect(find.text('Deleted Burger'), findsOneWidget);
-      expect(haptics, contains('HapticFeedbackType.mediumImpact'));
-
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(controller.effectiveItems.map((i) => i.id), ['beer', 'burger']);
-    });
-
-    testWidgets('a long slide never deletes: it stops at the buttons', (
+  group('crossing an item out', () {
+    testWidgets('a swipe either way does it, and again puts it back', (
       tester,
     ) async {
-      final controller = await pumpWithAlice(tester);
-      final before = tester.getTopLeft(find.text('Burger')).dx;
-      await tester.drag(find.text('Burger'), const Offset(-600, 0));
+      final controller = await pumpScannedScreen(tester);
+      controller
+        ..addPerson('Alice')
+        ..addPerson('Bob')
+        ..tapPerson('burger', idOf(controller, 'Bob'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Burger').first);
+      await tester.pumpAndSettle();
+
+      final burger = find.byKey(const ValueKey('item_burger'));
+      for (final way in [-1.0, 1.0]) {
+        await tester.drag(burger, Offset(way * 400, 0));
+        await tester.pumpAndSettle();
+        expect(controller.effectiveItems.map((i) => i.id), ['beer']);
+        expect(controller.effectiveTotals.grandTotal, 15);
+        // It stays on the bill, with a way back.
+        expect(burger, findsOneWidget);
+        expect(find.text('Put back'), findsOneWidget);
+        expect(circle('burger', idOf(controller, 'Bob')), findsNothing);
+
+        await tester.drag(burger, Offset(way * 400, 0));
+        await tester.pumpAndSettle();
+        expect(controller.effectiveItems, hasLength(2));
+        expect(controller.claimersOf('burger').map((p) => p.name), ['Bob']);
+        expect(controller.effectiveTotals.grandTotal, 25);
+      }
+    });
+
+    testWidgets('a short swipe or a scroll changes nothing', (tester) async {
+      final controller = await pumpScannedScreen(tester);
+      await tester.pumpAndSettle();
+      final burger = find.byKey(const ValueKey('item_burger'));
+      await tester.timedDrag(
+        burger,
+        const Offset(-120, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(burger, const Offset(10, -200));
       await tester.pumpAndSettle();
       expect(controller.effectiveItems, hasLength(2));
-      final moved = before - tester.getTopLeft(find.text('Burger')).dx;
-      expect(moved, closeTo(146, 1));
-      expect(
-        haptics.where((h) => h == 'HapticFeedbackType.selectionClick'),
-        hasLength(1),
-      );
+      expect(find.text('Put back'), findsNothing);
     });
 
-    testWidgets('Edit opens the sheet; tapping the card closes it', (
+    testWidgets('its quantity stays readable, and Put back restores units', (
       tester,
     ) async {
-      await pumpWithAlice(tester);
-      await tester.drag(find.text('Burger'), const Offset(-300, 0));
+      final controller = await pumpScannedScreen(tester);
+      controller
+        ..addPerson('Alice')
+        ..addPerson('Bob')
+        ..setUnits('beer', idOf(controller, 'Alice'), 2)
+        ..setUnits('beer', idOf(controller, 'Bob'), 1);
       await tester.pumpAndSettle();
-      // The name has slid off the edge: tap the middle of the card.
-      await tester.tapAt(Offset(400, tester.getCenter(find.text('Burger')).dy));
+      await tester.drag(
+        find.byKey(const ValueKey('item_beer')),
+        const Offset(400, 0),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsNothing);
-      expect(find.text('Edit Item'), findsNothing); // Only closed it.
-
-      await tester.drag(find.text('Burger'), const Offset(-300, 0));
+      expect(find.text('3 × 5.00'), findsOneWidget);
+      await tapVisible(tester, find.text('Put back'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit'));
-      await tester.pumpAndSettle();
-      expect(find.text('Edit Item'), findsOneWidget);
-      expect(haptics, contains('HapticFeedbackType.lightImpact'));
+      expect(controller.unitsFor('beer', idOf(controller, 'Alice')), 2);
+      expect(controller.unitsFor('beer', idOf(controller, 'Bob')), 1);
     });
+  });
 
-    testWidgets('opening one item closes the other', (tester) async {
-      await pumpWithAlice(tester);
-      await tester.drag(find.text('Burger'), const Offset(-300, 0));
-      await tester.pumpAndSettle();
-      await tester.drag(find.text('Beer'), const Offset(-300, 0));
-      await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsOneWidget);
-    });
+  testWidgets('tapping a name or price writes over it on the receipt', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Burger'));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(ItemEditor),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(2), '12');
+    await tester.tap(find.byTooltip('One more'));
+    await tester.pump();
+    expect(find.text('24.00'), findsOneWidget);
+
+    // Moving on to another line saves this one first.
+    await tapVisible(tester, find.text('Beer'));
+    await tester.pumpAndSettle();
+    expect(controller.itemById('burger')!.totalPrice, 24);
+    expect(find.byType(ItemEditor), findsOneWidget);
+    await tapVisible(tester, find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ItemEditor), findsNothing);
+    expect(controller.itemById('beer')!.totalPrice, 15);
+  });
+
+  testWidgets('Home asks before clearing a bill, but not an empty one', (
+    tester,
+  ) async {
+    final controller = await pumpScannedScreen(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep this bill'));
+    await tester.pumpAndSettle();
+    expect(controller.parsedBill, isNotNull);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start over'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan receipt'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Type it in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type it in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan receipt'), findsOneWidget);
+    expect(find.byType(ItemEditor), findsNothing);
+  });
+
+  testWidgets('the bottom bar slides instead of squeezing the amounts', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(375, 812)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await pumpScannedScreen(tester);
+    ScrollPosition bar() => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byKey(const ValueKey('shares')),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position;
+    controller
+      ..addPerson('Alice')
+      ..addPerson('Bob');
+    await tester.pumpAndSettle();
+    expect(bar().maxScrollExtent, 0);
+    for (var i = 0; i < 8; i++) {
+      controller.addPerson('Guest $i');
+    }
+    await tester.pumpAndSettle();
+    expect(bar().maxScrollExtent, greaterThan(100));
+
+    // Whoever pays more has the longer part, in exact proportion.
+    final parts = ShareStripPainter.lengths([60, 30, 10, 0], 200);
+    expect(parts, [120, 60, 20, 0]);
   });
 
   testWidgets('removing a person from the list offers Undo', (tester) async {

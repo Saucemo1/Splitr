@@ -6,8 +6,15 @@ import 'bill_processor.dart';
 
 AppLocalizations get _english => lookupAppLocalizations(const Locale('en'));
 
-/// The message sent when someone shares their part of the bill, in the
-/// language of [l10n] (English by default).
+/// Splitr on the App Store. Without a country, so it opens each person's own.
+const appStoreLink = 'https://apps.apple.com/app/id6752111525';
+
+/// The message that goes with a ticket's picture: the picture says the rest.
+String pictureMessage(AppLocalizations l10n) =>
+    '${l10n.generatedBySplitr} $appStoreLink';
+
+/// Someone's part of the bill in words, for when there is no picture to
+/// send, in the language of [l10n] (English by default).
 String buildShareText(
   SplitCalculation split,
   String currency, {
@@ -92,7 +99,7 @@ String buildShareText(
   return buffer.toString();
 }
 
-/// One message for the group chat: each person and what they owe, with the
+/// The whole bill in words, for when there is no picture to send: each person and what they owe, with the
 /// items behind it, and anything nobody has been assigned yet.
 String buildGroupShareText({
   required List<SplitCalculation> splits,

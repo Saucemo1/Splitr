@@ -6,13 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/bill_models.dart';
-import '../theme/person_colors.dart';
-import '../ui/chips/app_chip.dart';
+import '../screens/bill_splitter/person_face.dart';
 
 /// Bottom sheet for giving one person a number of units of an item.
 class UnitSelectorSheet extends StatefulWidget {
   final BillItem item;
   final Person person;
+
+  /// The letters on the person's circle; empty for their fruit.
+  final String initials;
   final int initialUnits;
   final int maxUnits;
   final int totalAssigned;
@@ -25,6 +27,7 @@ class UnitSelectorSheet extends StatefulWidget {
     super.key,
     required this.item,
     required this.person,
+    required this.initials,
     required this.initialUnits,
     required this.maxUnits,
     required this.totalAssigned,
@@ -196,6 +199,12 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
             ),
             const SizedBox(height: 8),
             Text(
+              widget.item.description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            Text(
               context.l10n.unassignedUnits(
                 remainingUnits,
                 widget.item.quantity,
@@ -233,26 +242,18 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
             ],
             const SizedBox(height: 24),
 
-            // Person chip (matching main UI styling)
-            Center(
-              child: AppChip(
-                label: widget.person.name,
-                isSelected: true, // Always selected in modal to show it's the active person
-                variant: AppChipVariant.tonal,
-                backgroundColor: PersonColors.getColorTheme(
-                  widget.person.color,
-                )['unselected'],
-                selectedBackgroundColor: PersonColors.getColorTheme(
-                  widget.person.color,
-                )['selected'],
-                ringColor: PersonColors.getColorTheme(
-                  widget.person.color,
-                )['ring'],
-                onTap: () {}, // No action needed in modal
-                onSelectionChanged: () {}, // No action needed in modal
-              ),
+            PersonFace(
+              person: widget.person,
+              initials: widget.initials,
+              size: 56,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 8),
+            Text(
+              widget.person.name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 20),
 
             // Unit counter with enhanced design
             Container(

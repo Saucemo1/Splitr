@@ -40,6 +40,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>This app needs access to camera to take photos of bills for splitting.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Splitr adds a picture to your photos only when you choose to save one.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>This app needs access to photo library to select bill images for splitting.</string>
 	<key>UIApplicationSceneManifest</key>

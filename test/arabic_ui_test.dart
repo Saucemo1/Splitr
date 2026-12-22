@@ -140,7 +140,7 @@ void main() {
         language: AppLanguage(deviceLanguage: () => 'en'),
       ),
     );
-    expect(find.text('Split a bill'), findsOneWidget);
+    expect(find.text('Who had what?'), findsOneWidget);
     final englishToggle = tester.getRect(find.text('العربية'));
 
     // Real file work must run outside the test's fake clock.
@@ -152,11 +152,11 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.textContaining('اضغط + لإضافة شخص'), findsOneWidget);
+    expect(find.text('اضغط + لإضافة من طلب الصنف'), findsOneWidget);
     expect(find.text('20.70'), findsWidgets);
     expect(
       Directionality.of(
-        tester.element(find.textContaining('اضغط + لإضافة شخص')),
+        tester.element(find.text('اضغط + لإضافة من طلب الصنف')),
       ),
       TextDirection.rtl,
     );
@@ -169,23 +169,19 @@ void main() {
     // The summary shows each share as a plain number.
     expect(find.text('10.35'), findsWidgets);
 
-    // The toggle stays in the same corner in both languages.
+    // Home again: still Arabic, with the switch in the same place.
+    controller.reset();
+    await tester.pumpAndSettle();
     final arabicToggle = tester.getRect(find.text('English'));
-    expect(arabicToggle.right, moreOrLessEquals(englishToggle.right));
+    expect(arabicToggle.center.dx, moreOrLessEquals(englishToggle.center.dx));
     expect(arabicToggle.center.dy, moreOrLessEquals(englishToggle.center.dy));
 
+    await tester.ensureVisible(find.text('English'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
-      tester.getRect(find.text('العربية')).right,
-      moreOrLessEquals(englishToggle.right),
-    );
-    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
-    expect(find.text('10.35'), findsWidgets);
-    expect(
-      Directionality.of(
-        tester.element(find.textContaining('Tap + to add a person')),
-      ),
+      Directionality.of(tester.element(find.text('Who had what?'))),
       TextDirection.ltr,
     );
   });

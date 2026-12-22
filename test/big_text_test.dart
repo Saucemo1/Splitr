@@ -156,15 +156,6 @@ void main() {
     expect(gap(), greaterThanOrEqualTo(0)); // Below.
   });
 
-  testWidgets('with big text the total goes under the item count', (
-    tester,
-  ) async {
-    await pumpBill(tester, textScale: 2.0, width: 375);
-    final count = tester.getBottomLeft(find.text('2 items'));
-    final total = tester.getTopLeft(find.text('25.00').first);
-    expect(total.dy, greaterThanOrEqualTo(count.dy));
-  });
-
   testWidgets('the face letters stay the size of the circle', (tester) async {
     await pumpBill(tester, textScale: 2.0, width: 402);
     final letters = tester.widget<Text>(find.text('Sa').first);

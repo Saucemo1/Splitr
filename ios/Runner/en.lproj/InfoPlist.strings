@@ -1,0 +1,4 @@
+/* Why the app asks for the camera and photos. */
+"NSCameraUsageDescription" = "This app needs access to camera to take photos of bills for splitting.";
+"NSPhotoLibraryUsageDescription" = "This app needs access to photo library to select bill images for splitting.";
+"NSPhotoLibraryAddUsageDescription" = "Splitr adds a picture to your photos only when you choose to save one.";

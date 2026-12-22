@@ -5,34 +5,37 @@ import '../l10n/l10n.dart';
 import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
 import '../services/receipt_text_parser.dart';
+import '../ui/text_size.dart';
 
-/// Bottom sheet for adding an item, or correcting a scanned one's name,
-/// quantity or price.
+/// A line of the bill open for writing over: its name, quantity and price
+/// each, right on the receipt. Also how a new item is typed in.
 ///
 /// What can be typed is kept within [maxQuantity] and [maxPriceDigits], a
 /// problem shows under its own field, the line total shows as you type, and
 /// an item far bigger than the rest of the bill is checked once before it
 /// goes in.
-class EditItemSheet extends StatefulWidget {
+class ItemEditor extends StatefulWidget {
   final BillItem item;
   final BillItem originalItem; // Original item before any edits
   final String currency;
   final ValueChanged<BillItem> onSave;
+  final VoidCallback onCancel;
 
-  /// Adding a new item rather than editing a scanned one: empty fields, no
-  /// "originally" hints, and "Add item" for the title and button.
+  /// Adding a new item rather than editing a scanned one: empty fields and
+  /// no "Was …" line.
   final bool isNew;
 
   /// The biggest line total among the bill's other items, to tell an item
   /// that is far out of line with them; null or 0 when there are none.
   final double? biggestOtherItem;
 
-  const EditItemSheet({
+  const ItemEditor({
     super.key,
     required this.item,
     required this.originalItem,
     required this.currency,
     required this.onSave,
+    required this.onCancel,
     this.isNew = false,
     this.biggestOtherItem,
   });
@@ -62,10 +65,10 @@ class EditItemSheet extends StatefulWidget {
   }
 
   @override
-  State<EditItemSheet> createState() => _EditItemSheetState();
+  State<ItemEditor> createState() => ItemEditorState();
 }
 
-class _EditItemSheetState extends State<EditItemSheet> {
+class ItemEditorState extends State<ItemEditor> {
   late final TextEditingController _descriptionController;
   late final TextEditingController _quantityController;
   late final TextEditingController _unitPriceController;
@@ -117,6 +120,20 @@ class _EditItemSheetState extends State<EditItemSheet> {
     super.dispose();
   }
 
+  /// Nothing has been typed, for a new item.
+  bool get isBlank =>
+      _description.isEmpty && _unitPriceController.text.trim().isEmpty;
+
+  /// Saves the line, or shows what's wrong with it and returns false.
+  bool save() => _save();
+
+  void _step(int by) {
+    final quantity = ((_quantity ?? 1) + by).clamp(1, ItemEditor.maxQuantity);
+    HapticFeedback.selectionClick();
+    _quantityController.text = '$quantity';
+    _changed();
+  }
+
   String get _description => _descriptionController.text.trim();
   int? get _quantity => parseQuantity(_quantityController.text);
   double? get _price => parsePrice(_unitPriceController.text);
@@ -128,8 +145,8 @@ class _EditItemSheetState extends State<EditItemSheet> {
     final text = _quantityController.text.trim();
     if (text.isEmpty && !_tried) return null;
     final q = _quantity;
-    return q == null || q < 1 || q > EditItemSheet.maxQuantity
-        ? context.l10n.quantityRange(EditItemSheet.maxQuantity)
+    return q == null || q < 1 || q > ItemEditor.maxQuantity
+        ? context.l10n.quantityRange(ItemEditor.maxQuantity)
         : null;
   }
 
@@ -143,7 +160,7 @@ class _EditItemSheetState extends State<EditItemSheet> {
   bool get _valid =>
       _description.isNotEmpty &&
       (_quantity ?? 0) >= 1 &&
-      (_quantity ?? 0) <= EditItemSheet.maxQuantity &&
+      (_quantity ?? 0) <= ItemEditor.maxQuantity &&
       (_price ?? 0) > 0;
 
   BillItem? get _built {
@@ -180,190 +197,230 @@ class _EditItemSheetState extends State<EditItemSheet> {
     HapticFeedback.selectionClick();
   }
 
+  static const _text = TextStyle(fontSize: 17, fontWeight: FontWeight.w500);
+
+  /// Room under a field, so Done stays in view above the keyboard.
+  static const _scrollPadding = EdgeInsets.fromLTRB(20, 80, 20, 150);
+
+  InputDecoration _decoration(String hint, {bool wrong = false}) {
+    final colors = Theme.of(context).colorScheme;
+    UnderlineInputBorder line(Color color) =>
+        UnderlineInputBorder(borderSide: BorderSide(color: color, width: 2));
+    final color = wrong ? colors.error : colors.primary;
+    return InputDecoration(
+      isDense: true,
+      filled: false,
+      hintText: hint,
+      contentPadding: const EdgeInsets.symmetric(vertical: 6),
+      enabledBorder: line(color.withValues(alpha: wrong ? 1 : 0.35)),
+      focusedBorder: line(color),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final hintStyle = Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: colors.onSurfaceVariant, fontStyle: FontStyle.italic);
     final item = _built;
-    return GestureDetector(
-      onTap: () {
-        // Dismiss keyboard when tapping outside text fields
-        FocusScope.of(context).unfocus();
-      },
-      child: Container(
-        margin: const EdgeInsets.all(16),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header with close button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const SizedBox(width: 48), // Spacer to center the title
-                  Text(
-                    widget.isNew ? l10n.addItem : l10n.editItem,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                    style: IconButton.styleFrom(
-                      backgroundColor: colors.surfaceContainerHighest,
-                      foregroundColor: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
+    final edited =
+        !widget.isNew &&
+        (widget.originalItem.quantity != widget.item.quantity ||
+            widget.originalItem.totalPrice != widget.item.totalPrice);
 
-              Text(l10n.itemDescription, style: _labelStyle(context)),
-              const SizedBox(height: 8),
-              TextField(
-                autofocus: widget.isNew,
-                focusNode: _descriptionFocus,
-                controller: _descriptionController,
-                decoration: InputDecoration(
-                  hintText: l10n.itemDescriptionHint,
-                  border: const OutlineInputBorder(),
-                  errorText: _descriptionError,
+    Widget note(String text, [Color? color]) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 13, color: color ?? colors.onSurfaceVariant),
+      ),
+    );
+
+    final name = Semantics(
+      label: l10n.itemDescription,
+      child: TextField(
+        autofocus: widget.isNew,
+        focusNode: _descriptionFocus,
+        controller: _descriptionController,
+        style: _text,
+        scrollPadding: _scrollPadding,
+        decoration: _decoration(
+          l10n.itemDescriptionHint,
+          wrong: _descriptionError != null,
+        ),
+        maxLines: 2,
+        minLines: 1,
+        maxLength: 80,
+        buildCounter: _noCounter,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.next,
+        onChanged: (_) => _changed(),
+        onSubmitted: (_) => _priceFocus.requestFocus(),
+      ),
+    );
+
+    final quantity = Container(
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: _quantityError == null
+              ? const Color(0xFFD9D3FA)
+              : colors.error,
+          width: 1.5,
+        ),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _StepButton(
+            icon: Icons.remove,
+            label: l10n.oneLess,
+            onTap: (_quantity ?? 1) > 1 ? () => _step(-1) : null,
+          ),
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(34),
+            child: Semantics(
+              label: l10n.quantity,
+              child: TextField(
+                focusNode: _quantityFocus,
+                controller: _quantityController,
+                textAlign: TextAlign.center,
+                style: _text.copyWith(fontWeight: FontWeight.w700),
+                scrollPadding: _scrollPadding,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
                 ),
-                maxLines: 2,
-                minLines: 1,
-                maxLength: 80,
-                buildCounter: _noCounter,
-                textCapitalization: TextCapitalization.sentences,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  QuantityInputFormatter(onRefused: _overLimit),
+                ],
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => _changed(),
-                onSubmitted: (_) => _quantityFocus.requestFocus(),
+                onSubmitted: (_) => _priceFocus.requestFocus(),
               ),
-              const SizedBox(height: 16),
+            ),
+          ),
+          _StepButton(
+            icon: Icons.add,
+            label: l10n.oneMore,
+            onTap: (_quantity ?? 1) < ItemEditor.maxQuantity
+                ? () => _step(1)
+                : null,
+          ),
+        ],
+      ),
+    );
 
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 34,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l10n.quantity, style: _labelStyle(context)),
-                        const SizedBox(height: 8),
-                        TextField(
-                          focusNode: _quantityFocus,
-                          controller: _quantityController,
-                          decoration: InputDecoration(
-                            border: const OutlineInputBorder(),
-                            errorText: _quantityError,
-                            errorMaxLines: 2,
-                          ),
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            QuantityInputFormatter(onRefused: _overLimit),
-                          ],
-                          textInputAction: TextInputAction.next,
-                          onChanged: (_) => _changed(),
-                          onSubmitted: (_) => _priceFocus.requestFocus(),
-                        ),
-                        if (!widget.isNew) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            l10n.originalQuantity(widget.originalItem.quantity),
-                            style: hintStyle,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 66,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l10n.unitPrice, style: _labelStyle(context)),
-                        const SizedBox(height: 8),
-                        TextField(
-                          focusNode: _priceFocus,
-                          controller: _unitPriceController,
-                          decoration: InputDecoration(
-                            hintText: l10n.unitPriceHint,
-                            border: const OutlineInputBorder(),
-                            errorText: _priceError,
-                          ),
-                          keyboardType: TextInputType.numberWithOptions(
-                            decimal: _decimals > 0,
-                          ),
-                          inputFormatters: [
-                            PriceInputFormatter(
-                              decimals: _decimals,
-                              onRefused: _overLimit,
-                            ),
-                          ],
-                          textInputAction: TextInputAction.done,
-                          onChanged: (_) => _changed(),
-                          onSubmitted: (_) => _save(),
-                        ),
-                        if (!widget.isNew) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            l10n.originalUnitPrice(
-                              BillProcessor.formatCurrency(
-                                _originalUnitPrice,
-                                widget.currency,
-                              ),
-                            ),
-                            style: hintStyle,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (_hitLimit) ...[
-                const SizedBox(height: 6),
+    final price = Semantics(
+      label: l10n.unitPrice,
+      child: TextField(
+        focusNode: _priceFocus,
+        controller: _unitPriceController,
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+        style: _text.copyWith(fontWeight: FontWeight.w700),
+        scrollPadding: _scrollPadding,
+        decoration: _decoration(l10n.unitPriceHint, wrong: _priceError != null),
+        keyboardType: TextInputType.numberWithOptions(decimal: _decimals > 0),
+        inputFormatters: [
+          PriceInputFormatter(decimals: _decimals, onRefused: _overLimit),
+        ],
+        textInputAction: TextInputAction.done,
+        onChanged: (_) => _changed(),
+        onSubmitted: (_) => _save(),
+      ),
+    );
+
+    final total = item == null
+        ? const SizedBox.shrink()
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Row(
+              children: [
+                Text('= ', style: _text.copyWith(fontWeight: FontWeight.w700)),
                 Text(
-                  l10n.itemLimits(
-                    EditItemSheet.maxQuantity,
-                    EditItemSheet.maxPriceDigits,
+                  BillProcessor.formatCurrency(
+                    item.totalPrice,
+                    widget.currency,
                   ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colors.onSurfaceVariant,
-                  ),
+                  style: _text.copyWith(fontWeight: FontWeight.w700),
                 ),
               ],
+            ),
+          );
 
-              if (item != null) ...[
-                const SizedBox(height: 14),
-                _LineTotal(item: item, currency: widget.currency),
-              ],
+    final problems = [?_descriptionError, ?_quantityError, ?_priceError];
 
-              const SizedBox(height: 18),
-              if (_checking && item != null)
-                _BigItemCheck(
+    return ColoredBox(
+      color: const Color(0xFFF8F6FF),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            name,
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, size) {
+                // The total moves under the fields where there's no room.
+                final narrow = size.maxWidth < 320 || isBigText(context);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        quantity,
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text('×', style: TextStyle(fontSize: 16)),
+                        ),
+                        Expanded(child: price),
+                        if (!narrow) ...[
+                          const SizedBox(width: 8),
+                          Expanded(child: total),
+                        ],
+                      ],
+                    ),
+                    if (narrow) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: total,
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+            for (final problem in problems) note(problem, colors.error),
+            if (_hitLimit)
+              note(
+                l10n.itemLimits(
+                  ItemEditor.maxQuantity,
+                  ItemEditor.maxPriceDigits,
+                ),
+              ),
+            if (edited)
+              note(
+                l10n.originalUnitPrice(
+                  l10n.quantityTimesPrice(
+                    widget.originalItem.quantity,
+                    BillProcessor.formatCurrency(
+                      _originalUnitPrice,
+                      widget.currency,
+                    ),
+                  ),
+                ),
+              ),
+            if (_checking && item != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: _BigItemCheck(
                   total: BillProcessor.formatCurrency(
                     item.totalPrice,
                     widget.currency,
@@ -375,39 +432,29 @@ class _EditItemSheetState extends State<EditItemSheet> {
                     _priceFocus.requestFocus();
                   },
                   onConfirm: () => _save(confirmed: true),
-                )
-              else
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _save,
-                    icon: const Icon(Icons.check, size: 18),
-                    label: Text(widget.isNew ? l10n.addItem : l10n.saveChanges),
-                    style: FilledButton.styleFrom(
-                      // Dim until everything is valid; a tap still shows
-                      // what's missing.
-                      backgroundColor: _valid
-                          ? Colors.orange
-                          : Colors.orange.withValues(alpha: 0.35),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
                 ),
-            ],
-          ),
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: widget.onCancel,
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.onSurfaceVariant,
+                    ),
+                    child: Text(l10n.cancel),
+                  ),
+                  TextButton(onPressed: _save, child: Text(l10n.done)),
+                ],
+              ),
+          ],
         ),
       ),
     );
   }
 
-  TextStyle? _labelStyle(BuildContext context) =>
-      Theme.of(context).textTheme.titleMedium;
-
-  void _save({bool confirmed = false}) {
+  bool _save({bool confirmed = false}) {
     final item = _built;
     if (item == null) {
       setState(() => _tried = true);
@@ -419,10 +466,10 @@ class _EditItemSheetState extends State<EditItemSheet> {
       } else {
         _priceFocus.requestFocus();
       }
-      return;
+      return false;
     }
     if (!confirmed &&
-        EditItemSheet.isUnusuallyBig(
+        ItemEditor.isUnusuallyBig(
           item.totalPrice,
           biggestOther: widget.biggestOtherItem,
           currency: widget.currency,
@@ -430,10 +477,10 @@ class _EditItemSheetState extends State<EditItemSheet> {
       FocusScope.of(context).unfocus();
       HapticFeedback.mediumImpact();
       setState(() => _checking = true);
-      return;
+      return false;
     }
     widget.onSave(item);
-    Navigator.pop(context);
+    return true;
   }
 }
 
@@ -444,57 +491,27 @@ Widget? _noCounter(
   required int? maxLength,
 }) => null;
 
-/// "2 × 5.50" and the line's total, under the fields.
-class _LineTotal extends StatelessWidget {
-  const _LineTotal({required this.item, required this.currency});
+/// − or + beside the quantity.
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
-  final BillItem item;
-  final String currency;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              context.l10n.quantityTimesPrice(
-                item.quantity,
-                BillProcessor.formatCurrency(item.unitPrice, currency),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: 10),
-          // A huge total shrinks to fit rather than pushing the line out.
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.5,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(
-                BillProcessor.formatCurrency(item.totalPrice, currency),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onTap,
+    tooltip: label,
+    icon: Icon(icon, size: 19),
+    color: Theme.of(context).colorScheme.primary,
+    constraints: const BoxConstraints.tightFor(width: 42, height: 42),
+    padding: EdgeInsets.zero,
+  );
 }
 
 /// "125,000.00 for one item: is that right?", with Fix it and Add it.
@@ -539,7 +556,7 @@ class _BigItemCheck extends StatelessWidget {
                 ),
                 TextSpan(
                   text:
-                      ' ${comparedWithOthers ? l10n.bigItemCheckOthers(EditItemSheet.bigItemFactor) : l10n.bigItemCheck}',
+                      ' ${comparedWithOthers ? l10n.bigItemCheckOthers(ItemEditor.bigItemFactor) : l10n.bigItemCheck}',
                 ),
               ],
             ),
@@ -610,7 +627,7 @@ double? parsePrice(String text) {
   );
 }
 
-/// Lets through only digits, at most [EditItemSheet.maxQuantity] (3 digits).
+/// Lets through only digits, at most [ItemEditor.maxQuantity] (3 digits).
 class QuantityInputFormatter extends TextInputFormatter {
   QuantityInputFormatter({this.onRefused});
 
@@ -624,8 +641,8 @@ class QuantityInputFormatter extends TextInputFormatter {
     final t = ReceiptTextParser.normalizeDigits(newValue.text).trim();
     if (t.isEmpty) return newValue;
     if (!RegExp(r'^\d+$').hasMatch(t)) return oldValue;
-    if (t.length > EditItemSheet.maxQuantity.toString().length ||
-        int.parse(t) > EditItemSheet.maxQuantity) {
+    if (t.length > ItemEditor.maxQuantity.toString().length ||
+        int.parse(t) > ItemEditor.maxQuantity) {
       onRefused?.call();
       return oldValue;
     }
@@ -635,7 +652,7 @@ class QuantityInputFormatter extends TextInputFormatter {
 
 /// Lets through only a price: digits, one decimal mark ("." "," or "٫")
 /// followed by at most [decimals] digits, and at most
-/// [EditItemSheet.maxPriceDigits] digits before it. Anything else, typed or
+/// [ItemEditor.maxPriceDigits] digits before it. Anything else, typed or
 /// pasted, leaves the field as it was.
 class PriceInputFormatter extends TextInputFormatter {
   PriceInputFormatter({required this.decimals, this.onRefused});
@@ -656,7 +673,7 @@ class PriceInputFormatter extends TextInputFormatter {
     final hasMark = m.group(2) != null;
     final frac = m.group(3) ?? '';
     if (hasMark && decimals == 0) return oldValue;
-    if (whole.length > EditItemSheet.maxPriceDigits || frac.length > decimals) {
+    if (whole.length > ItemEditor.maxPriceDigits || frac.length > decimals) {
       onRefused?.call();
       return oldValue;
     }

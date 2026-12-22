@@ -237,7 +237,7 @@ void main() {
       final c = await scannedController();
       c.addPerson('Alice');
 
-      c.deleteItem('burger');
+      c.setCrossedOut('burger', true);
 
       expect(c.effectiveItems.map((i) => i.id), ['beer']);
       expect(c.effectiveTotals.grandTotal, 15);
@@ -290,7 +290,7 @@ void main() {
       final c = await scannedController();
       c.addPerson('Alice');
       c.selectAll('burger');
-      c.deleteItem('beer');
+      c.setCrossedOut('beer', true);
 
       c.reset();
 
@@ -356,7 +356,7 @@ void main() {
       final c = await scannedController();
       c.addPerson('Alice');
       final snapshot = c.snapshot();
-      c.deleteItem('beer');
+      c.setCrossedOut('beer', true);
       expect(c.effectiveItems.map((i) => i.id), ['burger']);
 
       c.restore(snapshot);

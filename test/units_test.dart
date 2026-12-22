@@ -6,7 +6,8 @@ import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
-import 'package:split_the_check/widgets/edit_item_sheet.dart';
+import 'package:split_the_check/ui/press_fade.dart';
+import 'package:split_the_check/widgets/item_editor.dart';
 
 /// Water, [quantity] × 2.00, and a 9.00 burger.
 BillSplitController bill(List<String> names, {int quantity = 5}) {
@@ -281,7 +282,7 @@ void main() {
   group('through the edit sheet', () {
     Finder field(int n) => find
         .descendant(
-          of: find.byType(EditItemSheet),
+          of: find.byType(ItemEditor),
           matching: find.byType(TextField),
         )
         .at(n);
@@ -304,11 +305,11 @@ void main() {
       final card = find.byKey(const Key('item_w'));
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
-      await tester.drag(card, const Offset(-300, 0));
+      await tester.tap(
+        find.descendant(of: card, matching: find.byType(PressFade)).first,
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit'));
-      await tester.pumpAndSettle();
-      expect(find.byType(EditItemSheet), findsOneWidget);
+      expect(find.byType(ItemEditor), findsOneWidget);
     }
 
     /// Types as a person does: a key at a time.
@@ -323,14 +324,14 @@ void main() {
 
     Future<void> save(WidgetTester tester) async {
       final button = find.descendant(
-        of: find.byType(EditItemSheet),
-        matching: find.byWidgetPredicate((w) => w is FilledButton),
+        of: find.byType(ItemEditor),
+        matching: find.text('Done'),
       );
       await tester.ensureVisible(button.last);
       await tester.pumpAndSettle();
       await tester.tap(button.last);
       await tester.pumpAndSettle();
-      expect(find.byType(EditItemSheet), findsNothing);
+      expect(find.byType(ItemEditor), findsNothing);
       expect(tester.takeException(), isNull);
     }
 
@@ -375,8 +376,8 @@ void main() {
       await type(tester, 1, '1');
       await tester.tap(
         find.descendant(
-          of: find.byType(EditItemSheet),
-          matching: find.byIcon(Icons.close),
+          of: find.byType(ItemEditor),
+          matching: find.text('Cancel'),
         ),
       );
       await tester.pumpAndSettle();
@@ -413,6 +414,8 @@ void main() {
       await save(tester);
       expect(c.claimersOf('w').map((p) => p.name), ['Ben']);
       expect(c.remainingToAssign, 0);
+      await tester.ensureVisible(circle('Ben'));
+      await tester.pumpAndSettle();
       await tester.longPress(circle('Ben'));
       await tester.pumpAndSettle();
       expect(find.text('Assign Units'), findsOneWidget);
@@ -429,12 +432,10 @@ void main() {
         await tester.tap(find.byKey(ValueKey('w_${idOf(c, 'Ann')}')));
         await settle();
         expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
-        await tester.drag(find.text('Water'), const Offset(-300, 0));
-        await settle();
-        await tester.tap(find.text('Edit'));
+        await tester.tap(find.text('Water').first);
         await settle();
         await type(tester, 1, '$to');
-        await tester.tap(find.text('Save Changes'));
+        await tester.tap(find.text('Done'));
         await settle();
         expect(c.itemById('w')!.quantity, to);
         expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
