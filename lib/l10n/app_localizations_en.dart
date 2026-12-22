@@ -336,10 +336,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveScanHoldSteady => 'Hold the phone steady';
 
   @override
-  String get errorCaptureFailed =>
-      'Couldn\'t take the photo. Please try again.';
-
-  @override
   String get liveScanFitWhole => 'Fit the whole receipt in the frame';
 
   @override
