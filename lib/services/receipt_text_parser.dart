@@ -938,6 +938,22 @@ class ReceiptTextParser {
       }
     }
 
+    // The quantity landed on another row ("87.7  رز" for 87.72): the
+    // number is the unit price of one, not part of the name.
+    if (priceAtEnd) {
+      final unitFirst = RegExp('^$_money\\s*(\\d+[.,]\\d)\\s+(.*$_letter.*)\$')
+          .firstMatch(description);
+      if (unitFirst != null &&
+          (_toDouble(unitFirst.group(1)!) - total).abs() < 0.1) {
+        return BillItem(
+          id: id,
+          description: _clean(unitFirst.group(2)!),
+          quantity: 1,
+          totalPrice: total,
+        );
+      }
+    }
+
     // Arabic receipts with total, unit price and quantity columns, read
     // left to right: the total is already taken, the label is
     // "10.00 5  عيش شامي" (unit price, quantity, name). Vision sometimes

@@ -10,6 +10,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- The camera could read a receipt forever without finding its total: it hands over whole columns of text at once, which were treated as single lines. They are now split into lines.
 - A total printed inside a box is read (its edges came through as extra characters), and receipts held at an angle to the camera are straightened like photos.
 - Prices whose names the phone can't read (faint print) are still counted when they exactly fill the gap: items before the subtotal, charges after it, such as a faint "Tax". Before, the camera kept reading such a receipt forever.
 - Receipts are read several ways (how the text splits into rows, where each price sits, prices without decimals, tax already included), and the reading whose items, subtotal, charges and total agree is kept. The usual reading still wins whenever it adds up.

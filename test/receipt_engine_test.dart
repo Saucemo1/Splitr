@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/services/live_receipt_scanner.dart';
 import 'package:split_the_check/services/receipt_text_parser.dart';
 
 /// Rows of [left, right] text as lines: a name and its price per row.
@@ -26,8 +27,10 @@ double sum(Iterable<double> values) => values.fold(0.0, (a, b) => a + b);
 bool addsUp(ParsedBill bill) => ReceiptTextParser.score(bill) >= 1000;
 
 /// Every saved receipt the phone has read (test/fixtures).
-Map<String, List<TextLine>> savedReceipts() => {
-  for (final file in Directory('test/fixtures').listSync().whereType<File>())
+Map<String, List<TextLine>> savedReceipts([
+  String folder = 'test/fixtures',
+]) => {
+  for (final file in Directory(folder).listSync().whereType<File>())
     file.uri.pathSegments.last: [
       for (final row in file.readAsLinesSync())
         if (row.split('\t') case [final box, final text])
@@ -109,6 +112,40 @@ void main() {
         }
       });
     }
+  });
+
+  group('frames recorded from the live camera', () {
+    // DataScanner returns whole columns as one block; the app splits them
+    // into lines, evenly, so rows of different columns only nearly align.
+    final frames = savedReceipts('test/fixtures/live');
+
+    for (final name in ['columns', 'cells', 'joined_labels']) {
+      test('$name: the camera can finish', () {
+        final bill = parse(frames['egypt_$name.tsv']!, currency: 'EGP');
+        final reading = LiveReading.from(bill);
+        expect(reading.matches, isTrue, reason: summary(bill));
+        expect(bill.items.map((i) => i.totalPrice), [
+          26.32, 15.79, 8.77, 17.54, 17.54, 153.5, 87.72, 298.2, 508.7, //
+        ]);
+        expect(bill.grandTotal, 1448.19);
+        for (final item in bill.items) {
+          expect(item.description, isNot(matches(RegExp(r'\d[.,]\d'))));
+        }
+      });
+    }
+
+    test('service and tax keep their own amounts', () {
+      for (final name in ['columns', 'cells']) {
+        final bill = parse(frames['egypt_$name.tsv']!, currency: 'EGP');
+        expect(bill.serviceCharges.single.amount, 136.11, reason: name);
+        expect(bill.taxes.single.amount, 177.86, reason: name);
+      }
+    });
+
+    test('a blurred frame with misread amounts does not finish', () {
+      final bill = parse(frames['egypt_blurred.tsv']!, currency: 'EGP');
+      expect(LiveReading.from(bill).matches, isFalse);
+    });
   });
 
   group('when the usual reading does not add up', () {
