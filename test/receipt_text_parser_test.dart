@@ -222,6 +222,49 @@ void main() {
     }
   });
 
+  test('quantity, unit price, name, then the total on the right', () {
+    // Real Vision lines from an Egyptian receipt printed "Qty  U.P  Item
+    // Total", with Arabic names. Unit prices are rounded to one decimal
+    // (2 × 13.1 = 26.32), some totals drop their trailing zero ("153.5"),
+    // and the rows below are "Net Sales", "Service12%" and "Tax".
+    final lines = [
+      for (final row in File(
+        'test/fixtures/egypt_qty_first_receipt_vision.tsv',
+      ).readAsLinesSync())
+        if (row.split('\t') case [final box, final text])
+          switch (box.split(' ').map(double.parse).toList()) {
+            [final l, final t, final r, final b] => TextLine(text, l, t, r, b),
+            _ => throw FormatException(row),
+          },
+    ];
+    final bill = ReceiptTextParser(
+      fallbackCurrency: 'EGP',
+      random: Random(1),
+    ).parse(lines);
+    expect(bill.items.map((i) => (i.quantity, i.totalPrice)), [
+      (2, 26.32), (1, 15.79), (1, 8.77), (1, 17.54), (1, 17.54), //
+      (1, 153.5), (1, 87.72), (1, 298.2), (2, 508.7),
+    ]);
+    expect(bill.items[5].description, 'فرد حمام');
+    expect(bill.items[8].unitPrice, 254.35);
+    for (final item in bill.items) {
+      expect(item.description, isNot(matches(RegExp(r'^\d'))));
+    }
+    expect(bill.subtotal, 1134.22);
+    expect(bill.serviceCharges.single.amount, 136.11);
+    expect(bill.taxes.single.amount, 177.86);
+    expect(bill.grandTotal, 1448.19);
+  });
+
+  test('a one-decimal number in a header is not a price', () {
+    final rows = ['Table 4.5', 'Soup  6.5'];
+    final bill = ReceiptTextParser(random: Random(1)).parse([
+      for (final (i, r) in rows.indexed)
+        TextLine(r, 0.05, 0.1 * i, 0.9, 0.1 * i + 0.05),
+    ]);
+    expect(bill.items, isEmpty);
+  });
+
   test('lines on the same row are joined left to right', () {
     final rows = ReceiptTextParser.groupIntoRows([
       const TextLine('9.00', 0.8, 0.101, 0.95, 0.121),
