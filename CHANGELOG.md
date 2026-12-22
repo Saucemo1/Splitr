@@ -11,6 +11,10 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ### Changed
 - The bill no longer notes that its items are less than the receipt.
+- The camera could read a receipt forever without finding its total: it hands over whole columns of text at once, which were treated as single lines. They are now split into lines.
+- A total printed inside a box is read (its edges came through as extra characters), and receipts held at an angle to the camera are straightened like photos.
+- Prices whose names the phone can't read (faint print) are still counted when they exactly fill the gap: items before the subtotal, charges after it, such as a faint "Tax". Before, the camera kept reading such a receipt forever.
+- Receipts are read several ways (how the text splits into rows, where each price sits, prices without decimals, tax already included), and the reading whose items, subtotal, charges and total agree is kept. The usual reading still wins whenever it adds up.
 - An opened item shows only the people to tap: the "Who had it" heading and its list of names ("Shared by everyone") are gone.
 - No note when the items add up to more than the receipt's subtotal.
 - Arabic: «الاستمرار في الفاتورة الحالية» for keeping the current bill.
