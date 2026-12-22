@@ -2,6 +2,16 @@
 
 All notable changes to this app are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow `pubspec.yaml`.
 
+## [Unreleased]
+
+### Fixed
+- "From photos" reads receipts far better. It now straightens the receipt, zooms in on it and turns sideways photos upright, and reads again another way until the items and total agree, as the camera does.
+- The first photo after installing or updating the app is no longer read only once.
+- Unit prices and quantities printed beside a name, as in "(35.00×3", are read as such.
+- Receipts printed as a table (item, price, quantity, total), in Arabic or English, are read by their columns, with each row checked against its own price × quantity.
+- Food sold by weight no longer shows its price as the quantity.
+- Prices no longer slide onto the next item's name on bent receipts, or ones photographed at an angle.
+
 ## [2.0.0] - 2026-12-22
 
 ### Added
