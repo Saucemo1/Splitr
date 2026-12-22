@@ -134,6 +134,43 @@ void main() {
       expect(find.text('Falafel'), findsOneWidget);
     });
 
+    testWidgets('an item added by hand prints on, not the receipt again', (
+      tester,
+    ) async {
+      final controller = await pumpScannedScreen(tester);
+      final first = controller.effectiveItems.first.id;
+      final addButton = find.widgetWithText(TextButton, 'Add item');
+      double top(String id) =>
+          tester.getTopLeft(find.byKey(ValueKey('item_$id'))).dy;
+
+      for (final name in ['Water', 'Tea']) {
+        await tester.ensureVisible(addButton);
+        await tester.pumpAndSettle();
+        await tester.tap(addButton);
+        await tester.pumpAndSettle();
+        final fields = find.descendant(
+          of: find.byType(ItemEditor),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(fields.at(0), name);
+        await tester.enterText(fields.at(2), '2');
+        await tester.pumpAndSettle();
+        final still = top(first);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        // The receipt stays put while only the new line comes out.
+        final added = controller.effectiveItems.last.id;
+        final during = top(added);
+        expect(top(first), closeTo(still, 0.01));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(top(added), greaterThan(during));
+        await tester.pumpAndSettle();
+      }
+      expect(controller.effectiveItems.last.description, 'Tea');
+    });
+
     testWidgets('Add item adds what the scan missed', (tester) async {
       final controller = await pumpScannedScreen(tester);
       controller.addPerson('Alice');

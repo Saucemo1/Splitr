@@ -127,6 +127,11 @@ class BillSplitController extends ChangeNotifier {
   UploadState get uploadState => _uploadState;
   bool get isScanning => _uploadState == UploadState.loading;
   ParsedBill? get parsedBill => _parsedBill;
+
+  /// Stands for the receipt on screen: a new one for each bill started or
+  /// scanned, the same one while items are added to it.
+  Object? get receipt => _parsedBill == null ? null : _receipt;
+  Object? _receipt;
   List<Person> get people => List.unmodifiable(_people);
   String? get addPersonError => _addPersonError;
   List<SplitCalculation> get splitCalculations =>
@@ -513,6 +518,7 @@ class BillSplitController extends ChangeNotifier {
 
   void _useBill(ParsedBill bill) {
     _parsedBill = bill;
+    _receipt = Object();
     _uploadState = UploadState.ready;
     _hasShared = false;
     _sentAmounts.clear();

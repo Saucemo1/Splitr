@@ -57,6 +57,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   late final RecentNames _recentNames = widget.recentNames ?? FileRecentNames();
   final _editing = ItemEditing();
   ParsedBill? _lastBill;
+  Object? _lastReceipt;
 
   /// The bill is still coming out of the printer.
   bool _printing = true;
@@ -71,7 +72,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   /// Arabic receipt switches the app to Arabic.
   void _reportNewBill() {
     final bill = _controller.parsedBill;
-    if (!identical(bill, _lastBill)) {
+    // An item added by hand goes on the receipt that is already out.
+    if (!identical(_controller.receipt, _lastReceipt)) {
+      _lastReceipt = _controller.receipt;
       _editing.close();
       _printing = true;
     }
@@ -285,7 +288,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
           child: SafeArea(
             top: false,
             child: PrintOut(
-              job: _controller.parsedBill,
+              job: _controller.receipt,
               onPrinted: () {
                 if (mounted) setState(() => _printing = false);
               },

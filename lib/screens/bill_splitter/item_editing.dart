@@ -16,6 +16,16 @@ class ItemEditing extends ChangeNotifier {
   bool get isNew => _item != null && _isNew;
   GlobalKey<ItemEditorState> get editorKey => _editor;
 
+  /// The item last added by hand, which prints onto the end of the receipt.
+  String? get justAdded => _justAdded;
+  String? _justAdded;
+
+  /// Closes the blank line, now that it is the item [itemId].
+  void added(String itemId) {
+    _justAdded = itemId;
+    close();
+  }
+
   bool isEditing(String itemId) => !_isNew && _item?.id == itemId;
 
   void edit(BillItem item) => _open(item, isNew: false);
@@ -35,6 +45,7 @@ class ItemEditing extends ChangeNotifier {
     if (!finish()) return;
     _item = item;
     _isNew = isNew;
+    _justAdded = null;
     _editor = GlobalKey();
     notifyListeners();
   }
