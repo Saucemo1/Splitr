@@ -818,20 +818,18 @@ class BillSplitController extends ChangeNotifier {
     _recalculate();
   }
 
-  /// Applies an edit. When the new quantity is smaller than the units given
-  /// out, the one person who had them has all that's left; several people
-  /// share it, since nobody said who has fewer now.
+  /// Applies an edit. Units given out stay as they are while the new
+  /// quantity has room for them. When it doesn't, or there's only one unit
+  /// left to split, the people who had units are ticked instead: they
+  /// share the item, and nobody else pays for it.
   void editItem(String itemId, BillItem updated) {
     _editedItems[itemId] = updated;
-    if (updated.quantity < totalAssignedUnits(itemId)) {
-      final holders = [for (final p in claimersOf(itemId)) p.id];
-      if (holders.length == 1) {
-        _unitAssignments[itemId] = {holders.single: updated.quantity};
-      } else {
-        _unitAssignments.remove(itemId);
-        _itemUnitModes.remove(itemId);
-        _itemAssignments[itemId] = holders;
-      }
+    if (isInUnitMode(itemId) &&
+        (updated.quantity == 1 ||
+            updated.quantity < totalAssignedUnits(itemId))) {
+      _itemAssignments[itemId] = [for (final p in claimersOf(itemId)) p.id];
+      _unitAssignments.remove(itemId);
+      _itemUnitModes.remove(itemId);
     }
     _invalidate();
     _recalculate();

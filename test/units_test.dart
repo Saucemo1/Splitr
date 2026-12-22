@@ -6,6 +6,7 @@ import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
+import 'package:split_the_check/widgets/edit_item_sheet.dart';
 
 /// Water, [quantity] × 2.00, and a 9.00 burger.
 BillSplitController bill(List<String> names, {int quantity = 5}) {
@@ -116,8 +117,8 @@ void main() {
       final c = bill(['Ann', 'Ben', 'Cal']);
       give(c, 'Ann', 3);
       changeQuantity(c, 2);
-      expect(units(c), {'Ann': 2});
-      expect(c.remainingToAssign, 0);
+      expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
+      expect(c.splitCalculations.map((s) => s.totalOwed), [7, 3, 3]);
     });
 
     test('5 to 2: two people who had it share it, nobody else pays', () {
@@ -129,6 +130,63 @@ void main() {
       expect(c.claimersOf('w').map((p) => p.name), ['Ann', 'Ben']);
       expect(c.splitCalculations.map((s) => s.totalOwed), [5, 5, 3]);
     });
+  });
+
+  test('every quantity to every other, with every way to split it', () {
+    for (var from = 1; from <= 7; from++) {
+      for (var to = 1; to <= 9; to++) {
+        for (var ann = 0; ann <= from; ann++) {
+          for (var ben = 0; ben <= from - ann; ben++) {
+            for (final ticks in [false, true]) {
+              final reason = '$from to $to, Ann $ann, Ben $ben, ticks $ticks';
+              final c = bill(['Ann', 'Ben', 'Cal', 'Dee'], quantity: from);
+              for (final (name, n) in [('Ann', ann), ('Ben', ben)]) {
+                if (n == 0) continue;
+                ticks ? c.tapPerson('w', idOf(c, name)) : give(c, name, n);
+              }
+              final had = c.claimersOf('w').map((p) => p.name).toList();
+              final before = units(c);
+              changeQuantity(c, to);
+
+              // Nobody is dropped, and nobody new pays.
+              expect(c.claimersOf('w').map((p) => p.name), had, reason: reason);
+              final given = before.values.fold(0, (a, b) => a + b);
+              if (to > 1 && given <= to) {
+                expect(units(c), before, reason: reason);
+              }
+              final owed = c.splitCalculations.fold(
+                0.0,
+                (s, x) => s + x.totalOwed,
+              );
+              expect(
+                owed + c.remainingToAssign,
+                closeTo(to * 2 + 9, 0.011),
+                reason: reason,
+              );
+
+              // Assigning still works afterwards.
+              final cal = idOf(c, 'Cal');
+              if (c.isInUnitMode('w')) {
+                final n = min(1, c.maxUnitsFor('w', cal));
+                c.setUnits('w', cal, n);
+                expect(c.unitsFor('w', cal), n, reason: reason);
+              } else {
+                c.tapPerson('w', cal);
+                expect(
+                  c.claimersOf('w').map((p) => p.name),
+                  containsAll([...had, 'Cal']),
+                  reason: reason,
+                );
+                if (to > 1) {
+                  c.setUnits('w', cal, to);
+                  expect(units(c), {'Cal': to}, reason: reason);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   });
 
   test('random moves never lose money, invent units or crash', () {
@@ -218,5 +276,164 @@ void main() {
     await tester.pumpAndSettle();
     expect(units(c), {'Ann': 4, 'Ben': 1});
     expect(tester.takeException(), isNull);
+  });
+
+  group('through the edit sheet', () {
+    Finder field(int n) => find
+        .descendant(
+          of: find.byType(EditItemSheet),
+          matching: find.byType(TextField),
+        )
+        .at(n);
+    String textOf(WidgetTester tester, int n) =>
+        tester.widget<TextField>(field(n)).controller!.text;
+
+    Future<void> pump(WidgetTester tester, BillSplitController c) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BillSplitterScreen(
+            controller: c,
+            recentNames: MemoryRecentNames(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openEdit(WidgetTester tester) async {
+      final card = find.byKey(const Key('item_w'));
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.drag(card, const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditItemSheet), findsOneWidget);
+    }
+
+    /// Types as a person does: a key at a time.
+    Future<void> type(WidgetTester tester, int n, String text) async {
+      await tester.enterText(field(n), '');
+      await tester.pump();
+      for (var i = 1; i <= text.length; i++) {
+        await tester.enterText(field(n), text.substring(0, i));
+        await tester.pump();
+      }
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      final button = find.descendant(
+        of: find.byType(EditItemSheet),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      await tester.ensureVisible(button.last);
+      await tester.pumpAndSettle();
+      await tester.tap(button.last);
+      await tester.pumpAndSettle();
+      expect(find.byType(EditItemSheet), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('typing 12 over 5 keeps who had what', (tester) async {
+      final c = bill(['Ann', 'Ben']);
+      give(c, 'Ann', 3);
+      await pump(tester, c);
+      await openEdit(tester);
+      await type(tester, 1, '12');
+      // Nothing changes on the bill until it's saved.
+      expect(c.itemById('w')!.quantity, 5);
+      await save(tester);
+      expect(c.itemById('w')!.quantity, 12);
+      expect(c.itemById('w')!.totalPrice, 24);
+      expect(units(c), {'Ann': 3, 'Ben': 2});
+      expect(find.text('Unassigned: 7 / 12'), findsOneWidget);
+    });
+
+    testWidgets('it opens with the numbers as last edited', (tester) async {
+      final c = bill(['Ann', 'Ben']);
+      await pump(tester, c);
+      await openEdit(tester);
+      await type(tester, 1, '2');
+      await save(tester);
+      await openEdit(tester);
+      expect(textOf(tester, 1), '2');
+      // Fixing only the name leaves the quantity as edited.
+      await type(tester, 0, 'Still water');
+      await save(tester);
+      final item = c.itemById('w')!;
+      expect(
+        (item.description, item.quantity, item.totalPrice),
+        ('Still water', 2, 4),
+      );
+    });
+
+    testWidgets('closing without saving changes nothing', (tester) async {
+      final c = bill(['Ann', 'Ben']);
+      give(c, 'Ann', 3);
+      await pump(tester, c);
+      await openEdit(tester);
+      await type(tester, 1, '1');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(EditItemSheet),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(c.itemById('w')!.quantity, 5);
+      expect(units(c), {'Ann': 3, 'Ben': 2});
+    });
+
+    testWidgets('people can be tapped on and off after any edit', (
+      tester,
+    ) async {
+      final c = bill(['Ann', 'Ben', 'Cal']);
+      give(c, 'Ann', 3);
+      await pump(tester, c);
+      Finder circle(String name) => find.byKey(ValueKey('w_${idOf(c, name)}'));
+      Future<void> tapOn(String name) async {
+        await tester.ensureVisible(circle(name));
+        await tester.pumpAndSettle();
+        await tester.tap(circle(name));
+        await tester.pumpAndSettle();
+      }
+
+      await openEdit(tester);
+      await type(tester, 1, '1');
+      await save(tester);
+      expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
+      await tapOn('Ben'); // Straight on, no unit sheet for a single item.
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(c.claimersOf('w').map((p) => p.name), ['Ann', 'Ben']);
+      await tapOn('Ann');
+      expect(c.claimersOf('w').map((p) => p.name), ['Ben']);
+
+      await openEdit(tester);
+      await type(tester, 1, '10');
+      await save(tester);
+      expect(c.claimersOf('w').map((p) => p.name), ['Ben']);
+      expect(c.remainingToAssign, 0);
+      await tester.longPress(circle('Ben'));
+      await tester.pumpAndSettle();
+      expect(find.text('Assign Units'), findsOneWidget);
+    });
+
+    testWidgets('a name fix keeps an uneven total to the cent', (tester) async {
+      final c = bill(['Ann'], quantity: 3)
+        ..editItem(
+          'w',
+          BillItem(
+            id: 'w',
+            description: 'Water',
+            quantity: 3,
+            totalPrice: 26.32,
+          ),
+        );
+      await pump(tester, c);
+      await openEdit(tester);
+      await type(tester, 0, 'Sparkling');
+      await save(tester);
+      expect(c.itemById('w')!.totalPrice, 26.32);
+    });
   });
 }

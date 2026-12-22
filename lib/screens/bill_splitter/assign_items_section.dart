@@ -169,13 +169,12 @@ class _ItemCardState extends State<_ItemCard> {
         originalItem: controller.originalScannedItem(item.id) ?? item,
         currency: controller.parsedBill!.currency,
         biggestOtherItem: _biggestItem(
-          controller.parsedBill!.items.where((i) => i.id != item.id),
+          controller.effectiveItems.where((i) => i.id != item.id),
         ),
         onSave: (updated) {
           controller.editItem(item.id, updated);
           HapticFeedback.lightImpact();
         },
-        onPreview: (preview) => controller.editItem(item.id, preview),
       ),
     );
   }

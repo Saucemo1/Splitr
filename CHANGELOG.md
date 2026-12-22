@@ -53,6 +53,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 
 ### Fixed
 - Splitting an item by units: someone's units can be raised after all are given out (they come from the one other person who has some, and the sheet says so), and someone set to none stays at none.
+- Editing an item: changes apply when saved, not on every key (typing 12 passed through 1, which lost who had what), closing the sheet drops them, and it opens with the item as last edited instead of as scanned. Fixing only a name no longer moves an uneven total by a cent.
 - Changing an item's quantity: more units can be given after raising it, which was ignored and could crash. Lowering it keeps the item with the people who had it instead of charging everyone.
 - Holding + or − in the unit sheet no longer adds or removes one more on release.
 - The bill's total matches the receipt's printed total when the receipt rounds its item prices, and everyone's share adds up to it. It was a few cents short.
