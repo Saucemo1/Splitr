@@ -329,12 +329,6 @@ abstract class AppLocalizations {
   /// **'Edited · the receipt said {amount} for items'**
   String editedReceiptSaid(String amount);
 
-  /// No description provided for @itemsLessThanReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'Items are {difference} less than the receipt ({subtotal}). An item may be missing.'**
-  String itemsLessThanReceipt(String difference, String subtotal);
-
   /// No description provided for @notAssignedYet.
   ///
   /// In en, this message translates to:

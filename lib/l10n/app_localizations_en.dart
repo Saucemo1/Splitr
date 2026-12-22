@@ -151,11 +151,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String itemsLessThanReceipt(String difference, String subtotal) {
-    return 'Items are $difference less than the receipt ($subtotal). An item may be missing.';
-  }
-
-  @override
   String notAssignedYet(String amount) {
     return '$amount not assigned yet';
   }
