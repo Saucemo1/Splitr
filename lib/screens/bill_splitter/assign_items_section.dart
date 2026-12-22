@@ -492,8 +492,9 @@ class _PersonCircles extends StatelessWidget {
     final claimers = controller.claimersOf(item.id);
     // With every unit given out there's none left for someone new.
     final canAdd =
-        !controller.isInUnitMode(item.id) ||
-        controller.totalAssignedUnits(item.id) < item.quantity;
+        !controller.isFull &&
+        (!controller.isInUnitMode(item.id) ||
+            controller.totalAssignedUnits(item.id) < item.quantity);
 
     return Wrap(
       spacing: 4,

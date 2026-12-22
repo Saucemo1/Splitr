@@ -488,4 +488,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noPeopleYet =>
       'Tap + on an item, or the person button to split it evenly.';
+
+  @override
+  String groupFull(int count) {
+    return 'That\'s the limit: $count people.';
+  }
 }

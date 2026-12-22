@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 
 import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
@@ -81,6 +82,19 @@ class BillSplitController extends ChangeNotifier {
 
   final List<Person> _people = [];
   String? _addPersonError;
+
+  /// The longest name, in letters as people count them.
+  static const maxNameLength = 30;
+
+  /// The most people on one bill.
+  static const maxPeople = 20;
+
+  /// Whether the bill has as many people as it can take.
+  bool get isFull => _people.length >= maxPeople;
+
+  /// [name] as a person gets it: trimmed and cut to [maxNameLength].
+  static String fitName(String name) =>
+      name.trim().characters.take(maxNameLength).toString().trimRight();
 
   /// People nobody has named yet; they go by a number ("Person 3").
   final Set<String> _placeholderIds = {};
@@ -521,7 +535,8 @@ class BillSplitController extends ChangeNotifier {
   /// [addPersonError] when the name is already taken. An empty name adds
   /// nobody and clears the error.
   bool addPerson(String rawName) {
-    final name = rawName.trim();
+    if (isFull) return false;
+    final name = fitName(rawName);
 
     if (name.isEmpty) {
       clearAddPersonError();
@@ -549,7 +564,7 @@ class BillSplitController extends ChangeNotifier {
 
   /// Renames a person; false (and [addPersonError]) if the name is taken.
   bool renamePerson(String personId, String rawName) {
-    final name = rawName.trim();
+    final name = fitName(rawName);
     final index = _people.indexWhere((p) => p.id == personId);
     if (index < 0 || name.isEmpty) return false;
     if (_people.any(

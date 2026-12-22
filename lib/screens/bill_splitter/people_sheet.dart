@@ -235,7 +235,11 @@ class _PeopleSheetState extends State<_PeopleSheet> {
     final letters = _lettersAsTyped(people);
     final suggestions = [
       for (final name in _recent)
-        if (!people.any((p) => p.name.toLowerCase() == name.toLowerCase()))
+        if (!people.any(
+          (p) =>
+              p.name.toLowerCase() ==
+              BillSplitController.fitName(name).toLowerCase(),
+        ))
           name,
     ];
 
@@ -297,40 +301,49 @@ class _PeopleSheetState extends State<_PeopleSheet> {
               ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              ExcludeSemantics(
-                child: CircleAvatar(
-                  radius: 20,
-                  backgroundColor: colors.primaryContainer,
-                  child: Icon(Icons.add, color: colors.primary),
+        if (_c.isFull)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              l10n.groupFull(BillSplitController.maxPeople),
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: colors.primaryContainer,
+                    child: Icon(Icons.add, color: colors.primary),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _NameField(
-                  key: const ValueKey('new-person'),
-                  controller: _newName,
-                  focusNode: _newFocus,
-                  hint: l10n.someoneNew,
-                  error: _taken == _someoneNew ? l10n.duplicateName : null,
-                  onChanged: () {
-                    if (_taken == _someoneNew) setState(() => _taken = null);
-                  },
-                  onDone: _submitNew,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _NameField(
+                    key: const ValueKey('new-person'),
+                    controller: _newName,
+                    focusNode: _newFocus,
+                    hint: l10n.someoneNew,
+                    error: _taken == _someoneNew ? l10n.duplicateName : null,
+                    onChanged: () {
+                      if (_taken == _someoneNew) setState(() => _taken = null);
+                    },
+                    onDone: _submitNew,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: _addTyped,
-                child: Text(l10n.addPersonButton),
-              ),
-            ],
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _addTyped,
+                  child: Text(l10n.addPersonButton),
+                ),
+              ],
+            ),
           ),
-        ),
-        if (suggestions.isNotEmpty) ...[
+        if (!_c.isFull && suggestions.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -444,6 +457,9 @@ class _NameField extends StatelessWidget {
           enabledBorder: line(colors.outline),
           focusedBorder: line(colors.primary),
         ),
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(BillSplitController.maxNameLength),
+        ],
         textInputAction: TextInputAction.done,
         textCapitalization: TextCapitalization.words,
         // The iOS autocorrect buffer can re-send the previous name right
@@ -490,6 +506,9 @@ class _SavedNameDialogState extends State<_SavedNameDialog> {
       title: Text(l10n.editSavedName),
       content: TextField(
         controller: _field,
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(BillSplitController.maxNameLength),
+        ],
         autofocus: true,
         autocorrect: false,
         textCapitalization: TextCapitalization.words,

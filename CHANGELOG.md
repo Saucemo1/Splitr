@@ -12,6 +12,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ### Changed
 - Splitting starts on the items, with nobody to set up first. Every item has a circle for each person and a +: + adds someone new who had it, and tapping a circle ticks them on or off. An item nobody is ticked on is shared by everyone. The "Who's splitting?" card is gone.
 - Names are optional. The round person button opens "Who's here?" to name, add or remove people, with names from earlier bills one tap away. Unnamed people are a colour on the items and "Person 2" in everyone's share and the shared message.
+- A name takes up to 30 letters and a bill up to 20 people. A longer saved name is cut when it's added.
 - Circles show two letters of a name: "Ma" for Maya, "MA" for Maya Ali, and never the same pair twice.
 - With six or more people an item shows only who had it, and opens to show everyone.
 - "Shared" and units nobody has yet are under the item's price.

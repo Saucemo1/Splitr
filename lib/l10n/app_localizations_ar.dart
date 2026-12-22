@@ -492,4 +492,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get noPeopleYet =>
       'اضغط + على أي صنف، أو زر الأشخاص للتقسيم بالتساوي.';
+
+  @override
+  String groupFull(int count) {
+    return 'الحد الأقصى $count شخصًا.';
+  }
 }

@@ -352,5 +352,13 @@
       }
     }
   },
-  "noPeopleYet": "Tap + on an item, or the person button to split it evenly."
+  "noPeopleYet": "Tap + on an item, or the person button to split it evenly.",
+  "groupFull": "That's the limit: {count} people.",
+  "@groupFull": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

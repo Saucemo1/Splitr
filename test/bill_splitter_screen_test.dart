@@ -452,6 +452,50 @@ void main() {
       expect(find.bySemanticsLabel('Add Samir'), findsNothing);
     });
 
+    testWidgets('stops typing at 30 letters and adding at 20 people', (
+      tester,
+    ) async {
+      final long = 'Alexandria Konstantinopoulou-Smith';
+      final controller = await pumpScannedScreen(
+        tester,
+        recentNames: MemoryRecentNames([long]),
+      );
+      for (var i = 0; i < 18; i++) {
+        controller.addNumbered((n) => 'Person $n');
+      }
+      await openPeople(tester);
+      // A long saved name is cut when added, then no longer offered.
+      final chip = find.bySemanticsLabel('Add $long');
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(controller.people.last.name, 'Alexandria Konstantinopoulou-S');
+      expect(chip, findsNothing);
+
+      await tester.ensureVisible(newName);
+      await tester.enterText(newName, 'Bartholomew Featherstonehaugh-Jones');
+      expect(
+        tester.widget<TextField>(newName).controller!.text,
+        'Bartholomew Featherstonehaugh-',
+      );
+      await tester.ensureVisible(find.text('Add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(controller.people, hasLength(20));
+      expect(newName, findsNothing);
+      expect(find.text("That's the limit: 20 people."), findsOneWidget);
+
+      await tester.tapAt(const Offset(20, 5));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Burger'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('item-people')), findsOneWidget);
+      expect(plus('burger'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the summary has no naming: a tap opens the share', (
       tester,
     ) async {

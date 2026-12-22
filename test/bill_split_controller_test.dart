@@ -546,6 +546,34 @@ void main() {
       expect(c.isPlaceholder(idOf(c, 'P2')), isTrue);
     });
 
+    test('names are cut to 30 letters, counted as people see them', () async {
+      final c = await scannedController();
+      c.addPerson('Alexandria Konstantinopoulou-Smith');
+      expect(c.people.single.name, 'Alexandria Konstantinopoulou-S');
+      // Cut to the same 30 letters, it's a name already taken.
+      expect(c.addPerson('Alexandria Konstantinopoulou-Sayed'), isFalse);
+      expect(c.addPersonError, isNotNull);
+      final family = '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}' * 31;
+      c.renamePerson(c.people.single.id, family);
+      expect(
+        c.people.single.name,
+        family.substring(0, family.length ~/ 31 * 30),
+      );
+    });
+
+    test('a bill takes 20 people, however they are added', () async {
+      final c = await scannedController();
+      for (var i = 0; i < 25; i++) {
+        c.addPersonTo('burger', p);
+      }
+      expect(c.people, hasLength(20));
+      expect(c.isFull, isTrue);
+      expect(c.addPerson('Sara'), isFalse);
+      expect(c.addNumbered(p), isFalse);
+      c.removePerson(c.people.first.id);
+      expect(c.addPerson('Sara'), isTrue);
+    });
+
     test('taking a name away gives back a number', () async {
       final c = await scannedController();
       c

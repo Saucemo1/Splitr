@@ -892,6 +892,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap + on an item, or the person button to split it evenly.'**
   String get noPeopleYet;
+
+  /// No description provided for @groupFull.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s the limit: {count} people.'**
+  String groupFull(int count);
 }
 
 class _AppLocalizationsDelegate
