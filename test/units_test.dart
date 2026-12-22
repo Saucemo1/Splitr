@@ -418,6 +418,43 @@ void main() {
       expect(find.text('Assign Units'), findsOneWidget);
     });
 
+    for (final (from, to) in [(1, 4), (5, 2), (5, 12)]) {
+      testWidgets('a person ticked first, then $from became $to: holding '
+          'them opens their units', (tester) async {
+        final c = bill(['Ann', 'Ben'], quantity: from);
+        await pump(tester, c);
+        // Frame by frame, as on a phone.
+        Future<void> settle() =>
+            tester.pumpAndSettle(const Duration(microseconds: 8333));
+        await tester.tap(find.byKey(ValueKey('w_${idOf(c, 'Ann')}')));
+        await settle();
+        expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
+        await tester.drag(find.text('Water'), const Offset(-300, 0));
+        await settle();
+        await tester.tap(find.text('Edit'));
+        await settle();
+        await type(tester, 1, '$to');
+        await tester.tap(find.text('Save Changes'));
+        await settle();
+        expect(c.itemById('w')!.quantity, to);
+        expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
+
+        await tester.longPress(find.byKey(ValueKey('w_${idOf(c, 'Ann')}')));
+        await settle();
+        expect(find.text('Assign Units'), findsOneWidget);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byIcon(Icons.close),
+          ),
+        );
+        await settle();
+        await tester.tap(find.byKey(const ValueKey('add_w')));
+        await settle();
+        expect(c.people, hasLength(3));
+      });
+    }
+
     testWidgets('a name fix keeps an uneven total to the cent', (tester) async {
       final c = bill(['Ann'], quantity: 3)
         ..editItem(

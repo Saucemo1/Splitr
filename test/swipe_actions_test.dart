@@ -117,6 +117,61 @@ void main() {
     expect(made, 1);
   });
 
+  for (final (how, slide) in [
+    ('Edit', -300.0),
+    ('a tap on the card', -300.0),
+    ('a slide that was too short', -40.0),
+  ]) {
+    testWidgets('after closing by $how, the card takes taps and holds', (
+      tester,
+    ) async {
+      final got = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SwipeActions(
+              editLabel: 'Edit',
+              deleteLabel: 'Delete',
+              onEdit: () {},
+              onDelete: () {},
+              child: Card(
+                child: GestureDetector(
+                  onTap: () => got.add('tap'),
+                  onLongPress: () => got.add('hold'),
+                  child: const SizedBox(
+                    height: 80,
+                    width: double.infinity,
+                    child: Text('Fries'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // Frame by frame, as on a phone: the spring's last frames matter.
+      Future<void> settle() =>
+          tester.pumpAndSettle(const Duration(microseconds: 8333));
+      final fries = find.text('Fries');
+      await tester.drag(fries, Offset(slide, 0));
+      await settle();
+      if (how == 'Edit') await tester.tap(find.text('Edit'));
+      if (how == 'a tap on the card') await tester.tapAt(const Offset(300, 40));
+      // Already while it slides shut, not only once it's at rest.
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.tapAt(const Offset(300, 40));
+      await tester.pump();
+      expect(got, ['tap']);
+      await settle();
+      await tester.tapAt(const Offset(300, 40));
+      await settle();
+      await tester.longPressAt(const Offset(300, 40));
+      await settle();
+      expect(got, ['tap', 'tap', 'hold']);
+    });
+  }
+
   testWidgets('a short slide springs back closed', (tester) async {
     await pump(tester);
     await tester.drag(find.text('Fries'), const Offset(-30, 0));
