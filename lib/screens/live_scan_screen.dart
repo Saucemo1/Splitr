@@ -10,38 +10,22 @@ import '../services/live_receipt_scanner.dart';
 import '../services/on_device_scanner.dart';
 import '../services/receipt_text_parser.dart';
 
-/// What the viewfinder ended with: the bill read live, a photo to scan,
-/// the camera being off limits, nothing to use, or nothing at all (closed).
+/// What the viewfinder ended with: the bill read live, the camera being
+/// off limits, or nothing at all (closed).
 class LiveScanResult {
   const LiveScanResult.bill(ParsedBill this.bill, {this.photo})
-    : cameraUnavailable = false,
-      captureFailed = false;
-  const LiveScanResult.photo(Uint8List this.photo)
-    : bill = null,
-      cameraUnavailable = false,
-      captureFailed = false;
+    : cameraUnavailable = false;
   const LiveScanResult.cameraUnavailable()
     : bill = null,
       photo = null,
-      cameraUnavailable = true,
-      captureFailed = false;
-  const LiveScanResult.captureFailed()
-    : bill = null,
-      photo = null,
-      cameraUnavailable = false,
-      captureFailed = true;
+      cameraUnavailable = true;
 
   /// The bill read from the camera's live text.
   final ParsedBill? bill;
 
-  /// With [bill], a picture of the receipt to keep with it, when the camera
-  /// took one. Alone, a photo for the usual scan, when the live text wasn't
-  /// enough.
+  /// A picture of the receipt to keep with [bill], when the camera took one.
   final Uint8List? photo;
   final bool cameraUnavailable;
-
-  /// Neither a reading nor a photo could be had.
-  final bool captureFailed;
 }
 
 /// What the viewfinder tells the user, if anything.
@@ -55,11 +39,13 @@ enum LiveScanHint { aim, fitWholeReceipt, holdSteady }
 /// phone still. That reading, checked by the receipt's own sums, becomes
 /// the bill: no photo is needed.
 ///
-/// While the sums don't match it keeps reading, and after a few seconds
-/// asks to fit the whole receipt in the frame. Only as a last resort, still
-/// with no match after [lastResortAfter], does it try a photo for the usual
-/// scan, and failing that it uses its best reading (the list's own check
-/// then shows the difference).
+/// While the sums don't match it keeps reading, however long that takes:
+/// it never gives up on its own, and never settles for a reading that
+/// doesn't add up. After a few seconds it asks to fit the whole receipt in
+/// the frame. The close button is the way out.
+///
+/// Once it matches, a light sweeps down the view while it takes the
+/// receipt's picture to keep with the bill.
 ///
 /// It says nothing unless something keeps it from finishing: then it asks
 /// to aim at the total, to fit the whole receipt, or, when the gyroscope
@@ -75,14 +61,6 @@ class LiveScanScreen extends StatefulWidget {
 
   /// Supplied by tests.
   final DateTime Function()? clock;
-
-  /// With no match by then, and the phone still for [lastResortStill], it
-  /// takes what it can get.
-  static const lastResortAfter = Duration(seconds: 8);
-  static const lastResortStill = Duration(seconds: 2);
-
-  /// How long to wait for the camera to take a photo.
-  static const captureTimeout = Duration(seconds: 4);
 
   /// How long a match waits for its picture before closing without one.
   static const matchPhotoTimeout = Duration(milliseconds: 1500);
@@ -119,7 +97,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
   /// The last 2 seconds of gyroscope readings.
   final _conditions = <(DateTime, ScanConditions)>[];
   DateTime? _stillSince;
-  bool _tryingPhoto = false;
+
+  /// Set once everything matches, while the receipt's picture is taken.
+  bool _finishing = false;
 
   /// Set once the screen starts closing, so it stops acting.
   bool _closing = false;
@@ -200,29 +180,20 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       _shown = shown;
       setState(() {});
     }
-    if (_tryingPhoto) return;
+    if (_finishing) return;
 
-    // Everything matches: the checked reading is the bill.
+    // Everything matches: the checked reading is the bill. Until then it
+    // keeps reading.
     final match = _tracker.lastMatch?.bill;
     if ((reading?.matches ?? false) && _still && match != null) {
       _finish(match);
-      return;
-    }
-
-    // The last resort: no match for a while, the phone held still.
-    final held =
-        _tracker.textSteadyFor >= LiveScanScreen.lastResortStill &&
-        _gyroStillFor >= LiveScanScreen.lastResortStill;
-    if (_now().difference(_openedAt) >= LiveScanScreen.lastResortAfter &&
-        held) {
-      _lastResort();
     }
   }
 
   /// Closes with the matched bill and, if the camera takes one in time, a
   /// picture of the receipt to show with it. The bill never waits on it.
   Future<void> _finish(ParsedBill match) async {
-    _tryingPhoto = true;
+    setState(() => _finishing = true);
     Uint8List? photo;
     try {
       photo = await widget.scanner.capture().timeout(
@@ -239,33 +210,6 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     }
     if (!mounted || _closing) return;
     _close(LiveScanResult.bill(match, photo: photo));
-  }
-
-  /// Tries a photo for the usual scan; failing that, the best reading.
-  Future<void> _lastResort() async {
-    _tryingPhoto = true;
-    Uint8List? photo;
-    try {
-      photo = await widget.scanner.capture().timeout(
-        LiveScanScreen.captureTimeout,
-      );
-    } on PlatformException catch (error) {
-      debugPrint('Live scan: photo failed: ${error.code} ${error.message}');
-    } on TimeoutException {
-      debugPrint('Live scan: photo timed out');
-    } catch (error) {
-      // Anything else still closes the screen, rather than leave it
-      // waiting on a camera that has stopped.
-      debugPrint('Live scan: photo failed: $error');
-    }
-    if (!mounted || _closing) return; // Closed while it was tried.
-    if (photo != null) return _close(LiveScanResult.photo(photo));
-    final best = (_tracker.lastWithTotal ?? _tracker.lastWithItems)?.bill;
-    _close(
-      best != null && best.items.isNotEmpty
-          ? LiveScanResult.bill(best)
-          : const LiveScanResult.captureFailed(),
-    );
   }
 
   /// What to tell the user: nothing while things are going well.
@@ -299,6 +243,8 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
         fit: StackFit.expand,
         children: [
           widget.scanner.preview(),
+          if (_finishing)
+            const Positioned.fill(child: IgnorePointer(child: _ReadingSweep())),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -326,7 +272,13 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
                   const Spacer(),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
-                    child: hint == null
+                    child: _finishing
+                        ? _Banner(
+                            key: const ValueKey('reading'),
+                            icon: Icons.document_scanner_outlined,
+                            text: l10n.readingReceipt,
+                          )
+                        : hint == null
                         ? const SizedBox.shrink()
                         : _HintBanner(key: ValueKey(hint), hint: hint),
                   ),
@@ -359,6 +311,19 @@ class _HintBanner extends StatelessWidget {
         l10n.liveScanHoldSteady,
       ),
     };
+    return _Banner(icon: icon, text: text);
+  }
+}
+
+/// A line of white text on a dark pill, over the camera.
+class _Banner extends StatelessWidget {
+  const _Banner({super.key, required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -444,6 +409,78 @@ class LiveTotalCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// While the receipt's picture is taken: the view dims a little and a soft
+/// band of light sweeps down it, so it is clear the phone is working. With
+/// reduced motion, only the dimming.
+class _ReadingSweep extends StatefulWidget {
+  const _ReadingSweep();
+
+  @override
+  State<_ReadingSweep> createState() => _ReadingSweepState();
+}
+
+class _ReadingSweepState extends State<_ReadingSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sweep.stop();
+    } else if (!_sweep.isAnimating) {
+      _sweep.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final light = Theme.of(context).colorScheme.primaryContainer;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Color(0x59000000)),
+        if (!still)
+          AnimatedBuilder(
+            animation: _sweep,
+            builder: (context, _) {
+              final t = Curves.easeInOut.transform(_sweep.value) * 1.3 - 0.15;
+              return DecoratedBox(
+                key: const ValueKey('reading-sweep'),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      light.withValues(alpha: 0),
+                      light.withValues(alpha: 0.45),
+                      light.withValues(alpha: 0),
+                    ],
+                    stops: [
+                      (t - 0.12).clamp(0.0, 1.0),
+                      t.clamp(0.0, 1.0),
+                      (t + 0.12).clamp(0.0, 1.0),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 }

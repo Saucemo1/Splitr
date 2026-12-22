@@ -641,12 +641,6 @@ abstract class AppLocalizations {
   /// **'Hold the phone steady'**
   String get liveScanHoldSteady;
 
-  /// No description provided for @errorCaptureFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t take the photo. Please try again.'**
-  String get errorCaptureFailed;
-
   /// No description provided for @liveScanFitWhole.
   ///
   /// In en, this message translates to:

@@ -10,6 +10,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- The receipt camera keeps reading until everything adds up, however long that takes, instead of giving up after about 10 seconds and using a photo or a partial reading. Once it matches, a soft light sweeps down the view and "Reading the receipt…" shows while it takes the receipt's picture.
 - Sliding an item toward the start of the line now shows Edit and Delete side by side at its end, like Mail. They pull out of the card like a liquid drop, split apart and settle as two card-style buttons, Edit in orange and Delete in red. The slide stops once both show, and nothing happens until one is tapped; a long swipe no longer deletes. In Arabic the slide goes the other way and Delete stays the outer button.
 - Item cards sit closer together, and the "Items" title above them is gone.
 - "Shared" on an item is only a label now: tapping it no longer opens the item (with someone picked it still claims the item, like the rest of the card).
