@@ -171,22 +171,36 @@ class BillSplitController extends ChangeNotifier {
   BillItem? originalScannedItem(String itemId) =>
       _originalScannedItems.where((i) => i.id == itemId).firstOrNull;
 
+  /// The bill's totals as the items now stand. While nobody has changed a
+  /// price, a receipt whose rounded item prices miss its own subtotal by a
+  /// few cents keeps its printed subtotal and total: that is what gets
+  /// paid, and the shares are scaled to it.
   EffectiveTotals get effectiveTotals {
     final bill = _parsedBill!;
-    final itemsTotal = effectiveItems.fold<double>(
-      0.0,
-      (sum, item) => sum + item.totalPrice,
-    );
     double sum(List<Charge> charges) =>
         charges.fold<double>(0.0, (s, c) => s + c.amount);
+    double sumItems(List<BillItem> items) =>
+        items.fold<double>(0.0, (s, item) => s + item.totalPrice);
+    final extras =
+        sum(bill.taxes) +
+        sum(bill.serviceCharges) +
+        sum(bill.otherCharges) -
+        sum(bill.discounts);
+
+    var itemsTotal = sumItems(effectiveItems);
+    final subtotal = bill.subtotal;
+    final printed = bill.grandTotal;
+    if (subtotal != null &&
+        printed != null &&
+        effectiveItems.isNotEmpty &&
+        (itemsTotal - sumItems(bill.items)).abs() < 0.005 &&
+        (itemsTotal - subtotal).abs() <= 0.02 * bill.items.length + 0.005 &&
+        (subtotal + extras - printed).abs() < 0.005) {
+      itemsTotal = subtotal;
+    }
     return EffectiveTotals(
       subtotal: itemsTotal,
-      grandTotal:
-          itemsTotal +
-          sum(bill.taxes) +
-          sum(bill.serviceCharges) +
-          sum(bill.otherCharges) -
-          sum(bill.discounts),
+      grandTotal: itemsTotal + extras,
       itemsTotal: itemsTotal,
     );
   }
