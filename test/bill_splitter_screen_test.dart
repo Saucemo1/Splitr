@@ -468,14 +468,14 @@ void main() {
 
     await tapVisible(tester, shared);
     await tester.pumpAndSettle();
-    expect(find.text('Who had it'), findsNothing);
+    expect(find.byKey(const ValueKey('item-people')), findsNothing);
 
     // With someone picked it claims the item, like the rest of the card.
     await tester.tap(find.bySemanticsLabel(RegExp('^Alice')).first);
     await tester.pump();
     await tapVisible(tester, shared);
     await tester.pumpAndSettle();
-    expect(find.text('Who had it'), findsNothing);
+    expect(find.byKey(const ValueKey('item-people')), findsNothing);
     expect(controller.claimersOf('burger').map((p) => p.name), ['Alice']);
   });
 
@@ -493,22 +493,24 @@ void main() {
 
     // Three faces, then how many more.
     expect(find.text('+2'), findsOneWidget);
-    expect(find.text('Who had it'), findsNothing);
+    expect(find.byKey(const ValueKey('item-people')), findsNothing);
 
     await tapVisible(tester, find.text('Burger'));
     await tester.pumpAndSettle();
-    expect(find.text('Who had it'), findsOneWidget);
-    expect(find.text('Alice, Bob, Cara, Dan, Eve'), findsOneWidget);
+    expect(find.byKey(const ValueKey('item-people')), findsOneWidget);
+    // No "Who had it" heading or list of names: the chips show who.
+    expect(find.text('Who had it'), findsNothing);
+    expect(find.text('Alice, Bob, Cara, Dan, Eve'), findsNothing);
 
     // The faces open it too, even while someone is picked.
     await tapVisible(tester, find.text('Burger'));
     await tester.pumpAndSettle();
-    expect(find.text('Who had it'), findsNothing);
+    expect(find.byKey(const ValueKey('item-people')), findsNothing);
     controller.toggleSelected(idOf(controller, 'Finn'));
     await tester.pump();
     await tapVisible(tester, find.text('+2'));
     await tester.pumpAndSettle();
-    expect(find.text('Who had it'), findsOneWidget);
+    expect(find.byKey(const ValueKey('item-people')), findsOneWidget);
     expect(controller.claimersOf('burger'), hasLength(5));
   });
 
