@@ -335,12 +335,6 @@ abstract class AppLocalizations {
   /// **'Items are {difference} less than the receipt ({subtotal}). An item may be missing.'**
   String itemsLessThanReceipt(String difference, String subtotal);
 
-  /// No description provided for @itemsMoreThanReceipt.
-  ///
-  /// In en, this message translates to:
-  /// **'Items are {difference} more than the receipt ({subtotal}). Check for a misread price.'**
-  String itemsMoreThanReceipt(String difference, String subtotal);
-
   /// No description provided for @notAssignedYet.
   ///
   /// In en, this message translates to:
@@ -796,12 +790,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared'**
   String get shared;
-
-  /// No description provided for @whoHadIt.
-  ///
-  /// In en, this message translates to:
-  /// **'Who had it'**
-  String get whoHadIt;
 
   /// No description provided for @itemNames.
   ///
