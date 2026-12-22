@@ -95,12 +95,6 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
-  /// Language toggle in the top bar; shows the language it switches to.
-  ///
-  /// In en, this message translates to:
-  /// **'العربية'**
-  String get switchLanguage;
-
   /// No description provided for @switchLanguageLabel.
   ///
   /// In en, this message translates to:
@@ -128,13 +122,13 @@ abstract class AppLocalizations {
   /// No description provided for @cameraPermissionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Camera Permission Required'**
+  /// **'Splitr needs the camera'**
   String get cameraPermissionTitle;
 
   /// No description provided for @cameraPermissionBody.
   ///
   /// In en, this message translates to:
-  /// **'To take photos of bills, please allow camera access in Settings.'**
+  /// **'Turn it on in Settings to scan receipts.'**
   String get cameraPermissionBody;
 
   /// No description provided for @cancel.
@@ -158,7 +152,7 @@ abstract class AppLocalizations {
   /// No description provided for @newBillBody.
   ///
   /// In en, this message translates to:
-  /// **'This clears the receipt, the people and everything assigned.'**
+  /// **'Everything on this bill will be cleared.'**
   String get newBillBody;
 
   /// No description provided for @keepBill.
@@ -473,35 +467,41 @@ abstract class AppLocalizations {
   /// **'Save Changes'**
   String get saveChanges;
 
-  /// No description provided for @assignUnits.
+  /// No description provided for @howManyHad.
   ///
   /// In en, this message translates to:
-  /// **'Assign Units'**
-  String get assignUnits;
+  /// **'How many did {name} have?'**
+  String howManyHad(String name);
+
+  /// No description provided for @unitsOnBill.
+  ///
+  /// In en, this message translates to:
+  /// **'{item} · {count} on the bill'**
+  String unitsOnBill(String item, int count);
+
+  /// No description provided for @unitsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} left'**
+  String unitsLeft(int count);
+
+  /// No description provided for @noUnitsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'None left'**
+  String get noUnitsLeft;
+
+  /// No description provided for @notNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
 
   /// No description provided for @unassignedUnits.
   ///
   /// In en, this message translates to:
   /// **'Unassigned: {remaining} / {total}'**
   String unassignedUnits(int remaining, int total);
-
-  /// No description provided for @remainingUnits.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, other{Remaining to assign: {count} units}}'**
-  String remainingUnits(int count);
-
-  /// No description provided for @allUnitsAssigned.
-  ///
-  /// In en, this message translates to:
-  /// **'All units assigned!'**
-  String get allUnitsAssigned;
-
-  /// No description provided for @assign.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign'**
-  String get assign;
 
   /// No description provided for @shareHeader.
   ///
@@ -671,6 +671,24 @@ abstract class AppLocalizations {
   /// **'Privacy policy'**
   String get privacyPolicy;
 
+  /// Stamped on the home screen beside updateAvailable. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW'**
+  String get newStamp;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is available'**
+  String get updateAvailable;
+
+  /// Opens the app's page in the App Store.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateAction;
+
   /// No description provided for @fromPhotos.
   ///
   /// In en, this message translates to:
@@ -788,7 +806,7 @@ abstract class AppLocalizations {
   /// No description provided for @editSavedName.
   ///
   /// In en, this message translates to:
-  /// **'Saved name'**
+  /// **'Edit name'**
   String get editSavedName;
 
   /// No description provided for @forgetSavedName.

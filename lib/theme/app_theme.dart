@@ -16,7 +16,10 @@ class AppTheme {
   static const Color _surfaceVariant = Color(0xFFF7F7FB);
   static const Color _onSurfaceVariant = Color(0xFF4A5568);
   static const Color _outline = Color(0xFFE5E1FA);
-  static const Color _error = Color(0xFFE53935);
+  static const Color _error = Color(0xFFC62828);
+
+  /// The purple of words that are buttons: dark enough to read on lavender.
+  static const textPurple = Color(0xFF5B4BEA);
   static const Color _onError = Color(0xFFFFFFFF);
 
   /// Pressing shows no ripple, as on iOS. Cards and rows darken a little
@@ -26,6 +29,13 @@ class AppTheme {
     (states) => states.contains(WidgetState.pressed)
         ? Colors.black.withValues(alpha: 0.16)
         : Colors.transparent,
+  );
+  static final _wordButton = _fade.copyWith(
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? _onSurface.withValues(alpha: 0.38)
+          : textPurple,
+    ),
   );
   static const _fade = ButtonStyle(
     overlayColor: WidgetStatePropertyAll(Colors.transparent),
@@ -38,7 +48,7 @@ class AppTheme {
       splashFactory: NoSplash.splashFactory,
       highlightColor: _cardPressed,
       hoverColor: Colors.transparent,
-      textButtonTheme: const TextButtonThemeData(style: _fade),
+      textButtonTheme: TextButtonThemeData(style: _wordButton),
       iconButtonTheme: const IconButtonThemeData(style: _fade),
       colorScheme: const ColorScheme.light(
         primary: _primary,

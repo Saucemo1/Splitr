@@ -7,6 +7,7 @@ import '../../models/bill_models.dart';
 import '../../services/recent_names.dart';
 import '../../services/split_share_text.dart';
 import '../../theme/fruits.dart';
+import '../../ui/slip_dialog.dart';
 import 'person_face.dart';
 import 'undo_snack_bar.dart';
 
@@ -176,8 +177,8 @@ class _PeopleSheetState extends State<_PeopleSheet> {
   /// Holding a saved name: edit it, or stop suggesting it.
   Future<void> _editSaved(String name) async {
     HapticFeedback.selectionClick();
-    final to = await showDialog<String>(
-      context: context,
+    final to = await showSlip<String>(
+      context,
       builder: (_) => _SavedNameDialog(name: name),
     );
     if (to == null || !mounted) return;
@@ -505,9 +506,20 @@ class _SavedNameDialogState extends State<_SavedNameDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(l10n.editSavedName),
-      content: TextField(
+    final line = UnderlineInputBorder(
+      borderSide: BorderSide(
+        color: Theme.of(context).colorScheme.primary,
+        width: 2,
+      ),
+    );
+    return SlipDialog(
+      title: l10n.editSavedName,
+      action: l10n.done,
+      onAction: _done,
+      other: l10n.forgetSavedName,
+      onOther: () => Navigator.of(context).pop(''),
+      otherRemoves: true,
+      child: TextField(
         controller: _field,
         inputFormatters: [
           LengthLimitingTextInputFormatter(BillSplitController.maxNameLength),
@@ -515,18 +527,15 @@ class _SavedNameDialogState extends State<_SavedNameDialog> {
         autofocus: true,
         autocorrect: false,
         textCapitalization: TextCapitalization.words,
+        style: const TextStyle(fontSize: 18),
+        decoration: InputDecoration(
+          filled: false,
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          enabledBorder: line,
+          focusedBorder: line,
+        ),
         onSubmitted: (_) => _done(),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(''),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
-          child: Text(l10n.forgetSavedName),
-        ),
-        TextButton(onPressed: _done, child: Text(l10n.done)),
-      ],
     );
   }
 }

@@ -204,7 +204,7 @@ void main() {
       );
       expect(find.text('Scan again'), findsNothing);
       expect(find.text('From photos'), findsNothing);
-      expect(find.text('Home'), findsOneWidget);
+      expect(find.byTooltip('Home'), findsOneWidget);
       expect(find.text('Scan receipt'), findsNothing);
     });
 
@@ -352,8 +352,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(alice);
     await tester.pumpAndSettle();
-    expect(find.text('Assign Units'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close));
+    expect(find.textContaining('How many did'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     controller.setUnits('beer', idOf(controller, 'Alice'), 1);
@@ -372,7 +372,7 @@ void main() {
     await tapVisible(tester, plus('beer'));
     await tester.pumpAndSettle();
     expect(controller.people, hasLength(4));
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(controller.people, hasLength(3));
   });
@@ -832,12 +832,12 @@ void main() {
   ) async {
     final controller = await pumpScannedScreen(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.byTooltip('Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep this bill'));
     await tester.pumpAndSettle();
     expect(controller.parsedBill, isNotNull);
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.byTooltip('Home'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start over'));
     await tester.pumpAndSettle();
@@ -847,7 +847,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Type it in'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.byTooltip('Home'));
     await tester.pumpAndSettle();
     expect(find.text('Scan receipt'), findsOneWidget);
     expect(find.byType(ItemEditor), findsNothing);

@@ -675,5 +675,40 @@ void main() {
     // Straight to the items, with nobody to set up first.
     expect(find.text('Tap + to add who had it'), findsOneWidget);
     expect(controller.people, isEmpty);
+
+    // From the bill, the camera asks first.
+    controller.addPerson('Sam');
+    final first = controller.parsedBill;
+    Future<void> openCamera(String answer) async {
+      await tester.tap(find.byTooltip('Scan receipt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(answer));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpAndSettle();
+    await openCamera('Keep this bill');
+    expect(find.byType(LiveScanScreen), findsNothing);
+
+    // Closing the camera leaves the bill as it was.
+    await openCamera('Start over');
+    expect(find.byType(LiveScanScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(controller.parsedBill, same(first));
+    expect(controller.people.single.name, 'Sam');
+
+    // A new receipt replaces the bill and its people.
+    await openCamera('Start over');
+    for (var i = 0; i < 12; i++) {
+      if (i < 2) scanner.controller.add(LiveScanEvent.lines(whole));
+      await tester.pump(Duration(milliseconds: i == 0 ? 250 : 100));
+    }
+    expect(find.byType(LiveScanScreen), findsNothing);
+    expect(controller.parsedBill, isNot(same(first)));
+    expect(controller.parsedBill?.items, hasLength(2));
+    expect(controller.people, isEmpty);
   });
 }

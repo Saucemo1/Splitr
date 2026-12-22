@@ -8,7 +8,7 @@ import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
 import 'package:split_the_check/ui/press_fade.dart';
 import 'package:split_the_check/widgets/item_editor.dart';
-import 'package:split_the_check/widgets/unit_selector_sheet.dart';
+import 'package:split_the_check/widgets/unit_selector.dart';
 
 String _name(String words) => (words * 30).substring(0, 300);
 
@@ -85,12 +85,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.longPress(face);
       await tester.pumpAndSettle();
-      expect(find.byType(UnitSelectorSheet), findsOneWidget);
+      expect(find.byType(UnitSelector), findsOneWidget);
       expect(tester.takeException(), isNull);
-      // With large text the sheet fills the screen, so use its ✕.
-      await tester.tap(find.byIcon(Icons.close));
+      // With large text the slip scrolls down to Cancel.
+      final cancel = find.descendant(
+        of: find.byType(UnitSelector),
+        matching: find.byType(TextButton),
+      );
+      await tester.ensureVisible(cancel);
       await tester.pumpAndSettle();
-      expect(find.byType(UnitSelectorSheet), findsNothing);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(find.byType(UnitSelector), findsNothing);
 
       // The ticket, opened.
       final ticket = find.byKey(ValueKey('ticket_${c.people.first.id}'));

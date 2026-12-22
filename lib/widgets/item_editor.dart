@@ -440,9 +440,6 @@ class ItemEditorState extends State<ItemEditor> {
                 children: [
                   TextButton(
                     onPressed: widget.onCancel,
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.onSurfaceVariant,
-                    ),
                     child: Text(l10n.cancel),
                   ),
                   TextButton(onPressed: _save, child: Text(l10n.done)),
@@ -588,8 +585,6 @@ class _BigItemCheck extends StatelessWidget {
               child: FilledButton(
                 onPressed: onConfirm,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

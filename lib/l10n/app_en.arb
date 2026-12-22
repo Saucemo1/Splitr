@@ -1,19 +1,15 @@
 {
   "@@locale": "en",
-  "switchLanguage": "العربية",
-  "@switchLanguage": {
-    "description": "Language toggle in the top bar; shows the language it switches to."
-  },
   "switchLanguageLabel": "Switch to Arabic",
   "appErrorMessage": "Something went wrong.\nPlease restart the app.",
   "restart": "Restart",
   "couldNotOpenImage": "Could not open that image. Please try another one.",
-  "cameraPermissionTitle": "Camera Permission Required",
-  "cameraPermissionBody": "To take photos of bills, please allow camera access in Settings.",
+  "cameraPermissionTitle": "Splitr needs the camera",
+  "cameraPermissionBody": "Turn it on in Settings to scan receipts.",
   "cancel": "Cancel",
   "openSettings": "Open Settings",
   "newBillTitle": "Start a new bill?",
-  "newBillBody": "This clears the receipt, the people and everything assigned.",
+  "newBillBody": "Everything on this bill will be cleared.",
   "keepBill": "Keep this bill",
   "startOver": "Start over",
   "startNewBill": "Start a new bill",
@@ -152,7 +148,35 @@
     }
   },
   "saveChanges": "Save Changes",
-  "assignUnits": "Assign Units",
+  "howManyHad": "How many did {name} have?",
+  "@howManyHad": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unitsOnBill": "{item} · {count} on the bill",
+  "@unitsOnBill": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unitsLeft": "{count} left",
+  "@unitsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noUnitsLeft": "None left",
+  "notNow": "Not now",
   "unassignedUnits": "Unassigned: {remaining} / {total}",
   "@unassignedUnits": {
     "placeholders": {
@@ -164,16 +188,6 @@
       }
     }
   },
-  "remainingUnits": "{count, plural, other{Remaining to assign: {count} units}}",
-  "@remainingUnits": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "allUnitsAssigned": "All units assigned!",
-  "assign": "Assign",
   "shareHeader": "💰 Bill Split Details for {name}",
   "@shareHeader": {
     "placeholders": {
@@ -254,6 +268,15 @@
   "scanReceipt": "Scan receipt",
   "homeHint": "Scan the receipt. Split it in seconds.",
   "privacyPolicy": "Privacy policy",
+  "newStamp": "NEW",
+  "@newStamp": {
+    "description": "Stamped on the home screen beside updateAvailable. One short word."
+  },
+  "updateAvailable": "A new version is available",
+  "updateAction": "Update",
+  "@updateAction": {
+    "description": "Opens the app's page in the App Store."
+  },
   "fromPhotos": "From photos",
   "typeItIn": "Type it in",
   "readingTitle": "Reading receipt",
@@ -297,7 +320,7 @@
   "rename": "Rename",
   "remove": "Remove",
   "viewReceiptPhoto": "View receipt photo",
-  "editSavedName": "Saved name",
+  "editSavedName": "Edit name",
   "forgetSavedName": "Remove from suggestions",
   "addSavedName": "Add {name}",
   "@addSavedName": {

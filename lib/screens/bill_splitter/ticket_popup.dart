@@ -11,6 +11,7 @@ import '../../services/ticket_lines.dart';
 import '../../ui/app_store_code.dart';
 import '../../ui/end_amount.dart';
 import '../../ui/paper.dart';
+import '../../ui/slip_dialog.dart';
 import '../../ui/splitr_logo.dart';
 import '../../ui/widget_picture.dart';
 import 'person_face.dart';
@@ -122,7 +123,7 @@ Future<void> _show(
   required VoidCallback onSent,
 }) => showDialog<void>(
   context: context,
-  barrierColor: const Color(0xB3171233),
+  barrierColor: slipBarrier,
   builder: (_) => _TicketPopup(
     paper: paper,
     button: button,

@@ -7,6 +7,7 @@ import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/l10n/app_localizations.dart';
 import 'package:split_the_check/main.dart';
 import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/screens/bill_splitter/language_button.dart';
 import 'package:split_the_check/services/app_language.dart';
 import 'package:split_the_check/services/bill_processor.dart';
 import 'package:split_the_check/services/split_share_text.dart';
@@ -76,6 +77,37 @@ void main() {
       expect(l.isArabic, isTrue);
     });
 
+    test('English chosen by hand is back after the Arabic receipt', () {
+      final l = language(device: 'ar')
+        ..toggle()
+        ..receiptScanned(arabicBill());
+      expect(l.isArabic, isTrue);
+      l.receiptScanned(sampleBill());
+      expect(l.isArabic, isFalse);
+    });
+
+    test('a language chosen by hand is remembered', () async {
+      final dir = await Directory.systemTemp.createTemp('splitr_language');
+      addTearDown(() => dir.delete(recursive: true));
+      Future<AppLanguage> open() => loadAppLanguage(folder: () async => dir);
+      final file = File('${dir.path}/language.txt');
+
+      final first = await open();
+      expect(first.locale, AppLanguage.english); // The phone's.
+      first.receiptScanned(arabicBill());
+      expect(file.existsSync(), isFalse); // A receipt isn't a choice.
+      first.receiptScanned(sampleBill());
+      first.toggle();
+      for (var i = 0; i < 100 && !file.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect((await open()).isArabic, isTrue);
+
+      file.writeAsStringSync('??');
+      expect((await open()).locale, AppLanguage.english);
+    });
+
     test('a receipt is Arabic when most of its names are', () {
       expect(isArabicBill(arabicBill()), isTrue);
       expect(isArabicBill(sampleBill()), isFalse);
@@ -127,6 +159,60 @@ void main() {
     });
   });
 
+  testWidgets('switching on the bill keeps the bill and what is typed', (
+    tester,
+  ) async {
+    final originalErrorBuilder = ErrorWidget.builder;
+    addTearDown(() => ErrorWidget.builder = originalErrorBuilder);
+    tester.view
+      ..physicalSize = const Size(402, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = BillSplitController(scanner: (_) async => arabicBill());
+    await tester.pumpWidget(
+      BillSplitterApp(
+        controller: controller,
+        language: AppLanguage(deviceLanguage: () => 'ar'),
+      ),
+    );
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('splitr_switch');
+      final receipt = File('${dir.path}/r.jpg')..writeAsBytesSync(Uint8List(3));
+      await controller.scan(receipt);
+    });
+    controller.addPerson('سارة');
+    final items = controller.billItems;
+    await tester.pumpAndSettle();
+
+    // Halfway through a new item.
+    await tester.ensureVisible(find.text('إضافة صنف'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إضافة صنف'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'كشري');
+    await tester.ensureVisible(find.byType(LanguageButton));
+    await tester.pumpAndSettle();
+    final toggle = tester.getRect(find.byType(LanguageButton));
+    final home = tester.getCenter(find.byTooltip('الرئيسية')).dx;
+    expect(toggle.left, greaterThan(home));
+    await tester.tap(find.byType(LanguageButton));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Home'), findsOneWidget);
+    expect(find.text('كشري'), findsOneWidget);
+    expect(controller.billItems, items);
+    expect(controller.people.single.name, 'سارة');
+    expect(tester.getRect(find.byType(LanguageButton)).left, toggle.left);
+
+    // An item added to the Arabic receipt doesn't undo the choice.
+    controller.addItem(
+      BillItem(id: 'extra', description: 'قهوة', quantity: 1, totalPrice: 5),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Home'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('scanning an Arabic receipt turns the app Arabic and RTL', (
     tester,
   ) async {
@@ -141,7 +227,7 @@ void main() {
       ),
     );
     expect(find.text('Who had what?'), findsOneWidget);
-    final englishToggle = tester.getRect(find.text('العربية'));
+    final englishToggle = tester.getRect(find.byType(LanguageButton));
 
     // Real file work must run outside the test's fake clock.
     await tester.runAsync(() async {
@@ -172,13 +258,13 @@ void main() {
     // Home again: still Arabic, with the switch in the same place.
     controller.reset();
     await tester.pumpAndSettle();
-    final arabicToggle = tester.getRect(find.text('English'));
+    final arabicToggle = tester.getRect(find.byType(LanguageButton));
     expect(arabicToggle.center.dx, moreOrLessEquals(englishToggle.center.dx));
     expect(arabicToggle.center.dy, moreOrLessEquals(englishToggle.center.dy));
 
-    await tester.ensureVisible(find.text('English'));
+    await tester.ensureVisible(find.byType(LanguageButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('English'));
+    await tester.tap(find.byType(LanguageButton));
     await tester.pumpAndSettle();
     expect(
       Directionality.of(tester.element(find.text('Who had what?'))),

@@ -10,9 +10,6 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get switchLanguage => 'English';
-
-  @override
   String get switchLanguageLabel => 'التبديل إلى الإنجليزية';
 
   @override
@@ -26,11 +23,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر فتح هذه الصورة. يُرجى اختيار صورة أخرى.';
 
   @override
-  String get cameraPermissionTitle => 'يلزم الوصول إلى الكاميرا';
+  String get cameraPermissionTitle => 'يحتاج Splitr إلى الكاميرا';
 
   @override
-  String get cameraPermissionBody =>
-      'لتصوير الفواتير، اسمح للتطبيق باستخدام الكاميرا من الإعدادات.';
+  String get cameraPermissionBody => 'فعّلها من الإعدادات لمسح الفواتير.';
 
   @override
   String get cancel => 'إلغاء';
@@ -42,11 +38,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get newBillTitle => 'فاتورة جديدة؟';
 
   @override
-  String get newBillBody =>
-      'سيُحذف كل ما في الفاتورة الحالية: الأصناف والأشخاص وما تم تعيينه.';
+  String get newBillBody => 'سيُحذف كل ما في هذه الفاتورة.';
 
   @override
-  String get keepBill => 'الاستمرار في الفاتورة الحالية';
+  String get keepBill => 'الاحتفاظ بالفاتورة';
 
   @override
   String get startOver => 'البدء من جديد';
@@ -94,7 +89,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get undo => 'رجوع';
+  String get undo => 'تراجع';
 
   @override
   String get noItemsFound => 'لم يُعثر على أصناف في الفاتورة.';
@@ -227,32 +222,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get saveChanges => 'حفظ';
 
   @override
-  String get assignUnits => 'توزيع الكمية';
+  String howManyHad(String name) {
+    return 'كم نصيب $name؟';
+  }
+
+  @override
+  String unitsOnBill(String item, int count) {
+    return '$item · $count في الفاتورة';
+  }
+
+  @override
+  String unitsLeft(int count) {
+    return 'متبقٍ $count';
+  }
+
+  @override
+  String get noUnitsLeft => 'لم يتبقَّ شيء';
+
+  @override
+  String get notNow => 'ليس الآن';
 
   @override
   String unassignedUnits(int remaining, int total) {
     return 'غير موزّع: $remaining / $total';
   }
-
-  @override
-  String remainingUnits(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'بقيت $count وحدة',
-      many: 'بقيت $count وحدة',
-      few: 'بقيت $count وحدات',
-      two: 'بقيت وحدتان',
-      one: 'بقيت وحدة واحدة',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get allUnitsAssigned => 'وُزِّعت الكمية كلها';
-
-  @override
-  String get assign => 'توزيع';
 
   @override
   String shareHeader(String name) {
@@ -354,6 +347,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get privacyPolicy => 'سياسة الخصوصية';
 
   @override
+  String get newStamp => 'جديد';
+
+  @override
+  String get updateAvailable => 'يتوفر إصدار جديد';
+
+  @override
+  String get updateAction => 'تحديث';
+
+  @override
   String get fromPhotos => 'من الصور';
 
   @override
@@ -427,7 +429,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get viewReceiptPhoto => 'عرض صورة الفاتورة';
 
   @override
-  String get editSavedName => 'اسم محفوظ';
+  String get editSavedName => 'تعديل الاسم';
 
   @override
   String get forgetSavedName => 'حذف من الاقتراحات';
