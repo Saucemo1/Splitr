@@ -89,7 +89,6 @@
   "liveScanItemsAddUp": "مجموع الأصناف {amount}",
   "liveScanClose": "إغلاق",
   "liveScanHoldSteady": "ثبّت الهاتف",
-  "errorCaptureFailed": "تعذّر التقاط الصورة. يُرجى المحاولة مرة أخرى.",
   "liveScanFitWhole": "اجعل الفاتورة كاملة داخل الإطار",
   "editAction": "تعديل",
   "deleteAction": "حذف",
