@@ -1,0 +1,4 @@
+/* Why the app asks for the camera and photos. */
+"NSCameraUsageDescription" = "يستخدم Splitr الكاميرا لمسح فاتورتك.";
+"NSPhotoLibraryUsageDescription" = "يقرأ Splitr الفاتورة من الصورة التي تختارها.";
+"NSPhotoLibraryAddUsageDescription" = "لا يضيف Splitr صورة إلى صورك إلا عندما تختار حفظها.";

@@ -7,7 +7,7 @@ import '../models/bill_models.dart';
 import '../services/bill_processor.dart';
 import '../services/scan_failure.dart';
 import '../services/on_device_scanner.dart';
-import '../theme/person_colors.dart';
+import '../theme/fruits.dart';
 
 /// Where the receipt step is: nothing yet, reading a photo, or a bill to split.
 enum UploadState { idle, loading, ready }
@@ -15,7 +15,7 @@ enum UploadState { idle, loading, ready }
 /// Reads a receipt image and returns the parsed bill.
 typedef BillScanner = Future<ParsedBill> Function(Uint8List imageBytes);
 
-/// Bill totals after the user's edits and deletions.
+/// Bill totals after the user's edits, without the items crossed out.
 class EffectiveTotals {
   final double subtotal;
   final double grandTotal;
@@ -29,7 +29,7 @@ class EffectiveTotals {
 }
 
 /// What the user changed on the current bill (people, assignments, edits,
-/// deletions), saved so a removal can be undone.
+/// items crossed out), saved so a removal can be undone.
 class BillSnapshot {
   const BillSnapshot._({
     required this.bill,
@@ -38,9 +38,8 @@ class BillSnapshot {
     required this.itemUnitModes,
     required this.unitAssignments,
     required this.editedItems,
-    required this.deletedItems,
+    required this.crossedOut,
     required this.selectedForSumming,
-    required this.expandedSplitCards,
     required this.placeholderIds,
     required this.addedOnItem,
   });
@@ -51,9 +50,8 @@ class BillSnapshot {
   final Map<String, bool> itemUnitModes;
   final Map<String, Map<String, int>> unitAssignments;
   final Map<String, BillItem> editedItems;
-  final Set<String> deletedItems;
+  final Set<String> crossedOut;
   final List<String> selectedForSumming;
-  final Set<String> expandedSplitCards;
   final Set<String> placeholderIds;
   final Set<String> addedOnItem;
 }
@@ -78,7 +76,7 @@ class BillSplitController extends ChangeNotifier {
   ParsedBill? _parsedBill;
   List<BillItem> _originalScannedItems = [];
   final Map<String, BillItem> _editedItems = {};
-  final Set<String> _deletedItems = {};
+  final Set<String> _crossedOut = {};
 
   final List<Person> _people = [];
   String? _addPersonError;
@@ -96,7 +94,7 @@ class BillSplitController extends ChangeNotifier {
   static String fitName(String name) =>
       name.trim().characters.take(maxNameLength).toString().trimRight();
 
-  /// People nobody has named yet; they go by a number ("Person 3").
+  /// People nobody has named yet; they go by their fruit ("Kiwi").
   final Set<String> _placeholderIds = {};
 
   /// Unnamed people an item's + added. They're here only for what they had:
@@ -112,8 +110,8 @@ class BillSplitController extends ChangeNotifier {
   List<SplitCalculation> _splitCalculations = [];
   final List<String> _selectedForSumming = [];
   double? _summedTotal;
-  final Set<String> _expandedSplitCards = {};
 
+  List<BillItem>? _billItemsCache;
   List<BillItem>? _effectiveItemsCache;
 
   // ---------------------------------------------------------------------------
@@ -140,7 +138,6 @@ class BillSplitController extends ChangeNotifier {
   /// The long-press tip is shown on every multi-quantity item for now.
   bool get hasShownLongPressTip => false;
 
-  bool isExpanded(String personId) => _expandedSplitCards.contains(personId);
   bool isSelectedForSumming(String personId) =>
       _selectedForSumming.contains(personId);
   bool isEdited(String itemId) => _editedItems.containsKey(itemId);
@@ -161,17 +158,22 @@ class BillSplitController extends ChangeNotifier {
     return assignments.values.fold<int>(0, (sum, units) => sum + units);
   }
 
-  /// Items as the user sees them: scanned items with edits applied and
-  /// deleted items left out.
-  List<BillItem> get effectiveItems {
-    final bill = _parsedBill;
-    if (bill == null) return const [];
-    return _effectiveItemsCache ??= List.unmodifiable(
-      bill.items
-          .where((item) => !_deletedItems.contains(item.id))
-          .map((item) => _editedItems[item.id] ?? item),
-    );
-  }
+  /// Every line of the bill with edits applied, crossed-out ones included.
+  List<BillItem> get billItems => _billItemsCache ??= List.unmodifiable([
+    for (final item in _parsedBill?.items ?? const <BillItem>[])
+      _editedItems[item.id] ?? item,
+  ]);
+
+  /// The lines that count: those not crossed out.
+  List<BillItem> get effectiveItems =>
+      _effectiveItemsCache ??= List.unmodifiable(
+        billItems.where((item) => !_crossedOut.contains(item.id)),
+      );
+
+  bool isCrossedOut(String itemId) => _crossedOut.contains(itemId);
+
+  /// Whether anything on the bill was edited or crossed out.
+  bool get isCorrected => hasAnyEditedItems || _crossedOut.isNotEmpty;
 
   BillItem? itemById(String itemId) =>
       effectiveItems.where((i) => i.id == itemId).firstOrNull;
@@ -258,6 +260,27 @@ class BillSplitController extends ChangeNotifier {
     _hasShared = true;
     notifyListeners();
   }
+
+  /// What each ticket said when it was sent.
+  final Map<String, double> _sentAmounts = {};
+
+  /// Whether this person was sent their ticket, and it still says the same.
+  bool isSent(String personId) =>
+      _sentAmounts.containsKey(personId) &&
+      _splitCalculations.any(
+        (s) => s.personId == personId && s.totalOwed == _sentAmounts[personId],
+      );
+
+  void markSent(String personId) {
+    for (final s in _splitCalculations) {
+      if (s.personId == personId) _sentAmounts[personId] = s.totalOwed;
+    }
+    notifyListeners();
+  }
+
+  /// How many people pay for an item that isn't split by units.
+  int sharersOf(String itemId) =>
+      isShared(itemId) ? _people.length : claimersOf(itemId).length;
 
   /// Whether nobody has named this person yet.
   bool isPlaceholder(String personId) => _placeholderIds.contains(personId);
@@ -392,7 +415,7 @@ class BillSplitController extends ChangeNotifier {
       bill: bill,
       originalItems: List.of(_originalScannedItems),
       editedItems: Map.of(_editedItems),
-      deletedItems: Set.of(_deletedItems),
+      crossedOut: Set.of(_crossedOut),
       itemAssignments: {
         for (final e in _itemAssignments.entries)
           e.key: switch (e.value) {
@@ -416,9 +439,9 @@ class BillSplitController extends ChangeNotifier {
     _editedItems
       ..clear()
       ..addAll(s.editedItems);
-    _deletedItems
+    _crossedOut
       ..clear()
-      ..addAll(s.deletedItems);
+      ..addAll(s.crossedOut);
     _itemAssignments = s.itemAssignments;
     _itemUnitModes = s.itemUnitModes;
     _unitAssignments = s.unitAssignments;
@@ -492,6 +515,9 @@ class BillSplitController extends ChangeNotifier {
     _parsedBill = bill;
     _uploadState = UploadState.ready;
     _hasShared = false;
+    _sentAmounts.clear();
+    _editedItems.clear();
+    _crossedOut.clear();
     _people.removeWhere((p) => _addedOnItem.contains(p.id));
     _placeholderIds.removeAll(_addedOnItem);
     _addedOnItem.clear();
@@ -549,17 +575,19 @@ class BillSplitController extends ChangeNotifier {
       return false;
     }
 
-    // The first colour the fewest people have, so colours stay apart as
-    // long as they last and someone re-added gets theirs back.
-    int uses(String color) => _people.where((p) => p.color == color).length;
-    final color = PersonColors.colorNames.reduce(
-      (best, c) => uses(c) < uses(best) ? c : best,
+    _people.add(
+      Person(id: 'p${_nextId++}', name: name, color: _nextFruit.name),
     );
-
-    _people.add(Person(id: 'p${_nextId++}', name: name, color: color));
     _addPersonError = null;
     _recalculate();
     return true;
+  }
+
+  /// The first fruit the fewest people have, so they stay apart as long as
+  /// they last and someone re-added gets theirs back.
+  Fruit get _nextFruit {
+    int uses(Fruit f) => _people.where((p) => p.color == f.name).length;
+    return Fruit.values.reduce((best, f) => uses(f) < uses(best) ? f : best);
   }
 
   /// Renames a person; false (and [addPersonError]) if the name is taken.
@@ -582,36 +610,36 @@ class BillSplitController extends ChangeNotifier {
     return true;
   }
 
-  /// Takes a person's name away: they go by a number again.
+  /// Takes a person's name away: they go by their fruit again.
   void unnamePerson(String personId, String Function(int number) nameFor) {
     final index = _people.indexWhere((p) => p.id == personId);
     if (index < 0 || isPlaceholder(personId)) return;
     _people[index] = _people[index].copyWith(
-      name: _freeNumber(nameFor, from: index + 1),
+      name: _freeName(nameFor, Fruit.named(_people[index].color)),
     );
     _placeholderIds.add(personId);
     _addPersonError = null;
     _recalculate();
   }
 
-  /// The first name from [nameFor], counting up from [from], nobody has.
-  String _freeNumber(String Function(int) nameFor, {required int from}) {
-    var number = from;
+  /// The first name for [fruit] nobody has. [nameFor] gives number 1 the
+  /// first fruit's name, 2 the second's, and starts over after the last.
+  String _freeName(String Function(int) nameFor, Fruit fruit) {
+    var number = fruit.index + 1;
     // Give up rather than loop if [nameFor] keeps returning taken names.
-    while (number < from + 1000 &&
+    while (number < 1000 &&
         _people.any(
           (p) => p.name.toLowerCase() == nameFor(number).toLowerCase(),
         )) {
-      number++;
+      number += Fruit.values.length;
     }
     return nameFor(number);
   }
 
-  /// Adds the next unnamed person, named by [nameFor] (such as "Person 3"):
-  /// numbered after the group's size, skipping numbers already taken.
-  /// They can be named later; until then they go by their number.
+  /// Adds the next unnamed person, called what [nameFor] says for their
+  /// fruit's number. They can be named later.
   bool addNumbered(String Function(int number) nameFor) {
-    if (!addPerson(_freeNumber(nameFor, from: _people.length + 1))) {
+    if (!addPerson(_freeName(nameFor, _nextFruit))) {
       return false;
     }
     _placeholderIds.add(_people.last.id);
@@ -668,7 +696,7 @@ class BillSplitController extends ChangeNotifier {
         _itemUnitModes.remove(itemId);
       }
     }
-    _expandedSplitCards.remove(personId);
+    _sentAmounts.remove(personId);
     _recalculate();
   }
 
@@ -809,11 +837,12 @@ class BillSplitController extends ChangeNotifier {
   // Editing items
   // ---------------------------------------------------------------------------
 
-  void deleteItem(String itemId) {
-    _deletedItems.add(itemId);
-    _itemAssignments.remove(itemId);
-    _unitAssignments.remove(itemId);
-    _itemUnitModes.remove(itemId);
+  /// Crosses an item out, or puts it back. Who had it is kept meanwhile, so
+  /// putting it back changes nothing else.
+  void setCrossedOut(String itemId, bool crossedOut) {
+    if (crossedOut ? !_crossedOut.add(itemId) : !_crossedOut.remove(itemId)) {
+      return;
+    }
     _invalidate();
     _recalculate();
   }
@@ -864,9 +893,8 @@ class BillSplitController extends ChangeNotifier {
     itemUnitModes: Map<String, bool>.from(_itemUnitModes),
     unitAssignments: _copyUnits(_unitAssignments),
     editedItems: Map<String, BillItem>.from(_editedItems),
-    deletedItems: Set<String>.from(_deletedItems),
+    crossedOut: Set<String>.from(_crossedOut),
     selectedForSumming: List<String>.from(_selectedForSumming),
-    expandedSplitCards: Set<String>.from(_expandedSplitCards),
     placeholderIds: Set<String>.from(_placeholderIds),
     addedOnItem: Set<String>.from(_addedOnItem),
   );
@@ -886,15 +914,12 @@ class BillSplitController extends ChangeNotifier {
     _editedItems
       ..clear()
       ..addAll(snapshot.editedItems);
-    _deletedItems
+    _crossedOut
       ..clear()
-      ..addAll(snapshot.deletedItems);
+      ..addAll(snapshot.crossedOut);
     _selectedForSumming
       ..clear()
       ..addAll(snapshot.selectedForSumming);
-    _expandedSplitCards
-      ..clear()
-      ..addAll(snapshot.expandedSplitCards);
     _placeholderIds
       ..clear()
       ..addAll(snapshot.placeholderIds);
@@ -925,13 +950,6 @@ class BillSplitController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleExpanded(String personId) {
-    if (!_expandedSplitCards.remove(personId)) {
-      _expandedSplitCards.add(personId);
-    }
-    notifyListeners();
-  }
-
   /// Clears everything and returns to the empty start screen.
   void reset() {
     _imageFile = null;
@@ -940,6 +958,7 @@ class BillSplitController extends ChangeNotifier {
     _placeholderIds.clear();
     _addedOnItem.clear();
     _hasShared = false;
+    _sentAmounts.clear();
     _clearAssignments();
     _splitCalculations = [];
     _selectedForSumming.clear();
@@ -948,9 +967,8 @@ class BillSplitController extends ChangeNotifier {
     _errorReason = null;
     _addPersonError = null;
     _editedItems.clear();
-    _deletedItems.clear();
+    _crossedOut.clear();
     _originalScannedItems = [];
-    _expandedSplitCards.clear();
     _uploadState = UploadState.idle;
     _invalidate();
     notifyListeners();
@@ -966,7 +984,10 @@ class BillSplitController extends ChangeNotifier {
     _unitAssignments = {};
   }
 
-  void _invalidate() => _effectiveItemsCache = null;
+  void _invalidate() {
+    _billItemsCache = null;
+    _effectiveItemsCache = null;
+  }
 
   void _recalculate() {
     final bill = _parsedBill;
@@ -1025,7 +1046,7 @@ class _BillSnapshot {
     required this.bill,
     required this.originalItems,
     required this.editedItems,
-    required this.deletedItems,
+    required this.crossedOut,
     required this.itemAssignments,
     required this.itemUnitModes,
     required this.unitAssignments,
@@ -1037,7 +1058,7 @@ class _BillSnapshot {
   final ParsedBill bill;
   final List<BillItem> originalItems;
   final Map<String, BillItem> editedItems;
-  final Set<String> deletedItems;
+  final Set<String> crossedOut;
   final ItemAssignments itemAssignments;
   final Map<String, bool> itemUnitModes;
   final Map<String, Map<String, int>> unitAssignments;

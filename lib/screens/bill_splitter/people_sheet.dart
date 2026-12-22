@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../models/bill_models.dart';
 import '../../services/recent_names.dart';
 import '../../services/split_share_text.dart';
+import '../../theme/fruits.dart';
 import 'person_face.dart';
 import 'undo_snack_bar.dart';
 
@@ -114,7 +115,7 @@ class _PeopleSheetState extends State<_PeopleSheet> {
     final name = field.text.trim();
     var taken = false;
     if (name.isEmpty) {
-      _c.unnamePerson(person.id, context.l10n.personNumber);
+      _c.unnamePerson(person.id, fruitNames(context.l10n));
     } else if (_c.isPlaceholder(person.id) || name != current.name) {
       taken = !_c.renamePerson(person.id, name);
       if (!taken) _remember(name);
@@ -139,7 +140,7 @@ class _PeopleSheetState extends State<_PeopleSheet> {
   /// Adds someone by [name], or unnamed when it's empty.
   bool _add(String name) {
     final added = name.trim().isEmpty
-        ? _c.addNumbered(context.l10n.personNumber)
+        ? _c.addNumbered(fruitNames(context.l10n))
         : _c.addPerson(name);
     if (added) HapticFeedback.lightImpact();
     setState(() {
@@ -277,7 +278,9 @@ class _PeopleSheetState extends State<_PeopleSheet> {
                         },
                         child: _NameField(
                           controller: _fieldOf(person),
-                          hint: l10n.addName,
+                          hint: _c.isPlaceholder(person.id)
+                              ? '${person.name} · ${l10n.addName}'
+                              : l10n.addName,
                           label: person.name,
                           error: _taken == person.id
                               ? l10n.duplicateName

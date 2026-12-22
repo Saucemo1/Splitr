@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/l10n/app_localizations.dart';
 import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/screens/bill_splitter/ticket_popup.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
-import 'package:split_the_check/widgets/edit_item_sheet.dart';
+import 'package:split_the_check/ui/press_fade.dart';
+import 'package:split_the_check/widgets/item_editor.dart';
 import 'package:split_the_check/widgets/unit_selector_sheet.dart';
 
 String _name(String words) => (words * 30).substring(0, 300);
@@ -90,17 +92,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(UnitSelectorSheet), findsNothing);
 
-      // Everyone's share, opened.
-      final row = find.text(person(1));
-      await tester.scrollUntilVisible(
-        row,
-        300,
-        scrollable: find.byType(Scrollable).first,
+      // The ticket, opened.
+      final ticket = find.byKey(ValueKey('ticket_${c.people.first.id}'));
+      await Scrollable.ensureVisible(tester.element(ticket), alignment: 0.3);
+      await tester.pumpAndSettle();
+      await tester.tap(ticket);
+      await tester.pumpAndSettle();
+      expect(find.byType(TicketPaper), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // Written over.
+      final line = find.descendant(
+        of: find.byKey(const ValueKey('item_a')),
+        matching: find.byType(PressFade),
       );
-      await Scrollable.ensureVisible(tester.element(row), alignment: 0.3);
+      await Scrollable.ensureVisible(tester.element(line.first));
       await tester.pumpAndSettle();
-      await tester.tap(row);
+      await tester.tap(line.first);
       await tester.pumpAndSettle();
+      expect(find.byType(ItemEditor), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -113,18 +125,19 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: EditItemSheet(
+          body: ItemEditor(
             item: _bill(name, name).items.first,
             originalItem: _bill(name, name).items.first,
             currency: 'EGP',
             onSave: (i) => saved = i,
+            onCancel: () {},
           ),
         ),
       ),
     );
     await tester.enterText(find.byType(TextField).at(1), '4');
     await tester.pump();
-    await tester.tap(find.byType(FilledButton).last);
+    await tester.tap(find.text('Done'));
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(saved?.quantity, 4);

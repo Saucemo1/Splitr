@@ -654,6 +654,7 @@ void main() {
         home: BillSplitterScreen(controller: controller, liveScanner: scanner),
       ),
     );
+    await tester.pumpAndSettle(); // The paper comes out.
     await tester.tap(find.text('Scan receipt'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -672,7 +673,7 @@ void main() {
     expect(controller.parsedBill?.items, hasLength(2));
     expect(controller.error, isNull);
     // Straight to the items, with nobody to set up first.
-    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
+    expect(find.text('Tap + to add who had it'), findsOneWidget);
     expect(controller.people, isEmpty);
   });
 }

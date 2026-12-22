@@ -22,6 +22,9 @@ import CoreMotion
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LiveReceiptScanner") {
       LiveReceiptScanner.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Links") {
+      Links.register(with: registrar)
+    }
   }
 }
 
@@ -371,6 +374,34 @@ final class ScannerContainerView: UIView {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     onWindowChange?(window != nil)
+  }
+}
+
+/// Opens a web page in the browser: method channel `splitr/links`, `open`
+/// with the address. Returns whether it opened.
+final class Links: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "splitr/links",
+      binaryMessenger: registrar.messenger()
+    )
+    registrar.addMethodCallDelegate(Links(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "open" else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    guard
+      let address = call.arguments as? String,
+      let url = URL(string: address),
+      url.scheme == "https"
+    else {
+      result(false)
+      return
+    }
+    UIApplication.shared.open(url) { result($0) }
   }
 }
 

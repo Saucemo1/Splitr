@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -12,19 +12,23 @@ import '../services/app_language.dart';
 import '../services/live_receipt_scanner.dart';
 import '../services/recent_names.dart';
 import '../widgets/alert_message.dart';
-import 'bill_splitter/add_bill_section.dart';
-import 'bill_splitter/assign_items_section.dart';
+import '../ui/paper.dart';
+import 'bill_splitter/home_page.dart';
+import 'bill_splitter/item_editing.dart';
+import 'bill_splitter/live_bar.dart';
 import 'bill_splitter/people_sheet.dart';
-import 'bill_splitter/split_results_section.dart';
+import 'bill_splitter/receipt_section.dart';
+import 'bill_splitter/tickets_section.dart';
+import 'bill_splitter/total_header.dart';
 import 'live_scan_screen.dart';
-import '../ui/text_size.dart';
 
 /// The longest side, in pixels, of a photo picked from the library.
 const double maxPhotoSide = 4096;
 
-/// The app's single screen: add a bill, then one page with the items, who
-/// had them and everyone's share. State and rules live in [BillSplitController]; this widget lays
-/// out the sections and handles the image picker.
+/// The app's single screen: the home page to start a bill from, then the
+/// bill itself as a printed receipt with everyone's tickets under it. State
+/// and rules live in [BillSplitController]; this widget lays out the
+/// sections and handles the image picker.
 class BillSplitterScreen extends StatefulWidget {
   const BillSplitterScreen({
     super.key,
@@ -51,7 +55,11 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       widget.controller ?? BillSplitController();
   final _imagePicker = ImagePicker();
   late final RecentNames _recentNames = widget.recentNames ?? FileRecentNames();
+  final _editing = ItemEditing();
   ParsedBill? _lastBill;
+
+  /// The bill is still coming out of the printer.
+  bool _printing = true;
 
   @override
   void initState() {
@@ -63,6 +71,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   /// Arabic receipt switches the app to Arabic.
   void _reportNewBill() {
     final bill = _controller.parsedBill;
+    if (!identical(bill, _lastBill)) {
+      _editing.close();
+      _printing = true;
+    }
     if (bill == null) {
       _lastBill = null;
       return;
@@ -72,11 +84,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     AppLanguageScope.read(context)?.receiptScanned(bill);
   }
 
-  void _showPeople() => showPeopleSheet(context, _controller, _recentNames);
+  void _showPeople() {
+    if (_editing.finish()) showPeopleSheet(context, _controller, _recentNames);
+  }
 
   @override
   void dispose() {
     _controller.removeListener(_reportNewBill);
+    _editing.dispose();
     if (widget.controller == null) {
       _controller.dispose();
     }
@@ -141,12 +156,19 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     return file;
   }
 
-  /// Starts an empty bill and asks for its first item.
+  /// Starts an empty bill, open at its first item.
   void _typeItIn() {
     _controller.startManualBill();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) showAddItemSheet(context, _controller);
-    });
+    _editing.add(_controller);
+  }
+
+  /// Leaves the bill for the home screen. An empty one just goes.
+  void _goHome() {
+    if (_controller.billItems.isEmpty && _controller.people.isEmpty) {
+      _controller.reset();
+    } else {
+      _confirmReset();
+    }
   }
 
   void _showCameraPermissionDialog() {
@@ -205,105 +227,112 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Scaffold(
-      // The bar is laid out left-to-right in both languages, so the
-      // language toggle stays in the top-right corner instead of jumping to
-      // the other side when the app switches to Arabic.
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(kToolbarHeight),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: barTextScale,
-            child: AppBar(
-              title: Text(
-                'Splitr',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              centerTitle: true,
-              elevation: 0,
-              backgroundColor: Colors.transparent,
-              foregroundColor: colors.onSurface,
-              actions: [_LanguageToggle()],
-            ),
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    // Dark clock and battery on the pale background.
+    value: SystemUiOverlayStyle.dark,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_controller, _editing]),
+      builder: (context, _) {
+        final hasBill =
+            _controller.parsedBill != null &&
+            _controller.uploadState != UploadState.loading;
+        return Scaffold(
+          body: GestureDetector(
+            // Tapping outside the text fields puts the keyboard away.
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: hasBill
+                ? _buildBill(context)
+                : HomePage(
+                    controller: _controller,
+                    onScan: () => _pickImage(ImageSource.camera),
+                    onFromPhotos: () => _pickImage(ImageSource.gallery),
+                    onTypeIn: _typeItIn,
+                    notice: _buildNotice(context),
+                  ),
           ),
-        ),
-      ),
-      body: SafeArea(
-        child: GestureDetector(
-          // Dismiss the keyboard when tapping outside text fields.
-          onTap: () => FocusScope.of(context).unfocus(),
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) => _buildSections(context),
-            ),
-          ),
-        ),
-      ),
-      floatingActionButton: ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) => _controller.effectiveItems.isEmpty
-            ? const SizedBox.shrink()
-            : FloatingActionButton(
-                onPressed: _showPeople,
-                tooltip: context.l10n.peopleAndNames,
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-                shape: const CircleBorder(),
-                child: const Icon(Icons.person_add_alt_1),
-              ),
-      ),
+          bottomNavigationBar: hasBill && _controller.billItems.isNotEmpty
+              ? LiveBar(controller: _controller, onPeople: _showPeople)
+              : null,
+        );
+      },
+    ),
+  );
+
+  Widget? _buildNotice(BuildContext context) {
+    final error = _controller.error;
+    if (error == null) return null;
+    return AlertMessage(
+      message: _errorMessage(context.l10n, _controller.errorReason, error),
+      type: AlertType.error,
+      onDismiss: _controller.dismissError,
+      onRetry: _controller.imageFile != null ? _controller.retryScan : null,
     );
   }
 
-  Widget _buildSections(BuildContext context) {
-    final error = _controller.error;
-    final hasBill = _controller.parsedBill != null;
-    final colors = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (error != null)
-          AlertMessage(
-            message: _errorMessage(
-              context.l10n,
-              _controller.errorReason,
-              error,
-            ),
-            type: AlertType.error,
-            onDismiss: _controller.dismissError,
-            onRetry: _controller.imageFile != null
-                ? _controller.retryScan
-                : null,
-          ),
-        AddBillSection(
+  Widget _buildBill(BuildContext context) {
+    final notice = _buildNotice(context);
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        TotalHeader(
           controller: _controller,
-          onPickImage: _pickImage,
-          onTypeIn: _typeItIn,
+          printing: _printing,
+          onPeople: _showPeople,
         ),
-        const SizedBox(height: 12),
-        if (hasBill) ...[
-          AssignItemsSection(controller: _controller),
-          if (_controller.effectiveItems.isNotEmpty)
-            SplitResultsSection(controller: _controller),
-          const SizedBox(height: 24),
-          Center(
-            child: TextButton.icon(
-              onPressed: _confirmReset,
-              icon: const Icon(Icons.refresh),
-              label: Text(context.l10n.startNewBill),
-              style: TextButton.styleFrom(foregroundColor: colors.error),
+        // One piece, not a list built as it scrolls: a line being edited
+        // must not be thrown away when it scrolls out of view.
+        SliverToBoxAdapter(
+          child: SafeArea(
+            top: false,
+            child: PrintOut(
+              job: _controller.parsedBill,
+              onPrinted: () {
+                if (mounted) setState(() => _printing = false);
+              },
+              after: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_controller.billItems.isNotEmpty)
+                      TicketsSection(
+                        controller: _controller,
+                        editing: _editing,
+                      ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _confirmReset,
+                        icon: const Icon(Icons.refresh),
+                        label: Text(context.l10n.startNewBill),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    if (notice != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: notice,
+                      ),
+                    ReceiptSection(
+                      controller: _controller,
+                      editing: _editing,
+                      onHome: _goHome,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          // Room to scroll the last buttons clear of the floating one.
-          const SizedBox(height: 76),
-        ],
+        ),
       ],
     );
   }
@@ -322,26 +351,4 @@ String _errorMessage(AppLocalizations l10n, String? reason, String message) {
     _ when l10n.localeName == 'en' => message,
     _ => l10n.errorGeneric,
   };
-}
-
-/// Switches between English and Arabic. Shows the language it switches to,
-/// written in that language, as iOS does.
-class _LanguageToggle extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final language = AppLanguageScope.maybeOf(context);
-    if (language == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Semantics(
-        label: context.l10n.switchLanguageLabel,
-        button: true,
-        excludeSemantics: true,
-        child: TextButton(
-          onPressed: language.toggle,
-          child: Text(context.l10n.switchLanguage),
-        ),
-      ),
-    );
-  }
 }

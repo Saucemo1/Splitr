@@ -115,7 +115,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get longPressTip => 'اضغط مطولاً على الدائرة لتحديد الكمية.';
+  String get longPressTip => 'اضغط مطولاً على الدائرة لتحديد الكمية';
 
   @override
   String get billTotal => 'المبلغ الإجمالي';
@@ -171,6 +171,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get shareDetails => 'مشاركة';
+
+  @override
+  String get generatedBySplitr => 'تم الإنشاء بواسطة Splitr';
+
+  @override
+  String get onTheAppStore => 'على App Store';
 
   @override
   String shareSubject(String name) {
@@ -333,7 +339,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteAction => 'حذف';
 
   @override
-  String get splitABill => 'قسّم الفاتورة';
+  String get homeTitle => 'ما هي حصة كل فرد؟';
 
   @override
   String get scanPrompt => 'وجّه الكاميرا إلى الفاتورة. سنقرأ كل صنف.';
@@ -342,7 +348,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get scanReceipt => 'امسح الفاتورة';
 
   @override
-  String get scanReceiptHint => 'ثبّتها أمام الكاميرا ويكتمل المسح تلقائيًا';
+  String get homeHint => 'امسح الفاتورة، وقسّمها في ثوانٍ.';
+
+  @override
+  String get privacyPolicy => 'سياسة الخصوصية';
 
   @override
   String get fromPhotos => 'من الصور';
@@ -403,7 +412,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get everyonesShare => 'حصة كل شخص';
+  String get everyonesShare => 'حصة كل فرد';
 
   @override
   String get share => 'مشاركة';
@@ -462,8 +471,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get saveIt => 'حفظ';
 
   @override
-  String get tapPlusHint =>
-      'اضغط + لإضافة شخص طلب الصنف. الباقي مشترك بين الجميع.';
+  String get tapPlusHint => 'اضغط + لإضافة من طلب الصنف';
 
   @override
   String get whosHere => 'المشاركون في الفاتورة';
@@ -486,8 +494,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get noPeopleYet =>
-      'اضغط + على أي صنف، أو زر الأشخاص للتقسيم بالتساوي.';
+  String get noPeopleYet => 'اضغط + بجانب أي صنف للبدء';
 
   @override
   String groupFull(int count) {
@@ -498,4 +505,73 @@ class AppLocalizationsAr extends AppLocalizations {
   String unitsTakenFrom(int count, String name) {
     return '$count من حصة $name';
   }
+
+  @override
+  String get fruitBlueberry => 'توت';
+
+  @override
+  String get fruitPeach => 'خوخ';
+
+  @override
+  String get fruitKiwi => 'كيوي';
+
+  @override
+  String get fruitGrape => 'عنب';
+
+  @override
+  String get fruitCherry => 'كرز';
+
+  @override
+  String get fruitLemon => 'ليمون';
+
+  @override
+  String get fruitPear => 'كمثرى';
+
+  @override
+  String get fruitStrawberry => 'فراولة';
+
+  @override
+  String get fruitOlive => 'زيتون';
+
+  @override
+  String get fruitFig => 'تين';
+
+  @override
+  String get crossOut => 'شطب';
+
+  @override
+  String get putBack => 'إرجاع';
+
+  @override
+  String get crossedOut => 'مشطوب';
+
+  @override
+  String get ticketHint => 'اضغط على كل حصة لمشاركتها';
+
+  @override
+  String get send => 'إرسال';
+
+  @override
+  String get sent => 'أُرسلت';
+
+  @override
+  String get showEveryone => 'الجميع';
+
+  @override
+  String get oneLess => 'أقل بواحد';
+
+  @override
+  String get oneMore => 'أكثر بواحد';
+
+  @override
+  String get tipShared => 'صنف بلا أشخاص؟ يتقاسمه الجميع';
+
+  @override
+  String get tipCrossOut => 'اسحب السطر لشطبه';
+
+  @override
+  String get tipEdit => 'اضغط على الاسم أو السعر لتعديله';
+
+  @override
+  String get home => 'الرئيسية';
 }

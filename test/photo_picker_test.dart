@@ -36,6 +36,7 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle(); // The paper comes out.
     await tester.tap(find.text('From photos'));
     await tester.pumpAndSettle();
 
