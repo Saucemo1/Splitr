@@ -277,20 +277,55 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
     lastSent = Date()
     let size = scanner.view.bounds.size
     guard size.width > 0, size.height > 0 else { return }
-    let lines: [[String: Any]] = items.compactMap { item in
-      guard case .text(let text) = item else { return nil }
-      let b = text.bounds
-      let xs = [b.topLeft.x, b.topRight.x, b.bottomLeft.x, b.bottomRight.x]
-      let ys = [b.topLeft.y, b.topRight.y, b.bottomLeft.y, b.bottomRight.y]
-      return [
-        "text": text.transcript,
+    let lines: [[String: Any]] = items.flatMap { item -> [[String: Any]] in
+      guard case .text(let text) = item else { return [] }
+      return Self.lines(of: text.transcript, in: text.bounds, size: size)
+    }
+    LiveReceiptScanner.sink?(["lines": lines])
+  }
+}
+
+extension LiveScannerPlatformView {
+  /// One entry per printed line of a recognized block, as the photo reader
+  /// sends them: the camera may group several lines into one block, which
+  /// is split evenly down its outline. Each line carries its slope (how far
+  /// it drops per unit across, in the view's 0–1 coordinates), so a receipt
+  /// held at an angle is straightened as a photo's is.
+  nonisolated static func lines(
+    of transcript: String,
+    in b: RecognizedItem.Bounds,
+    size: CGSize
+  ) -> [[String: Any]] {
+    let texts = transcript
+      .split(whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    guard !texts.isEmpty else { return [] }
+    func mix(_ a: CGPoint, _ c: CGPoint, _ t: CGFloat) -> CGPoint {
+      CGPoint(x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t)
+    }
+    let run = (b.topRight.x - b.topLeft.x) / size.width
+    let slope: Double? = abs(run) >= 0.05
+      ? Double(((b.topRight.y - b.topLeft.y) / size.height) / run)
+      : nil
+    let count = CGFloat(texts.count)
+    return texts.enumerated().map { index, text in
+      let t0 = CGFloat(index) / count, t1 = CGFloat(index + 1) / count
+      let corners = [
+        mix(b.topLeft, b.bottomLeft, t0), mix(b.topRight, b.bottomRight, t0),
+        mix(b.topLeft, b.bottomLeft, t1), mix(b.topRight, b.bottomRight, t1),
+      ]
+      let xs = corners.map(\.x), ys = corners.map(\.y)
+      var line: [String: Any] = [
+        "text": text,
         "left": Double(xs.min()! / size.width),
         "top": Double(ys.min()! / size.height),
         "right": Double(xs.max()! / size.width),
         "bottom": Double(ys.max()! / size.height),
       ]
+      if let slope, abs(slope) < 0.6 { line["slope"] = slope }
+      return line
     }
-    LiveReceiptScanner.sink?(["lines": lines])
   }
 }
 
