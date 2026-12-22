@@ -46,10 +46,8 @@ void main() {
     expect(find.textContaining('the receipt'), findsNothing);
   });
 
-  testWidgets('items under the receipt still warn of a missing item', (
-    tester,
-  ) async {
+  testWidgets('items under the receipt get no line either', (tester) async {
     await _pump(tester, 30);
-    expect(find.textContaining('less than the receipt'), findsOneWidget);
+    expect(find.textContaining('the receipt'), findsNothing);
   });
 }

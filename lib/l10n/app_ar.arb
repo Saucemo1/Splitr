@@ -39,7 +39,6 @@
   "total": "الإجمالي",
   "itemsMatchReceipt": "الأصناف مطابقة للفاتورة",
   "editedReceiptSaid": "معدّلة · الأصناف في الفاتورة {amount}",
-  "itemsLessThanReceipt": "الأصناف أقل من الفاتورة ({subtotal}) بـ {difference}. قد ينقص صنف.",
   "notAssignedYet": "{amount} لم تُوزَّع بعد",
   "shareWithGroup": "مشاركة مع الكل",
   "ourBill": "إجمالي الفاتورة",

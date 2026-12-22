@@ -10,6 +10,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- The bill no longer notes that its items are less than the receipt.
 - An opened item shows only the people to tap: the "Who had it" heading and its list of names ("Shared by everyone") are gone.
 - No note when the items add up to more than the receipt's subtotal. The "less than the receipt" warning stays, since that usually means an item is missing.
 - Arabic: «الاستمرار في الفاتورة الحالية» for keeping the current bill.
