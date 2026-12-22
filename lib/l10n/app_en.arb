@@ -360,5 +360,16 @@
         "type": "int"
       }
     }
+  },
+  "unitsTakenFrom": "{count} taken from {name}",
+  "@unitsTakenFrom": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

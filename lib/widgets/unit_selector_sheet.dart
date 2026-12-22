@@ -16,6 +16,9 @@ class UnitSelectorSheet extends StatefulWidget {
   final int initialUnits;
   final int maxUnits;
   final int totalAssigned;
+
+  /// Whose units are used once nobody's are left; null when that's unclear.
+  final String? takesFrom;
   final ValueChanged<int> onAssign;
 
   const UnitSelectorSheet({
@@ -25,6 +28,7 @@ class UnitSelectorSheet extends StatefulWidget {
     required this.initialUnits,
     required this.maxUnits,
     required this.totalAssigned,
+    this.takesFrom,
     required this.onAssign,
   });
 
@@ -134,11 +138,13 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final remainingUnits =
+    final left =
         widget.item.quantity -
         widget.totalAssigned +
         widget.initialUnits -
         localUnits;
+    final remainingUnits = left < 0 ? 0 : left;
+    final takesFrom = widget.takesFrom;
 
     return Container(
       margin: const EdgeInsets.all(16),
@@ -204,9 +210,14 @@ class _UnitSelectorSheetState extends State<UnitSelectorSheet> {
           ] else ...[
             const SizedBox(height: 4),
             Text(
-              context.l10n.allUnitsAssigned,
+              left < 0 && takesFrom != null
+                  ? context.l10n.unitsTakenFrom(-left, takesFrom)
+                  : context.l10n.allUnitsAssigned,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
+                color: left < 0
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.error,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -371,6 +382,7 @@ class _HoldableIconButton extends StatefulWidget {
 
 class _HoldableIconButtonState extends State<_HoldableIconButton> {
   bool _isPressed = false;
+  bool _held = false;
   Timer? _holdTimer;
 
   @override
@@ -385,9 +397,11 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
         _isPressed = true;
       });
 
+      _held = false;
       // Start hold timer after 500ms
       _holdTimer = Timer(const Duration(milliseconds: 500), () {
         if (_isPressed && widget.onHoldStart != null) {
+          _held = true;
           widget.onHoldStart!();
         }
       });
@@ -395,14 +409,14 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
   }
 
   void _onTapUp(TapUpDetails details) {
-    _onTapEnd();
+    _onTapEnd(tapped: !_held);
   }
 
   void _onTapCancel() {
-    _onTapEnd();
+    _onTapEnd(tapped: false);
   }
 
-  void _onTapEnd() {
+  void _onTapEnd({required bool tapped}) {
     _holdTimer?.cancel();
 
     if (_isPressed) {
@@ -414,8 +428,8 @@ class _HoldableIconButtonState extends State<_HoldableIconButton> {
         widget.onHoldEnd!();
       }
 
-      // If we didn't hold long enough, trigger the tap
-      if (widget.onPressed != null) {
+      // A hold has already changed the units; sliding off changes nothing.
+      if (tapped && widget.onPressed != null) {
         widget.onPressed!();
       }
     }

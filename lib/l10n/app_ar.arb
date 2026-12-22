@@ -133,5 +133,6 @@
   "peopleAndNames": "الأشخاص والأسماء",
   "addPersonToItem": "إضافة شخص طلب «{item}»",
   "noPeopleYet": "اضغط + على أي صنف، أو زر الأشخاص للتقسيم بالتساوي.",
-  "groupFull": "الحد الأقصى {count} شخصًا."
+  "groupFull": "الحد الأقصى {count} شخصًا.",
+  "unitsTakenFrom": "{count} من حصة {name}"
 }

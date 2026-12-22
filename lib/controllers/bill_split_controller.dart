@@ -718,44 +718,75 @@ class BillSplitController extends ChangeNotifier {
     return false;
   }
 
-  /// Gives [personId] exactly [units] of the item, then hands any remaining
-  /// units to the last person who has none.
+  /// The other people who have units of the item.
+  List<String> _otherHolders(String itemId, String personId) => [
+    for (final e in (_unitAssignments[itemId] ?? const {}).entries)
+      if (e.key != personId && e.value > 0) e.key,
+  ];
+
+  /// The one other person with units of the item, whose units can be moved
+  /// to [personId]; null when it's nobody, or unclear whose to take.
+  Person? unitsComeFrom(String itemId, String personId) {
+    final others = _otherHolders(itemId, personId);
+    return others.length == 1 ? personById(others.single) : null;
+  }
+
+  /// The most units [personId] can be given: theirs, those nobody has, and
+  /// those of [unitsComeFrom].
+  int maxUnitsFor(String itemId, String personId) {
+    final item = itemById(itemId);
+    if (item == null) return 0;
+    if (_otherHolders(itemId, personId).length < 2) return item.quantity;
+    final left =
+        item.quantity - totalAssignedUnits(itemId) + unitsFor(itemId, personId);
+    return left < 0 ? 0 : left;
+  }
+
+  /// Gives [personId] exactly [units] of the item, taking them from the one
+  /// other person who has some if too few are left. Any remaining units go
+  /// to the other person ticked on the item, or the last one with none.
   void setUnits(String itemId, String personId, int units) {
-    final item = _parsedBill?.items.where((i) => i.id == itemId).firstOrNull;
-    if (item == null) return;
+    final item = itemById(itemId);
+    if (item == null || personById(personId) == null) return;
 
+    final newUnits = units.clamp(0, maxUnitsFor(itemId, personId));
     final assignments = _unitAssignments[itemId] ??= {};
-    final current = assignments[personId] ?? 0;
-    final newUnits = units.clamp(
-      0,
-      item.quantity - totalAssignedUnits(itemId) + current,
-    );
+    // Giving none to someone who had none leaves the item as it is.
+    if (newUnits == 0 && !assignments.containsKey(personId)) return;
 
-    if (newUnits <= 0) {
+    final from = unitsComeFrom(itemId, personId)?.id;
+    if (newUnits == 0) {
       assignments.remove(personId);
     } else {
       assignments[personId] = newUnits;
+      final over = totalAssignedUnits(itemId) - item.quantity;
+      if (over > 0 && from != null) {
+        assignments[from] = assignments[from]! - over;
+        if (assignments[from] == 0) assignments.remove(from);
+      }
+      _giveOutRemainingUnits(item, personId);
     }
 
-    _autoAssignRemainingUnits(itemId);
     _itemUnitModes[itemId] = totalAssignedUnits(itemId) > 0;
+    // Units say who had it now; old ticks must not come back later.
+    _itemAssignments[itemId] = <String>[];
     _recalculate();
-    if (newUnits <= 0) dropIfUnused(personId);
+    dropIfUnused(personId);
+    if (from != null) dropIfUnused(from);
   }
 
-  void _autoAssignRemainingUnits(String itemId) {
-    final item = itemById(itemId);
-    if (item == null || _people.isEmpty) return;
-
-    final remaining = item.quantity - totalAssignedUnits(itemId);
+  void _giveOutRemainingUnits(BillItem item, String personId) {
+    final remaining = item.quantity - totalAssignedUnits(item.id);
     if (remaining <= 0) return;
-
-    final unassignedPeople = _people
-        .where((p) => unitsFor(itemId, p.id) == 0)
+    final ticked = costAssignmentFor(item.id)
+        .where((id) => id != personId)
         .toList();
-    if (unassignedPeople.length == 1) {
-      _unitAssignments[itemId]![unassignedPeople.first.id] = remaining;
-    }
+    final without = [
+      for (final p in _people)
+        if (unitsFor(item.id, p.id) == 0) p.id,
+    ];
+    final next = ticked.isNotEmpty ? ticked : without;
+    if (next.length == 1) _unitAssignments[item.id]![next.single] = remaining;
   }
 
   /// Everyone shares the item (claims and units cleared).
@@ -787,13 +818,20 @@ class BillSplitController extends ChangeNotifier {
     _recalculate();
   }
 
-  /// Applies an edit. Unit assignments are dropped if the new quantity is
-  /// smaller than the units already handed out.
+  /// Applies an edit. When the new quantity is smaller than the units given
+  /// out, the one person who had them has all that's left; several people
+  /// share it, since nobody said who has fewer now.
   void editItem(String itemId, BillItem updated) {
     _editedItems[itemId] = updated;
     if (updated.quantity < totalAssignedUnits(itemId)) {
-      _unitAssignments.remove(itemId);
-      _itemUnitModes.remove(itemId);
+      final holders = [for (final p in claimersOf(itemId)) p.id];
+      if (holders.length == 1) {
+        _unitAssignments[itemId] = {holders.single: updated.quantity};
+      } else {
+        _unitAssignments.remove(itemId);
+        _itemUnitModes.remove(itemId);
+        _itemAssignments[itemId] = holders;
+      }
     }
     _invalidate();
     _recalculate();

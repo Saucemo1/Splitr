@@ -52,6 +52,9 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
 
 ### Fixed
+- Splitting an item by units: someone's units can be raised after all are given out (they come from the one other person who has some, and the sheet says so), and someone set to none stays at none.
+- Changing an item's quantity: more units can be given after raising it, which was ignored and could crash. Lowering it keeps the item with the people who had it instead of charging everyone.
+- Holding + or − in the unit sheet no longer adds or removes one more on release.
 - The bill's total matches the receipt's printed total when the receipt rounds its item prices, and everyone's share adds up to it. It was a few cents short.
 - Receipts with "Qty  U.P  Item  Total" columns and Arabic names: the total on the right is the price, quantities are read, and totals printed with one decimal ("153.5") are no longer mistaken for the quantity. "Net Sales" is read as the subtotal and "Service12%" as the service charge.
 - Receipts photographed at a slight angle no longer pair prices with the wrong item. This mostly affected Arabic receipts, whose names and prices sit at opposite edges.

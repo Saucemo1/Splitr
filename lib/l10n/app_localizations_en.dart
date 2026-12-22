@@ -493,4 +493,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String groupFull(int count) {
     return 'That\'s the limit: $count people.';
   }
+
+  @override
+  String unitsTakenFrom(int count, String name) {
+    return '$count taken from $name';
+  }
 }

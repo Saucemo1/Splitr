@@ -497,4 +497,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String groupFull(int count) {
     return 'الحد الأقصى $count شخصًا.';
   }
+
+  @override
+  String unitsTakenFrom(int count, String name) {
+    return '$count من حصة $name';
+  }
 }

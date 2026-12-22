@@ -898,6 +898,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That\'s the limit: {count} people.'**
   String groupFull(int count);
+
+  /// No description provided for @unitsTakenFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} taken from {name}'**
+  String unitsTakenFrom(int count, String name);
 }
 
 class _AppLocalizationsDelegate
