@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/l10n/l10n.dart';
 import 'package:split_the_check/models/bill_models.dart';
-import 'package:split_the_check/screens/bill_splitter/face_tile.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
 import 'package:split_the_check/widgets/edit_item_sheet.dart';
@@ -95,18 +94,6 @@ void main() {
     expect(big(150000, null), isTrue);
     expect(big(90000, null), isFalse);
     expect(big(5000000, null, 'IDR'), isFalse, reason: 'rupiah run large');
-  });
-
-  test('big shares are written short', () {
-    final en = lookupAppLocalizations(const Locale('en'));
-    final ar = lookupAppLocalizations(const Locale('ar'));
-    expect(shortAmount(99999.5, 'SAR', en), '99,999.50');
-    expect(shortAmount(120000, 'SAR', en), '120K');
-    expect(shortAmount(4512000, 'SAR', en), '4.5M');
-    expect(shortAmount(999960, 'SAR', en), '1M');
-    expect(shortAmount(336333333338.33, 'SAR', en), '336.3B');
-    expect(shortAmount(4.2e12, 'SAR', en), '4.2T');
-    expect(shortAmount(4512000, 'SAR', ar), '4.5 مليون');
   });
 
   group('the item sheet', () {
@@ -210,7 +197,7 @@ void main() {
     });
   });
 
-  testWidgets('huge amounts fit the item row and the faces', (tester) async {
+  testWidgets('huge amounts fit the item row and the summary', (tester) async {
     final controller = BillSplitController();
     controller.startManualBill();
     controller.addItem(
@@ -238,7 +225,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('333B'), findsNWidgets(3));
-    expect(find.bySemanticsLabel('Add'), findsOneWidget);
+    expect(find.textContaining('333,000,000,005'), findsNWidgets(3));
   });
 }

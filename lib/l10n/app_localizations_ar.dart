@@ -81,9 +81,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorGeneric => 'حدث خطأ ما. حاول مرة أخرى.';
 
   @override
-  String get personNameHint => 'اسم الشخص';
-
-  @override
   String get duplicateName => 'هذا الاسم مضاف من قبل.';
 
   @override
@@ -108,16 +105,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String assignToEveryone(String item) {
-    return 'تعيين «$item» للجميع';
-  }
-
-  @override
-  String unassignEveryone(String item) {
-    return 'إلغاء تعيين «$item» على الجميع';
-  }
-
-  @override
   String personUnits(String name, int count, int total) {
     return '$name، $count من $total';
   }
@@ -128,7 +115,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get longPressTip => 'اضغط مطولاً على الصنف لتوزيع الكميات.';
+  String get longPressTip => 'اضغط مطولاً على الدائرة لتحديد الكمية.';
 
   @override
   String get billTotal => 'المبلغ الإجمالي';
@@ -197,7 +184,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get nothingAssignedBody =>
-      'لم يتم تعيين أصناف. اضغط على الاسم في أي صنف بالأعلى لتعيينه.';
+      'لم يتم تعيين أصناف. اضغط على دائرة الشخص في أي صنف بالأعلى لتعيينه.';
 
   @override
   String get done => 'تم';
@@ -397,43 +384,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get manualBillEmpty => 'أضف أصناف الفاتورة واحدًا تلو الآخر.';
 
   @override
-  String get whosSplitting => 'من سيشارك في الفاتورة؟';
-
-  @override
   String get addPersonButton => 'إضافة';
 
   @override
-  String peopleCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count شخص',
-      many: '$count شخصًا',
-      few: '$count أشخاص',
-      two: 'شخصان',
-      one: 'شخص واحد',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String personNumber(int number) {
-    return 'P$number';
+    return 'شخص $number';
   }
-
-  @override
-  String tapWhatOneHad(String name) {
-    return 'اضغط على طلبات $name';
-  }
-
-  @override
-  String tapWhatSomeShared(String names) {
-    return 'اضغط على ما تشاركه $names';
-  }
-
-  @override
-  String get pickPeopleHint =>
-      'اضغط على شخص، ثم على ما طلبه. الباقي مشترك بين الجميع.';
 
   @override
   String get sharedByEveryone => 'مشترك بين الجميع';
@@ -460,25 +416,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get viewReceiptPhoto => 'عرض صورة الفاتورة';
-
-  @override
-  String get addSomeone => 'إضافة شخص';
-
-  @override
-  String nameSomeone(String name) {
-    return 'تسمية $name';
-  }
-
-  @override
-  String get nameOptional => 'الاسم (اختياري)';
-
-  @override
-  String get savedNames => 'الأسماء المحفوظة';
-
-  @override
-  String removeFromGroup(String name) {
-    return 'حذف $name';
-  }
 
   @override
   String get editSavedName => 'اسم محفوظ';
@@ -525,22 +462,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get saveIt => 'حفظ';
 
   @override
-  String amountThousands(String amount) {
-    return '$amount ألف';
+  String get tapPlusHint =>
+      'اضغط + لإضافة شخص طلب الصنف. الباقي مشترك بين الجميع.';
+
+  @override
+  String get whosHere => 'المشاركون في الفاتورة';
+
+  @override
+  String get addName => 'إضافة اسم';
+
+  @override
+  String get someoneNew => 'شخص جديد';
+
+  @override
+  String get sharedItemsOnly => 'أصناف مشتركة فقط';
+
+  @override
+  String get peopleAndNames => 'الأشخاص والأسماء';
+
+  @override
+  String addPersonToItem(String item) {
+    return 'إضافة شخص طلب «$item»';
   }
 
   @override
-  String amountMillions(String amount) {
-    return '$amount مليون';
+  String get noPeopleYet =>
+      'اضغط + على أي صنف، أو زر الأشخاص للتقسيم بالتساوي.';
+
+  @override
+  String groupFull(int count) {
+    return 'الحد الأقصى $count شخصًا.';
   }
 
   @override
-  String amountBillions(String amount) {
-    return '$amount مليار';
-  }
-
-  @override
-  String amountTrillions(String amount) {
-    return '$amount تريليون';
+  String unitsTakenFrom(int count, String name) {
+    return '$count من حصة $name';
   }
 }

@@ -127,7 +127,11 @@ class _SwipeActionsState extends State<SwipeActions>
 
   void _settle(double to, [double velocity = 0]) {
     _pulled = to;
-    _reveal.animateWith(SpringSimulation(_spring, _reveal.value, to, velocity));
+    // Snapped, since a spring stops a hair short of its end: the card would
+    // never count as closed.
+    _reveal.animateWith(
+      SpringSimulation(_spring, _reveal.value, to, velocity, snapToEnd: true),
+    );
     if (to > 0) {
       SwipeActions._open.value = this;
     } else if (SwipeActions._open.value == this) {
@@ -228,10 +232,11 @@ class _SwipeActionsState extends State<SwipeActions>
               child: Stack(
                 children: [
                   card,
-                  // While open, a tap on the card only closes it.
+                  // While open, a tap on the card only closes it. Once it's
+                  // on its way shut, the card takes taps again.
                   Positioned.fill(
                     child: IgnorePointer(
-                      ignoring: !(_pulled > 0 || shown),
+                      ignoring: _pulled <= 0,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: close,

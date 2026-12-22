@@ -227,12 +227,6 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get errorGeneric;
 
-  /// No description provided for @personNameHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter person\'s name'**
-  String get personNameHint;
-
   /// No description provided for @duplicateName.
   ///
   /// In en, this message translates to:
@@ -269,18 +263,6 @@ abstract class AppLocalizations {
   /// **'Deleted {item}'**
   String deletedItem(String item);
 
-  /// No description provided for @assignToEveryone.
-  ///
-  /// In en, this message translates to:
-  /// **'Assign {item} to everyone'**
-  String assignToEveryone(String item);
-
-  /// No description provided for @unassignEveryone.
-  ///
-  /// In en, this message translates to:
-  /// **'Unassign everyone from {item}'**
-  String unassignEveryone(String item);
-
   /// No description provided for @personUnits.
   ///
   /// In en, this message translates to:
@@ -296,7 +278,7 @@ abstract class AppLocalizations {
   /// No description provided for @longPressTip.
   ///
   /// In en, this message translates to:
-  /// **'Long press to assign units.'**
+  /// **'Hold a circle to set how many they had.'**
   String get longPressTip;
 
   /// No description provided for @billTotal.
@@ -416,7 +398,7 @@ abstract class AppLocalizations {
   /// No description provided for @nothingAssignedBody.
   ///
   /// In en, this message translates to:
-  /// **'They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.'**
+  /// **'They owe nothing until items are assigned to them. Tap their circle on an item above to add it to their share.'**
   String get nothingAssignedBody;
 
   /// No description provided for @done.
@@ -725,47 +707,17 @@ abstract class AppLocalizations {
   /// **'Add each item from the receipt.'**
   String get manualBillEmpty;
 
-  /// No description provided for @whosSplitting.
-  ///
-  /// In en, this message translates to:
-  /// **'Who\'s splitting?'**
-  String get whosSplitting;
-
   /// No description provided for @addPersonButton.
   ///
   /// In en, this message translates to:
   /// **'Add'**
   String get addPersonButton;
 
-  /// No description provided for @peopleCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 person} other{{count} people}}'**
-  String peopleCount(int count);
-
   /// No description provided for @personNumber.
   ///
   /// In en, this message translates to:
-  /// **'P{number}'**
+  /// **'Person {number}'**
   String personNumber(int number);
-
-  /// No description provided for @tapWhatOneHad.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap what {name} had'**
-  String tapWhatOneHad(String name);
-
-  /// No description provided for @tapWhatSomeShared.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap what {names} shared'**
-  String tapWhatSomeShared(String names);
-
-  /// No description provided for @pickPeopleHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a person, then tap what they had. Everything else is shared.'**
-  String get pickPeopleHint;
 
   /// No description provided for @sharedByEveryone.
   ///
@@ -814,36 +766,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View receipt photo'**
   String get viewReceiptPhoto;
-
-  /// No description provided for @addSomeone.
-  ///
-  /// In en, this message translates to:
-  /// **'Add someone'**
-  String get addSomeone;
-
-  /// No description provided for @nameSomeone.
-  ///
-  /// In en, this message translates to:
-  /// **'Name {name}'**
-  String nameSomeone(String name);
-
-  /// No description provided for @nameOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Name (optional)'**
-  String get nameOptional;
-
-  /// No description provided for @savedNames.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved names'**
-  String get savedNames;
-
-  /// No description provided for @removeFromGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove {name}'**
-  String removeFromGroup(String name);
 
   /// No description provided for @editSavedName.
   ///
@@ -917,29 +839,65 @@ abstract class AppLocalizations {
   /// **'Save it'**
   String get saveIt;
 
-  /// No description provided for @amountThousands.
+  /// No description provided for @tapPlusHint.
   ///
   /// In en, this message translates to:
-  /// **'{amount}K'**
-  String amountThousands(String amount);
+  /// **'Tap + to add a person who had it. Everything else is shared.'**
+  String get tapPlusHint;
 
-  /// No description provided for @amountMillions.
+  /// No description provided for @whosHere.
   ///
   /// In en, this message translates to:
-  /// **'{amount}M'**
-  String amountMillions(String amount);
+  /// **'Who\'s here?'**
+  String get whosHere;
 
-  /// No description provided for @amountBillions.
+  /// No description provided for @addName.
   ///
   /// In en, this message translates to:
-  /// **'{amount}B'**
-  String amountBillions(String amount);
+  /// **'Add name'**
+  String get addName;
 
-  /// No description provided for @amountTrillions.
+  /// No description provided for @someoneNew.
   ///
   /// In en, this message translates to:
-  /// **'{amount}T'**
-  String amountTrillions(String amount);
+  /// **'Someone new'**
+  String get someoneNew;
+
+  /// No description provided for @sharedItemsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared items only'**
+  String get sharedItemsOnly;
+
+  /// No description provided for @peopleAndNames.
+  ///
+  /// In en, this message translates to:
+  /// **'People and names'**
+  String get peopleAndNames;
+
+  /// No description provided for @addPersonToItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Add someone who had {item}'**
+  String addPersonToItem(String item);
+
+  /// No description provided for @noPeopleYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + on an item, or the person button to split it evenly.'**
+  String get noPeopleYet;
+
+  /// No description provided for @groupFull.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s the limit: {count} people.'**
+  String groupFull(int count);
+
+  /// No description provided for @unitsTakenFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} taken from {name}'**
+  String unitsTakenFrom(int count, String name);
 }
 
 class _AppLocalizationsDelegate

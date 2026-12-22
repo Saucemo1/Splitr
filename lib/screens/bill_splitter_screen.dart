@@ -14,8 +14,7 @@ import '../services/recent_names.dart';
 import '../widgets/alert_message.dart';
 import 'bill_splitter/add_bill_section.dart';
 import 'bill_splitter/assign_items_section.dart';
-import 'bill_splitter/face_tile.dart';
-import 'bill_splitter/people_section.dart';
+import 'bill_splitter/people_sheet.dart';
 import 'bill_splitter/split_results_section.dart';
 import 'live_scan_screen.dart';
 import '../ui/text_size.dart';
@@ -23,8 +22,8 @@ import '../ui/text_size.dart';
 /// The longest side, in pixels, of a photo picked from the library.
 const double maxPhotoSide = 4096;
 
-/// The app's single screen: add a bill, then one page with who's
-/// splitting, the items and everyone's share. State and rules live in [BillSplitController]; this widget lays
+/// The app's single screen: add a bill, then one page with the items, who
+/// had them and everyone's share. State and rules live in [BillSplitController]; this widget lays
 /// out the sections and handles the image picker.
 class BillSplitterScreen extends StatefulWidget {
   const BillSplitterScreen({
@@ -52,14 +51,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       widget.controller ?? BillSplitController();
   final _imagePicker = ImagePicker();
   late final RecentNames _recentNames = widget.recentNames ?? FileRecentNames();
-  final _scroll = ScrollController();
-  final _bodyKey = GlobalKey();
-  final _stripKey = GlobalKey();
-  final _peopleKey = GlobalKey<PeopleSectionState>();
-
-  /// Once the people card reaches the top: how far its title line and
-  /// names have folded away (0 to 1), or null while it's in its place.
-  final _fold = ValueNotifier<double?>(null);
   ParsedBill? _lastBill;
 
   @override
@@ -70,9 +61,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
 
   /// Tells the app's language about each newly scanned receipt, so an
   /// Arabic receipt switches the app to Arabic.
-  ///
-  /// A bill after an empty screen also starts the group with "Me", once
-  /// the language has followed the receipt.
   void _reportNewBill() {
     final bill = _controller.parsedBill;
     if (bill == null) {
@@ -80,45 +68,14 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       return;
     }
     if (!mounted || identical(bill, _lastBill)) return;
-    final first = _lastBill == null;
     _lastBill = bill;
     AppLanguageScope.read(context)?.receiptScanned(bill);
-    if (first) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.addNumberedIfEmpty(context.l10n.personNumber);
-      });
-    }
   }
 
-  /// Gap left above the pinned card.
-  static const _pinGap = 6.0;
-
-  /// How far the page scrolls while the card's title line folds away.
-  static const _foldDistance = 44.0;
-
-  /// Pins a copy of the people card once the card reaches the top, folding
-  /// its title line and names as the page keeps scrolling.
-  void _updatePinned() {
-    if (!mounted) return;
-    final card = _stripKey.currentContext?.findRenderObject() as RenderBox?;
-    final body = _bodyKey.currentContext?.findRenderObject() as RenderBox?;
-    double? fold;
-    if (card != null && body != null && card.attached && card.hasSize) {
-      final top = card.localToGlobal(Offset.zero, ancestor: body).dy;
-      if (top < _pinGap && _controller.people.isNotEmpty) {
-        fold = ((_pinGap - top) / _foldDistance).clamp(0.0, 1.0);
-      }
-    }
-    _fold.value = fold;
-  }
-
-  void _afterLayout() =>
-      WidgetsBinding.instance.addPostFrameCallback((_) => _updatePinned());
+  void _showPeople() => showPeopleSheet(context, _controller, _recentNames);
 
   @override
   void dispose() {
-    _scroll.dispose();
-    _fold.dispose();
     _controller.removeListener(_reportNewBill);
     if (widget.controller == null) {
       _controller.dispose();
@@ -278,67 +235,28 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         child: GestureDetector(
           // Dismiss the keyboard when tapping outside text fields.
           onTap: () => FocusScope.of(context).unfocus(),
-          child: Stack(
-            key: _bodyKey,
-            children: [
-              NotificationListener<ScrollNotification>(
-                onNotification: (_) {
-                  _updatePinned();
-                  return false;
-                },
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: ListenableBuilder(
-                    listenable: _controller,
-                    builder: (context, _) {
-                      _afterLayout();
-                      return _buildSections(context);
-                    },
-                  ),
-                ),
-              ),
-              ValueListenableBuilder(
-                valueListenable: _fold,
-                builder: (context, fold, _) {
-                  final people = _peopleKey.currentState;
-                  if (fold == null || people == null) {
-                    return const SizedBox.shrink();
-                  }
-                  return Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, _pinGap, 16, 0),
-                        child: ListenableBuilder(
-                          listenable: Listenable.merge([
-                            _controller,
-                            people.saved,
-                          ]),
-                          builder: (context, _) => PinnedPeopleCard(
-                            child: people.buildCard(
-                              context,
-                              fold: fold,
-                              pinned: true,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) => _buildSections(context),
+            ),
           ),
         ),
+      ),
+      floatingActionButton: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) => _controller.effectiveItems.isEmpty
+            ? const SizedBox.shrink()
+            : FloatingActionButton(
+                onPressed: _showPeople,
+                tooltip: context.l10n.peopleAndNames,
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                shape: const CircleBorder(),
+                child: const Icon(Icons.person_add_alt_1),
+              ),
       ),
     );
   }
@@ -371,26 +289,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         ),
         const SizedBox(height: 12),
         if (hasBill) ...[
-          const SizedBox(height: 16),
-          // While the copy is pinned, the card in the page is hidden. The
-          // copy folds faster than the page scrolls, so the card would
-          // otherwise show below it.
-          ValueListenableBuilder(
-            valueListenable: _fold,
-            builder: (context, fold, card) => IgnorePointer(
-              ignoring: fold != null,
-              child: Opacity(opacity: fold == null ? 1 : 0, child: card),
-            ),
-            child: PeopleSection(
-              key: _peopleKey,
-              controller: _controller,
-              recentNames: _recentNames,
-              stripKey: _stripKey,
-            ),
-          ),
           AssignItemsSection(controller: _controller),
-          if (_controller.people.length >= 2 &&
-              _controller.effectiveItems.isNotEmpty)
+          if (_controller.effectiveItems.isNotEmpty)
             SplitResultsSection(controller: _controller),
           const SizedBox(height: 24),
           Center(
@@ -401,7 +301,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
               style: TextButton.styleFrom(foregroundColor: colors.error),
             ),
           ),
-          const SizedBox(height: 12),
+          // Room to scroll the last buttons clear of the floating one.
+          const SizedBox(height: 76),
         ],
       ],
     );

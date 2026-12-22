@@ -45,7 +45,7 @@ class SplitResultsSection extends StatelessWidget {
     final bill = controller.parsedBill!;
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final initials = initialsFor(controller.people);
+    final initials = initialsOf(controller);
     final remaining = controller.remainingToAssign;
     String money(double amount) =>
         BillProcessor.formatCurrency(amount, bill.currency);
@@ -64,7 +64,19 @@ class SplitResultsSection extends StatelessWidget {
           margin: EdgeInsets.zero,
           clipBehavior: Clip.antiAlias,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (splits.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Text(
+                    l10n.noPeopleYet,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               for (var i = 0; i < splits.length; i++) ...[
                 if (i > 0)
                   Divider(height: 1, indent: 66, color: colors.outline),
@@ -80,7 +92,7 @@ class SplitResultsSection extends StatelessWidget {
         ),
         // The shares always add up when everything is assigned, so only
         // units nobody has yet get a line.
-        if (remaining > 0) ...[
+        if (splits.isNotEmpty && remaining > 0) ...[
           const SizedBox(height: 10),
           Row(
             children: [
@@ -106,7 +118,9 @@ class SplitResultsSection extends StatelessWidget {
           child: Builder(
             // Own context so the iPad share popover anchors to this button.
             builder: (buttonContext) => FilledButton.icon(
-              onPressed: () => shareWithGroup(buttonContext, controller),
+              onPressed: splits.isEmpty
+                  ? null
+                  : () => shareWithGroup(buttonContext, controller),
               icon: const Icon(Icons.ios_share),
               label: Text(l10n.shareWithGroup),
               style: FilledButton.styleFrom(

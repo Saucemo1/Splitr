@@ -1,117 +1,123 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../controllers/bill_split_controller.dart';
 import '../../models/bill_models.dart';
 import '../../theme/person_colors.dart';
 
-/// Short labels for faces: the first letter, or two when someone else
-/// starts with the same one (Sam "Sa", Sara "Sr"; Person 2 "P2"), because
-/// colours repeat after eight people.
-Map<String, String> initialsFor(List<Person> people) {
-  String first(Person p) =>
-      p.name.trim().characters.firstOrNull?.toUpperCase() ?? '?';
-
+/// Two letters for each named person: the first of each name for "Maya
+/// Ali" (MA), else the first two (Maya, Ma). When someone earlier has the
+/// same pair, the first letter goes with the next free one (Mazen, Mz).
+///
+/// People [isUnnamed] says nobody named are only a colour, so their label
+/// is empty, until there are more people than colours; then it's their
+/// number.
+Map<String, String> initialsFor(
+  List<Person> people, {
+  bool Function(String personId)? isUnnamed,
+}) {
   final result = <String, String>{};
+  final used = <String>{};
   for (final p in people) {
-    // A numbered person ("P1", "P12") shows the whole label.
-    if (RegExp(r'^\p{L}\d{1,2}$', unicode: true).hasMatch(p.name.trim())) {
-      result[p.id] = p.name.trim().toUpperCase();
+    if (isUnnamed?.call(p.id) ?? false) {
+      result[p.id] = people.length > PersonColors.colorNames.length
+          ? RegExp(r'\d+').firstMatch(p.name)?.group(0) ?? ''
+          : '';
       continue;
     }
-    final letter = first(p);
-    if (!people.any((o) => o.id != p.id && first(o) == letter)) {
-      result[p.id] = letter;
-      continue;
-    }
-    final digits = RegExp(r'\d+').firstMatch(p.name)?.group(0);
-    final rest = p.name
-        .trim()
-        .characters
-        .skip(1)
-        .where((c) => c.trim().isNotEmpty);
-    final options = [
-      if (digits != null) '$letter$digits',
-      for (final c in rest) '$letter${c.toLowerCase()}',
+    final words = [
+      for (final word in p.name.trim().split(RegExp(r'\s+')))
+        if (word.isNotEmpty) word.characters.toList(),
     ];
-    // The first one nobody earlier in the list already has.
-    result[p.id] = options.firstWhere(
-      (label) => !result.values.contains(label),
-      orElse: () => options.firstOrNull ?? letter,
-    );
+    if (words.isEmpty) {
+      result[p.id] = '?';
+      continue;
+    }
+    final first = words.first.first.toUpperCase();
+    final options = [
+      if (words.length > 1) '$first${words.last.first.toUpperCase()}',
+      for (final c in words.first.skip(1)) '$first${c.toLowerCase()}',
+      for (final word in words.skip(1))
+        for (final c in word) '$first${c.toLowerCase()}',
+    ];
+    if (options.isEmpty) options.add(first);
+    var number = 2;
+    while (options.every(used.contains)) {
+      options.add('$first${number++}');
+    }
+    final label = options.firstWhere((o) => !used.contains(o));
+    used.add(label);
+    result[p.id] = label;
   }
   return result;
 }
 
+/// The letters everyone's circle shows on the bill now.
+Map<String, String> initialsOf(BillSplitController controller) =>
+    initialsFor(controller.people, isUnnamed: controller.isPlaceholder);
+
 Color personColor(Person person) =>
     PersonColors.getColorTheme(person.color)['ring']!;
 
-/// A person's round face with their initials.
-/// How far the selection ring reaches outside a face.
-const faceRingOutset = 6.0;
-
-/// The gap between a face and the line under it: the ring plus a little
-/// air, so a picked face's ring never touches its name.
-const faceLabelGap = faceRingOutset + 3;
-
+/// A person's round face with their initials, if they have any.
 class PersonFace extends StatelessWidget {
   const PersonFace({
     super.key,
     required this.person,
     required this.initials,
     this.size = 46,
-    this.selected = false,
-    this.dimmed = false,
     this.border = 0,
   });
 
   final Person person;
   final String initials;
   final double size;
-  final bool selected;
-  final bool dimmed;
 
   /// A white ring, to separate overlapping faces.
   final double border;
 
   @override
   Widget build(BuildContext context) {
-    final color = personColor(person);
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 150),
-      opacity: dimmed ? 0.45 : 1,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: border > 0
-              ? Border.all(color: Colors.white, width: border)
-              : null,
-          boxShadow: selected
-              // Shadows paint in order: the coloured ring first, then a
-              // white gap over its inner part.
-              ? [
-                  BoxShadow(color: color, spreadRadius: faceRingOutset),
-                  const BoxShadow(color: Colors.white, spreadRadius: 3),
-                ]
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          initials,
-          maxLines: 1,
-          // The letters stay the circle's size whatever the text size.
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: size * (initials.characters.length > 1 ? 0.32 : 0.38),
-          ),
-        ),
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: personColor(person),
+        shape: BoxShape.circle,
+        border: border > 0
+            ? Border.all(color: Colors.white, width: border)
+            : null,
       ),
+      alignment: Alignment.center,
+      child: FaceLetters(initials, size: size, color: Colors.white),
     );
   }
+}
+
+/// The letters in a circle [size] across.
+class FaceLetters extends StatelessWidget {
+  const FaceLetters(
+    this.letters, {
+    super.key,
+    required this.size,
+    required this.color,
+  });
+
+  final String letters;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    letters,
+    maxLines: 1,
+    // The letters stay the circle's size whatever the text size.
+    textScaler: TextScaler.noScaling,
+    style: TextStyle(
+      color: color,
+      fontWeight: FontWeight.w800,
+      fontSize: size * 0.36,
+    ),
+  );
 }
 
 /// Up to [max] overlapping faces, then "+N".

@@ -152,18 +152,21 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('من سيشارك في الفاتورة؟'), findsOneWidget);
+    expect(find.textContaining('اضغط + لإضافة شخص'), findsOneWidget);
     expect(find.text('20.70'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.text('من سيشارك في الفاتورة؟'))),
+      Directionality.of(
+        tester.element(find.textContaining('اضغط + لإضافة شخص')),
+      ),
       TextDirection.rtl,
     );
-    // The group starts with "Me", named in the receipt's language.
-    expect(controller.people.map((p) => p.name), ['P1']);
+    expect(controller.people, isEmpty);
 
-    controller.addPerson('سارة');
+    controller
+      ..addPerson('سارة')
+      ..addPerson('أحمد');
     await tester.pump();
-    // Each face shows its share as a plain number.
+    // The summary shows each share as a plain number.
     expect(find.text('10.35'), findsWidgets);
 
     // The toggle stays in the same corner in both languages.
@@ -177,10 +180,12 @@ void main() {
       tester.getRect(find.text('العربية')).right,
       moreOrLessEquals(englishToggle.right),
     );
-    expect(find.text("Who's splitting?"), findsOneWidget);
+    expect(find.textContaining('Tap + to add a person'), findsOneWidget);
     expect(find.text('10.35'), findsWidgets);
     expect(
-      Directionality.of(tester.element(find.text("Who's splitting?"))),
+      Directionality.of(
+        tester.element(find.textContaining('Tap + to add a person')),
+      ),
       TextDirection.ltr,
     );
   });

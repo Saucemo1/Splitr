@@ -6,8 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../controllers/bill_split_controller.dart';
 import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
-import '../../theme/person_colors.dart';
-import '../../ui/chips/app_chip.dart';
+import '../../ui/press_fade.dart';
 import '../../widgets/edit_item_sheet.dart';
 import '../../widgets/unit_selector_sheet.dart';
 import 'bill_summary_card.dart';
@@ -16,11 +15,14 @@ import 'swipe_actions.dart';
 import 'undo_snack_bar.dart';
 import '../../ui/text_size.dart';
 
-/// The receipt's items. Each says who had it: faces, or "Shared" when
-/// nobody has claimed it, so the bill always adds up. With faces picked
-/// above, a tap marks an item as theirs; with nobody picked, a tap opens the
-/// item to show every name and change who had it. Swipe toward the end to
-/// delete an item, toward the start to edit it.
+/// From this many people on, an item shows only who had it, and opens to
+/// show everyone.
+const compactFrom = 6;
+
+/// The receipt's items, each with a circle for everyone and a +. Tapping a
+/// circle ticks that person on the item or takes them off; + adds someone
+/// new who had it. An item nobody is ticked on is shared by everyone, so
+/// the bill always adds up. Slide an item to edit or delete it.
 class AssignItemsSection extends StatelessWidget {
   const AssignItemsSection({super.key, required this.controller});
 
@@ -31,7 +33,7 @@ class AssignItemsSection extends StatelessWidget {
     final isManual = controller.parsedBill!.source == ScanSource.manual;
     final hint = Theme.of(context).colorScheme.onSurfaceVariant;
     final items = controller.effectiveItems;
-    final initials = initialsFor(controller.people);
+    final initials = initialsOf(controller);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,10 +52,9 @@ class AssignItemsSection extends StatelessWidget {
               ),
             ),
           )
-        else if (controller.people.length >= 2 &&
-            controller.selectedPeople.isEmpty)
+        else
           Text(
-            context.l10n.pickPeopleHint,
+            context.l10n.tapPlusHint,
             style: TextStyle(color: hint, fontSize: 13),
           ),
         const SizedBox(height: 10),
@@ -168,13 +169,12 @@ class _ItemCardState extends State<_ItemCard> {
         originalItem: controller.originalScannedItem(item.id) ?? item,
         currency: controller.parsedBill!.currency,
         biggestOtherItem: _biggestItem(
-          controller.parsedBill!.items.where((i) => i.id != item.id),
+          controller.effectiveItems.where((i) => i.id != item.id),
         ),
         onSave: (updated) {
           controller.editItem(item.id, updated);
           HapticFeedback.lightImpact();
         },
-        onPreview: (preview) => controller.editItem(item.id, preview),
       ),
     );
   }
@@ -184,47 +184,14 @@ class _ItemCardState extends State<_ItemCard> {
     setState(() => _expanded = !_expanded);
   }
 
-  void _onTap() {
-    if (controller.claim(item.id)) {
-      HapticFeedback.selectionClick();
-    } else {
-      _toggleExpanded();
-    }
-  }
-
-  /// Hold an item with several units to split it by units: straight to
-  /// the picked person's units when one is picked, otherwise open it.
-  void _onLongPress(BuildContext context) {
-    final picked = controller.selectedPeople;
-    if (item.quantity > 1 && picked.length == 1) {
-      HapticFeedback.mediumImpact();
-      showUnitSelector(context, controller, item.id, picked.single.id);
-    } else if (!_expanded) {
-      _toggleExpanded();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final currency = controller.parsedBill!.currency;
     final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final claimers = controller.claimersOf(item.id);
-    final picked = controller.selectedPeople;
-    final pickedHaveIt =
-        picked.isNotEmpty && picked.every((p) => claimers.contains(p));
-    final tint = pickedHaveIt
-        ? PersonColors.getColorTheme(picked.first.color)['unselected']
-        : null;
-    final unpaid = controller.isUnassigned(item.id);
-    final names = claimers.isEmpty
-        ? l10n.sharedByEveryone
-        : [
-            for (final p in claimers)
-              controller.isInUnitMode(item.id)
-                  ? '${p.name} ×${controller.unitsFor(item.id, p.id)}'
-                  : p.name,
-          ].join(l10n.listSeparator);
+    final compact = controller.people.length >= compactFrom;
+    final open = !compact || _expanded;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -232,15 +199,12 @@ class _ItemCardState extends State<_ItemCard> {
         key: Key('item_${item.id}'),
         editLabel: l10n.editAction,
         deleteLabel: l10n.deleteAction,
-        cardColor: tint,
         onEdit: () => _showEditSheet(context),
         onDelete: () => _deleteWithUndo(context),
         child: Card(
           margin: EdgeInsets.zero,
-          color: tint,
           child: InkWell(
-            onTap: _onTap,
-            onLongPress: () => _onLongPress(context),
+            onTap: compact ? _toggleExpanded : null,
             child: AnimatedSize(
               duration: const Duration(milliseconds: 200),
               alignment: AlignmentDirectional.topCenter,
@@ -288,79 +252,64 @@ class _ItemCardState extends State<_ItemCard> {
                             ),
                         ],
                       ),
-                      who: claimers.isEmpty
-                          ? // "Shared" only says so: it never opens the item.
-                            // With someone picked it claims, like the card.
-                            Semantics(
-                              label: l10n.itemNames(item.description, names),
-                              excludeSemantics: true,
-                              child: GestureDetector(
-                                onTap: () {
-                                  if (controller.claim(item.id)) {
-                                    HapticFeedback.selectionClick();
-                                  }
-                                },
-                                behavior: HitTestBehavior.opaque,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: _SharedPill(warning: unpaid),
-                                ),
-                              ),
+                      who: compact
+                          ? _Who(
+                              item: item,
+                              claimers: claimers,
+                              shared: controller.isShared(item.id),
+                              initials: widget.initials,
+                              expanded: _expanded,
+                              onToggle: _toggleExpanded,
                             )
-                          : Semantics(
-                              button: true,
-                              label: l10n.itemNames(item.description, names),
-                              excludeSemantics: true,
-                              onTap: _toggleExpanded,
-                              child: GestureDetector(
-                                // The faces always open the item, even while
-                                // people are picked, to see every name.
-                                onTap: _toggleExpanded,
-                                behavior: HitTestBehavior.opaque,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: FaceStack(
-                                    people: claimers,
-                                    initials: widget.initials,
-                                  ),
+                          : null,
+                      price: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width * 0.38,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                BillProcessor.formatCurrency(
+                                  item.totalPrice,
+                                  currency,
+                                ),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  color: controller.isQuantityOrUnitEdited(item)
+                                      ? Colors.orange
+                                      : colors.onSurface,
                                 ),
                               ),
-                            ),
-                      price: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * 0.38,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Text(
-                            BillProcessor.formatCurrency(
-                              item.totalPrice,
-                              currency,
-                            ),
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: controller.isQuantityOrUnitEdited(item)
-                                  ? Colors.orange
-                                  : colors.onSurface,
                             ),
                           ),
-                        ),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width * 0.38,
+                            ),
+                            child: _Status(controller: controller, item: item),
+                          ),
+                        ],
                       ),
                     ),
-                    if (_expanded) ...[
-                      const SizedBox(height: 12),
-                      _PersonChips(
+                    if (open) ...[
+                      const SizedBox(height: 8),
+                      _PersonCircles(
                         key: const ValueKey('item-people'),
                         controller: controller,
                         item: item,
+                        initials: widget.initials,
                       ),
+                      // Units only matter once two people split them.
                       if (item.quantity > 1 &&
-                          !controller.isInUnitMode(item.id)) ...[
-                        const SizedBox(height: 10),
+                          claimers.length > 1 &&
+                          !controller.isInUnitMode(item.id))
                         const _LongPressTip(),
-                      ],
                     ],
                   ],
                 ),
@@ -373,46 +322,106 @@ class _ItemCardState extends State<_ItemCard> {
   }
 }
 
-/// Nobody has claimed the item, so everyone pays for it; amber when units
-/// of it are still unpaid.
-class _SharedPill extends StatelessWidget {
-  const _SharedPill({required this.warning});
+/// Under an item's price: "Shared" when nobody is ticked, or how many
+/// units nobody has yet.
+class _Status extends StatelessWidget {
+  const _Status({required this.controller, required this.item});
 
-  final bool warning;
+  final BillSplitController controller;
+  final BillItem item;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: warning ? Colors.orange.shade50 : colors.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.groups_outlined,
-            size: 14,
-            color: warning ? Colors.orange.shade800 : colors.onSurfaceVariant,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            context.l10n.shared,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: warning ? Colors.orange.shade800 : colors.onSurfaceVariant,
-            ),
-          ),
-        ],
+    if (controller.people.isEmpty) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    if (controller.isShared(item.id)) {
+      return Text(
+        l10n.shared,
+        style: TextStyle(
+          fontSize: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    final left = item.quantity - controller.totalAssignedUnits(item.id);
+    if (!controller.isInUnitMode(item.id) || left <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Text(
+      l10n.unassignedUnits(left, item.quantity),
+      textAlign: TextAlign.end,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: Colors.orange.shade800,
       ),
     );
   }
 }
 
-/// Opens the unit picker for one person on one item.
+/// On a compact card: who had the item, and the button that opens it.
+class _Who extends StatelessWidget {
+  const _Who({
+    required this.item,
+    required this.claimers,
+    required this.shared,
+    required this.initials,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final BillItem item;
+  final List<Person> claimers;
+  final bool shared;
+  final Map<String, String> initials;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        if (claimers.isNotEmpty)
+          FaceStack(people: claimers, initials: initials),
+        Semantics(
+          container: true,
+          button: true,
+          expanded: expanded,
+          label: l10n.itemNames(
+            item.description,
+            shared
+                ? l10n.sharedByEveryone
+                : claimers.map((p) => p.name).join(l10n.listSeparator),
+          ),
+          excludeSemantics: true,
+          onTap: onToggle,
+          child: PressFade(
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: CircleAvatar(
+                radius: 15,
+                backgroundColor: colors.primaryContainer,
+                child: Icon(
+                  expanded ? Icons.close : Icons.add,
+                  size: 18,
+                  color: colors.primary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens the unit picker for one person on one item. Someone the item's +
+/// just added goes again if they end up with no units.
 void showUnitSelector(
   BuildContext context,
   BillSplitController controller,
@@ -437,137 +446,237 @@ void showUnitSelector(
       item: current,
       person: person,
       initialUnits: initialUnits,
-      maxUnits: current.quantity - totalAssigned + initialUnits,
+      maxUnits: controller.maxUnitsFor(itemId, personId),
+      takesFrom: controller.unitsComeFrom(itemId, personId)?.name,
       totalAssigned: totalAssigned,
       onAssign: (units) => controller.setUnits(itemId, personId, units),
     ),
-  );
+  ).whenComplete(() => controller.dropIfUnused(personId));
 }
 
-class _PersonChips extends StatelessWidget {
-  const _PersonChips({super.key, required this.controller, required this.item});
+/// Everyone's circle, filled for those who had the item, then the +.
+class _PersonCircles extends StatelessWidget {
+  const _PersonCircles({
+    super.key,
+    required this.controller,
+    required this.item,
+    required this.initials,
+  });
 
   final BillSplitController controller;
   final BillItem item;
+  final Map<String, String> initials;
 
-  void _showUnitSelector(BuildContext context, String personId) =>
-      showUnitSelector(context, controller, item.id, personId);
+  void _tap(BuildContext context, Person person) {
+    HapticFeedback.selectionClick();
+    if (controller.tapPerson(item.id, person.id)) {
+      showUnitSelector(context, controller, item.id, person.id);
+    }
+  }
+
+  void _add(BuildContext context) {
+    HapticFeedback.lightImpact();
+    final asksUnits = controller.addPersonTo(
+      item.id,
+      context.l10n.personNumber,
+    );
+    if (asksUnits != null) {
+      showUnitSelector(context, controller, item.id, asksUnits);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final people = controller.people;
-    final isInUnitMode = controller.isInUnitMode(item.id);
-    final costAssignment = controller.costAssignmentFor(item.id);
-    final unitAssignment = controller.unitAssignmentFor(item.id);
-    // Nobody claimed is everyone sharing.
-    final isAllSelected = people.isNotEmpty && controller.isShared(item.id);
+    final claimers = controller.claimersOf(item.id);
+    // With every unit given out there's none left for someone new.
+    final canAdd =
+        !controller.isFull &&
+        (!controller.isInUnitMode(item.id) ||
+            controller.totalAssignedUnits(item.id) < item.quantity);
 
     return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+      spacing: 4,
+      runSpacing: 2,
       children: [
-        AppChip(
-          label: '',
-          semanticsLabel: isAllSelected
-              ? context.l10n.unassignEveryone(item.description)
-              : context.l10n.assignToEveryone(item.description),
-          isSelected: isAllSelected,
-          variant: AppChipVariant.utility,
-          leading: Icon(
-            isAllSelected ? Icons.group : Icons.group_outlined,
-            size: 20,
-            color: isAllSelected ? colors.onSecondary : colors.onSurface,
+        for (final person in controller.people)
+          _PersonCircle(
+            key: ValueKey('${item.id}_${person.id}'),
+            person: person,
+            letters: initials[person.id] ?? '',
+            ticked: claimers.contains(person),
+            units: controller.isInUnitMode(item.id)
+                ? controller.unitsFor(item.id, person.id)
+                : 0,
+            label: controller.unitsFor(item.id, person.id) > 0
+                ? l10n.itemNames(
+                    item.description,
+                    l10n.personUnits(
+                      person.name,
+                      controller.unitsFor(item.id, person.id),
+                      item.quantity,
+                    ),
+                  )
+                : l10n.itemNames(item.description, person.name),
+            onTap: () => _tap(context, person),
+            onLongPress: item.quantity > 1
+                ? () {
+                    HapticFeedback.mediumImpact();
+                    showUnitSelector(context, controller, item.id, person.id);
+                  }
+                : null,
           ),
-          onTap: () => controller.selectAll(item.id),
-        ),
-        for (final person in people)
-          _personChip(
-            context,
-            person,
-            isInUnitMode,
-            costAssignment,
-            unitAssignment,
+        if (canAdd)
+          Semantics(
+            container: true,
+            button: true,
+            label: l10n.addPersonToItem(item.description),
+            excludeSemantics: true,
+            onTap: () => _add(context),
+            child: PressFade(
+              key: ValueKey('add_${item.id}'),
+              onTap: () => _add(context),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: colors.primaryContainer,
+                  child: Icon(Icons.add, size: 22, color: colors.primary),
+                ),
+              ),
+            ),
           ),
       ],
     );
   }
+}
 
-  Widget _personChip(
-    BuildContext context,
-    Person person,
-    bool isInUnitMode,
-    List<String> costAssignment,
-    Map<String, int> unitAssignment,
-  ) {
-    final unitCount = unitAssignment[person.id] ?? 0;
-    final isSelected = isInUnitMode
-        ? unitCount > 0
-        : costAssignment.contains(person.id);
-    final colorTheme = PersonColors.getColorTheme(person.color);
+/// One person on one item: filled when they had it, with their letters or,
+/// unnamed, a tick; an outline of their colour when they didn't.
+class _PersonCircle extends StatelessWidget {
+  const _PersonCircle({
+    super.key,
+    required this.person,
+    required this.letters,
+    required this.ticked,
+    required this.units,
+    required this.label,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
-    void onTap() {
-      if (controller.tapPerson(item.id, person.id)) {
-        _showUnitSelector(context, person.id);
-      }
-    }
+  final Person person;
+  final String letters;
+  final bool ticked;
 
-    return GestureDetector(
-      onLongPress: () {
-        if (item.quantity > 1) _showUnitSelector(context, person.id);
-      },
-      child: AppChip(
-        label: isInUnitMode && unitCount > 0
-            ? '${person.name} • $unitCount'
-            : person.name,
-        semanticsLabel: isInUnitMode && unitCount > 0
-            ? context.l10n.personUnits(person.name, unitCount, item.quantity)
-            : person.name,
-        isSelected: isSelected,
-        variant: AppChipVariant.tonal,
-        backgroundColor: colorTheme['unselected'],
-        selectedBackgroundColor: colorTheme['selected'],
-        ringColor: colorTheme['ring'],
+  /// How many units they had, when the item is split by units.
+  final int units;
+  final String label;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  static const _size = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = personColor(person);
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: ticked,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: PressFade(
         onTap: onTap,
-        onSelectionChanged: onTap,
+        onLongPress: onLongPress,
+        // 46 points to tap around a 40-point circle.
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: _size,
+                height: _size,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ticked
+                      ? color
+                      : Color.lerp(colors.surface, color, 0.13),
+                  border: Border.all(color: color, width: 2.5),
+                ),
+                child: letters.isNotEmpty
+                    ? FaceLetters(
+                        letters,
+                        size: _size,
+                        color: ticked
+                            ? Colors.white
+                            : Color.lerp(color, Colors.black, 0.45)!,
+                      )
+                    : ticked
+                    ? const Icon(Icons.check, size: 20, color: Colors.white)
+                    : null,
+              ),
+              if (units > 0)
+                PositionedDirectional(
+                  end: -3,
+                  bottom: -3,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: color, width: 1.5),
+                    ),
+                    child: Text(
+                      '$units',
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Swipe toward the end (right in English) to delete, toward the start to
-/// edit. The colour behind the card has the card's own rounded shape and
-/// says what letting go will do; the phone ticks when the swipe has gone
-/// far enough to act, and again if it's pulled back.
+/// How to split an item's units, once more than one person had it.
 class _LongPressTip extends StatelessWidget {
   const _LongPressTip();
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.primaryContainer.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.info_outline, size: 16, color: colors.onPrimaryContainer),
-          const SizedBox(width: 8),
-          Text(
-            context.l10n.longPressTip,
-            style: TextStyle(fontSize: 12, color: colors.onPrimaryContainer),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        context.l10n.longPressTip,
+        style: TextStyle(
+          fontSize: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
 }
 
-/// An item's name, who had it and its price: side by side, or with big
-/// text the name on its own line above the other two.
+/// An item's name, who had it (on a compact card) and its price: side by
+/// side, or with big text the name on its own line above the other two.
 class _ItemLine extends StatelessWidget {
   const _ItemLine({
     required this.big,
@@ -578,44 +687,52 @@ class _ItemLine extends StatelessWidget {
 
   final bool big;
   final Widget name;
-  final Widget who;
+  final Widget? who;
   final Widget price;
 
   @override
-  Widget build(BuildContext context) => big
-      ? Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            name,
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Flexible(child: _fitted(who)),
-                const SizedBox(width: 10),
-                const Spacer(),
-                price,
-              ],
-            ),
-          ],
-        )
-      : Row(
-          children: [
-            // The name keeps most of the row; a huge price shrinks to fit
-            // instead of squeezing it.
-            Expanded(child: name),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.3,
+  Widget build(BuildContext context) {
+    final who = this.who;
+    return big
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              name,
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (who != null) Flexible(child: _fitted(who)),
+                  const SizedBox(width: 10),
+                  const Spacer(),
+                  price,
+                ],
               ),
-              child: _fitted(who),
-            ),
-            const SizedBox(width: 10),
-            price,
-          ],
-        );
+            ],
+          )
+        : Row(
+            crossAxisAlignment: who == null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              // The name keeps most of the row; a huge price shrinks to fit
+              // instead of squeezing it.
+              Expanded(child: name),
+              if (who != null) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * 0.3,
+                  ),
+                  child: _fitted(who),
+                ),
+              ],
+              const SizedBox(width: 10),
+              price,
+            ],
+          );
+  }
 
-  /// "Shared" or the faces shrink to fit rather than push the price out.
+  /// The faces shrink to fit rather than push the price out.
   Widget _fitted(Widget child) => FittedBox(
     fit: BoxFit.scaleDown,
     alignment: AlignmentDirectional.centerStart,

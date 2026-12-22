@@ -18,7 +18,6 @@ class EditItemSheet extends StatefulWidget {
   final BillItem originalItem; // Original item before any edits
   final String currency;
   final ValueChanged<BillItem> onSave;
-  final ValueChanged<BillItem>? onPreview; // New callback for real-time updates
 
   /// Adding a new item rather than editing a scanned one: empty fields, no
   /// "originally" hints, and "Add item" for the title and button.
@@ -34,7 +33,6 @@ class EditItemSheet extends StatefulWidget {
     required this.originalItem,
     required this.currency,
     required this.onSave,
-    this.onPreview,
     this.isNew = false,
     this.biggestOtherItem,
   });
@@ -90,15 +88,19 @@ class _EditItemSheetState extends State<EditItemSheet> {
   void initState() {
     super.initState();
     _descriptionController = TextEditingController(
-      text: widget.isNew ? '' : widget.originalItem.description,
+      text: widget.isNew ? '' : widget.item.description,
     );
     _quantityController = TextEditingController(
-      text: widget.originalItem.quantity.toString(),
+      text: widget.item.quantity.toString(),
     );
     _unitPriceController = TextEditingController(
-      text: widget.isNew ? '' : _originalUnitPrice.toStringAsFixed(_decimals),
+      text: widget.isNew ? '' : _unitPriceNow.toStringAsFixed(_decimals),
     );
   }
+
+  /// The unit price before this edit, as exact as the item's total: 26.32
+  /// for 3 is 8.7733 each, though the field shows 8.77.
+  double get _unitPriceNow => widget.item.totalPrice / widget.item.quantity;
 
   double get _originalUnitPrice =>
       widget.originalItem.unitPrice ??
@@ -147,13 +149,21 @@ class _EditItemSheetState extends State<EditItemSheet> {
   BillItem? get _built {
     if (!_valid) return null;
     final quantity = _quantity!;
-    final price = _price!;
+    // An untouched price stays exact, so fixing a name or a quantity
+    // doesn't move the item's total by a cent.
+    final untouched =
+        !widget.isNew &&
+        _unitPriceController.text == _unitPriceNow.toStringAsFixed(_decimals);
+    final price = untouched ? _unitPriceNow : _price!;
+    final total = quantity == widget.item.quantity && untouched
+        ? widget.item.totalPrice
+        : double.parse((quantity * price).toStringAsFixed(_decimals));
     return BillItem(
       id: widget.item.id,
       description: _description,
       quantity: quantity,
-      unitPrice: price,
-      totalPrice: quantity * price,
+      unitPrice: untouched ? widget.item.unitPrice ?? price : price,
+      totalPrice: total,
       assignedQuantity: widget.item.assignedQuantity,
     );
   }
@@ -163,8 +173,6 @@ class _EditItemSheetState extends State<EditItemSheet> {
       _hitLimit = false;
       _checking = false;
     });
-    final item = _built;
-    if (item != null) widget.onPreview?.call(item);
   }
 
   void _overLimit() {

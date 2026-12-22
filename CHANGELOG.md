@@ -10,6 +10,12 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- Splitting starts on the items, with nobody to set up first. Every item has a circle for each person and a +: + adds someone new who had it, and tapping a circle ticks them on or off. An item nobody is ticked on is shared by everyone. The "Who's splitting?" card is gone.
+- Names are optional. The round person button opens "Who's here?" to name, add or remove people, with names from earlier bills one tap away. Unnamed people are a colour on the items and "Person 2" in everyone's share and the shared message.
+- A name takes up to 30 letters and a bill up to 20 people. A longer saved name is cut when it's added.
+- Circles show two letters of a name: "Ma" for Maya, "MA" for Maya Ali, and never the same pair twice.
+- With six or more people an item shows only who had it, and opens to show everyone.
+- "Shared" and units nobody has yet are under the item's price.
 - The receipt camera keeps reading until everything adds up, however long that takes, instead of giving up after about 10 seconds and using a photo or a partial reading. Once it matches, a soft light sweeps down the view and "Reading the receipt…" shows while it takes the receipt's picture.
 - The bill no longer notes that its items are less than the receipt.
 - The camera could read a receipt forever without finding its total: it hands over whole columns of text at once, which were treated as single lines. They are now split into lines.
@@ -21,13 +27,10 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Arabic: «الاستمرار في الفاتورة الحالية» for keeping the current bill.
 - Sliding an item toward the start of the line now shows Edit and Delete side by side at its end, like Mail. They pull out of the card like a liquid drop, split apart and settle as two card-style buttons, Edit in orange and Delete in red. The slide stops once both show, and nothing happens until one is tapped; a long swipe no longer deletes. In Arabic the slide goes the other way and Delete stays the outer button.
 - Item cards sit closer together, and the "Items" title above them is gone.
-- "Shared" on an item is only a label now: tapping it no longer opens the item (with someone picked it still claims the item, like the rest of the card).
 - The undo bar after deleting an item or removing a person has rounded ends and fades away after 2 seconds. Fixed: it used to stay on screen until something replaced it.
 - Reworded Arabic text across the app ("تعيين" for assigning, "رجوع" for undo, "تم حذف" after a delete, and more). The camera now asks to point at the receipt, not just its total, and the hint says "Tap a person".
-- A picked face's ring no longer touches the name under it: the names (and "Add" and saved names) sit a little lower.
-- Very large text sizes no longer break the bill page. Text grows with the phone's setting up to twice the normal size; from about 150% the total sits under the item count, "Scan again" and "From photos" stack, "Who's splitting?" wraps between words with the people button under it, and each item puts "Shared" and its price under its name. The faces' letters keep their size, and names under them grow up to 130%.
+- Very large text sizes no longer break the bill page. Text grows with the phone's setting up to twice the normal size; from about 150% the total sits under the item count, "Scan again" and "From photos" stack, and each item puts its price under its name. The letters in the circles keep their size.
 - Pressing a button no longer shows Android's ripple. As on iOS, words, icons and faces fade while held, cards darken slightly and filled buttons a bit more, and they come back when let go.
-- Fixed: scrolling back up with the people card pinned, a strip of the card in the page no longer shows under the pinned one.
 - Fixed: editing an item now turns the parts you changed orange again (its name, its quantity and price line, and its total). It never did after the screen was split into parts.
 - The item sheet puts quantity and price side by side, shows the line total as you type, and points out each problem under its own field instead of one message for all.
 - A price can use a comma as the decimal mark ("5,50"), as comma-decimal keyboards type it.
@@ -55,6 +58,12 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
 
 ### Fixed
+- An item no longer stops taking taps and long presses after it was slid open, such as to edit it.
+- Splitting an item by units: someone's units can be raised after all are given out (they come from the one other person who has some, and the sheet says so), and someone set to none stays at none.
+- Editing an item: changes apply when saved, not on every key (typing 12 passed through 1, which lost who had what), closing the sheet drops them, and it opens with the item as last edited instead of as scanned. Fixing only a name no longer moves an uneven total by a cent.
+- Changing an item's quantity: more units can be given after raising it, which was ignored and could crash. Lowering it keeps the item with the people who had it instead of charging everyone.
+- With large text, the unit sheet scrolls and its title wraps instead of being cut off.
+- Holding + or − in the unit sheet no longer adds or removes one more on release.
 - The bill's total matches the receipt's printed total when the receipt rounds its item prices, and everyone's share adds up to it. It was a few cents short.
 - The camera could stay black after a receipt it couldn't read: the earlier camera was sometimes never stopped, and kept the camera from the next one. The scan screen also closes now if taking its photo fails in an unexpected way.
 - A line just under another ("Tax" under "Service 12%") is no longer pulled into its row, which turned both into one wrong charge and lost the other amount.
