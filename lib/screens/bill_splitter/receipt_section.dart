@@ -85,22 +85,15 @@ class ReceiptSection extends StatelessWidget {
             if (editing.isEditing(item.id))
               _editor(item)
             else
-              ClipRect(
-                key: ValueKey('line_${item.id}'),
-                child: PrintOut(
-                  job: editing.justAdded == item.id ? item.id : null,
-                  duration: const Duration(milliseconds: 450),
-                  child: _ReceiptLine(
-                    key: ValueKey('item_${item.id}'),
-                    controller: controller,
-                    item: item,
-                    initials: initials,
-                    onEdit: () {
-                      HapticFeedback.lightImpact();
-                      editing.edit(item);
-                    },
-                  ),
-                ),
+              _ReceiptLine(
+                key: ValueKey('item_${item.id}'),
+                controller: controller,
+                item: item,
+                initials: initials,
+                onEdit: () {
+                  HapticFeedback.lightImpact();
+                  editing.edit(item);
+                },
               ),
             const _Rule(),
           ],
@@ -140,11 +133,10 @@ class ReceiptSection extends StatelessWidget {
           : others.map((i) => i.totalPrice).reduce((a, b) => a > b ? a : b),
       onSave: (saved) {
         HapticFeedback.lightImpact();
+        editing.close();
         if (isNew) {
-          editing.added(saved.id);
           controller.addItem(saved);
         } else {
-          editing.close();
           controller.editItem(item.id, saved);
         }
       },

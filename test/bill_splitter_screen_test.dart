@@ -134,7 +134,7 @@ void main() {
       expect(find.text('Falafel'), findsOneWidget);
     });
 
-    testWidgets('an item added by hand prints on, not the receipt again', (
+    testWidgets('an item added by hand just appears on the receipt', (
       tester,
     ) async {
       final controller = await pumpScannedScreen(tester);
@@ -160,13 +160,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        // The receipt stays put while only the new line comes out.
+        // Nothing moves: neither the receipt nor the new line.
         final added = controller.effectiveItems.last.id;
-        final during = top(added);
+        final appeared = top(added);
         expect(top(first), closeTo(still, 0.01));
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(top(added), greaterThan(during));
         await tester.pumpAndSettle();
+        expect(top(added) - top(first), closeTo(appeared - still, 0.01));
       }
       expect(controller.effectiveItems.last.description, 'Tea');
     });

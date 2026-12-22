@@ -5,7 +5,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Fixed
-- Adding an item by hand prints just that line onto the receipt, instead of printing the whole receipt again.
+- Adding an item by hand no longer prints the whole receipt again: the item just appears on it.
 
 ## [2.0.0] - 2026-12-22
 
