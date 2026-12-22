@@ -107,17 +107,6 @@
       }
     }
   },
-  "itemsLessThanReceipt": "Items are {difference} less than the receipt ({subtotal}). An item may be missing.",
-  "@itemsLessThanReceipt": {
-    "placeholders": {
-      "difference": {
-        "type": "String"
-      },
-      "subtotal": {
-        "type": "String"
-      }
-    }
-  },
   "notAssignedYet": "{amount} not assigned yet",
   "@notAssignedYet": {
     "placeholders": {

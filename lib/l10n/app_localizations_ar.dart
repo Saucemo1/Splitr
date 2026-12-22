@@ -148,11 +148,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String itemsLessThanReceipt(String difference, String subtotal) {
-    return 'الأصناف أقل من الفاتورة ($subtotal) بـ $difference. قد ينقص صنف.';
-  }
-
-  @override
   String notAssignedYet(String amount) {
     return '$amount لم تُوزَّع بعد';
   }

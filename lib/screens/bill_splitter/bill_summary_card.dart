@@ -63,19 +63,14 @@ class BillSummaryCard extends StatelessWidget {
             isTotal: true,
             isOrange: hasEdits,
           ),
-          // Items over the receipt's subtotal get no line: the edits or the
-          // misread price already show in the items above.
+          // Items that differ from the receipt's subtotal, over or under, get
+          // no line unless someone edited them.
           if (bill.subtotal case final subtotal?
-              when !_itemsOverReceipt(
-                totals.itemsTotal,
-                subtotal,
-                hasEdits,
-              )) ...[
+              when hasEdits || _matches(totals.itemsTotal, subtotal)) ...[
             const SizedBox(height: 8),
             _ReceiptCheck(
               itemsTotal: totals.itemsTotal,
               receiptSubtotal: subtotal,
-              hasEdits: hasEdits,
               money: money,
             ),
           ],
@@ -85,52 +80,41 @@ class BillSummaryCard extends StatelessWidget {
   }
 }
 
-bool _itemsOverReceipt(double itemsTotal, double subtotal, bool hasEdits) =>
-    !hasEdits && ((itemsTotal - subtotal) * 100).round() > 0;
+bool _matches(double itemsTotal, double subtotal) =>
+    ((itemsTotal - subtotal) * 100).round() == 0;
 
-/// Compares the items with the subtotal printed on the receipt, so a missed
-/// or misread item shows up before anyone pays.
+/// Says the items match the subtotal printed on the receipt or, once
+/// they're edited, what the receipt said.
 class _ReceiptCheck extends StatelessWidget {
   const _ReceiptCheck({
     required this.itemsTotal,
     required this.receiptSubtotal,
-    required this.hasEdits,
     required this.money,
   });
 
   final double itemsTotal;
   final double receiptSubtotal;
-  final bool hasEdits;
   final String Function(double?) money;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    final difference = ((itemsTotal - receiptSubtotal) * 100).round() / 100;
-
-    final (IconData icon, Color color, String text) = switch (difference) {
-      0.0 => (
-        Icons.check_circle_outline,
-        Colors.green.shade700,
-        l10n.itemsMatchReceipt,
-      ),
-      _ when hasEdits => (
-        Icons.edit_outlined,
-        colors.onSurfaceVariant,
-        l10n.editedReceiptSaid(money(receiptSubtotal)),
-      ),
-      < 0 => (
-        Icons.info_outline,
-        Colors.orange.shade800,
-        l10n.itemsLessThanReceipt(money(-difference), money(receiptSubtotal)),
-      ),
-      _ => (
-        Icons.edit_outlined,
-        colors.onSurfaceVariant,
-        l10n.editedReceiptSaid(money(receiptSubtotal)),
-      ),
-    };
+    final (
+      IconData icon,
+      Color color,
+      String text,
+    ) = _matches(itemsTotal, receiptSubtotal)
+        ? (
+            Icons.check_circle_outline,
+            Colors.green.shade700,
+            l10n.itemsMatchReceipt,
+          )
+        : (
+            Icons.edit_outlined,
+            colors.onSurfaceVariant,
+            l10n.editedReceiptSaid(money(receiptSubtotal)),
+          );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
