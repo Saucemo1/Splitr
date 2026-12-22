@@ -113,6 +113,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String priceSharedBy(String price) {
+    return '$price shared by';
+  }
+
+  @override
+  String someOfUnits(int count, int all, String price) {
+    return '$count of $all · $price each';
+  }
+
+  @override
   String get longPressTip => 'Hold a circle to set how many';
 
   @override
@@ -159,7 +169,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tax => 'Tax';
 
   @override
-  String get serviceFee => 'Service Fee';
+  String get serviceFee => 'Service';
 
   @override
   String get otherCharges => 'Other Charges';

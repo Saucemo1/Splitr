@@ -283,9 +283,9 @@ class BillSplitController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// How many people pay for an item that isn't split by units.
-  int sharersOf(String itemId) =>
-      isShared(itemId) ? _people.length : claimersOf(itemId).length;
+  /// Who pays for an item that isn't split by units.
+  List<Person> sharersOf(String itemId) =>
+      isShared(itemId) ? List.of(_people) : claimersOf(itemId);
 
   /// Whether nobody has named this person yet.
   bool isPlaceholder(String personId) => _placeholderIds.contains(personId);

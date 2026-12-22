@@ -73,6 +73,28 @@
       }
     }
   },
+  "priceSharedBy": "{price} shared by",
+  "@priceSharedBy": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "someOfUnits": "{count} of {all} · {price} each",
+  "@someOfUnits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "all": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
   "longPressTip": "Hold a circle to set how many",
   "billTotal": "Bill total",
   "items": "Items",
@@ -101,7 +123,7 @@
   "assignedItems": "Assigned Items",
   "feesAndCharges": "Fees & Charges",
   "tax": "Tax",
-  "serviceFee": "Service Fee",
+  "serviceFee": "Service",
   "otherCharges": "Other Charges",
   "discount": "Discount",
   "shareDetails": "Share Details",

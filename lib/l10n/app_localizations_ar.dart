@@ -110,6 +110,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String priceSharedBy(String price) {
+    return '$price على';
+  }
+
+  @override
+  String someOfUnits(int count, int all, String price) {
+    return '$count من $all · $price للواحد';
+  }
+
+  @override
   String get longPressTip => 'اضغط مطولاً على الدائرة لتحديد الكمية';
 
   @override
@@ -156,7 +166,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tax => 'الضريبة';
 
   @override
-  String get serviceFee => 'رسوم الخدمة';
+  String get serviceFee => 'الخدمة';
 
   @override
   String get otherCharges => 'رسوم أخرى';

@@ -12,6 +12,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 ### Changed
 - Pop-ups are slips of receipt paper with one big button, and say what they do in plainer words.
 - Buttons are purple, and red only when something is cleared or removed. Red and purple words are darker, so they are easier to read.
+- A person's picture says what each shared item cost and shows who shared it, in place of "÷ 2", and "2 of 4" when they had some of several.
 - The language button is a globe at the top right of both screens, and the privacy policy is alone at the bottom of the home screen.
 - On the bill, Home is an icon between the camera and the globe, and the receipt's photo is on the left.
 

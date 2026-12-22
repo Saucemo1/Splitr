@@ -269,6 +269,18 @@ abstract class AppLocalizations {
   /// **'{quantity} × {price}'**
   String quantityTimesPrice(int quantity, String price);
 
+  /// No description provided for @priceSharedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} shared by'**
+  String priceSharedBy(String price);
+
+  /// No description provided for @someOfUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {all} · {price} each'**
+  String someOfUnits(int count, int all, String price);
+
   /// No description provided for @longPressTip.
   ///
   /// In en, this message translates to:
@@ -356,7 +368,7 @@ abstract class AppLocalizations {
   /// No description provided for @serviceFee.
   ///
   /// In en, this message translates to:
-  /// **'Service Fee'**
+  /// **'Service'**
   String get serviceFee;
 
   /// No description provided for @otherCharges.
