@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,10 +12,7 @@ late File receipt;
 
 /// A controller with the sample bill already scanned.
 Future<BillSplitController> scannedController() async {
-  final controller = BillSplitController(
-    scanner: (_) async => sampleBill(),
-    random: Random(1),
-  );
+  final controller = BillSplitController(scanner: (_) async => sampleBill());
   await controller.scan(receipt);
   return controller;
 }
@@ -62,15 +58,12 @@ void main() {
       final c = BillSplitController(
         scanner: (_) async =>
             fail ? throw Exception('No items found') : sampleBill(),
-        random: Random(1),
       );
       await c.useImage(receipt);
       c
         ..addPerson('Alice')
         ..addPerson('Bob');
-      c.toggleSelected(idOf(c, 'Alice'));
-      c.claim('burger');
-      c.clearSelection();
+      c.tapPerson('burger', idOf(c, 'Alice'));
       final aliceOwed = owed(c, 'Alice');
 
       fail = true;
@@ -92,7 +85,7 @@ void main() {
     });
 
     test('a bill from the live camera keeps its picture', () async {
-      final c = BillSplitController(random: Random(1));
+      final c = BillSplitController();
       final bill = sampleBill();
       c.useScannedBill(bill);
       c.attachPhoto(receipt, to: bill);
@@ -181,19 +174,22 @@ void main() {
       expect(owed(c, 'Alice'), 12.5);
     });
 
-    test('claiming everyone is the same as shared', () async {
-      final c = await scannedController();
-      c
-        ..addPerson('Alice')
-        ..addPerson('Bob');
-      c.tapPerson('burger', idOf(c, 'Alice'));
-      c.tapPerson('burger', idOf(c, 'Bob'));
-      expect(c.isShared('burger'), isTrue);
-      // So someone added later shares it too.
-      c.addPerson('Cara');
-      expect(c.claimersOf('burger'), isEmpty);
-      expect(owed(c, 'Cara'), closeTo(25 / 3, 0.01));
-    });
+    test(
+      'ticking everyone splits it between them, not whoever is added later',
+      () async {
+        final c = await scannedController();
+        c
+          ..addPerson('Alice')
+          ..addPerson('Bob');
+        c.tapPerson('burger', idOf(c, 'Alice'));
+        c.tapPerson('burger', idOf(c, 'Bob'));
+        expect(owed(c, 'Alice'), 12.5);
+        c.addPerson('Cara');
+        expect(c.claimersOf('burger').map((p) => p.name), ['Alice', 'Bob']);
+        expect(owed(c, 'Cara'), 5); // Only a third of the beer.
+        expect(owed(c, 'Alice'), 10);
+      },
+    );
 
     test(
       'giving units hands the rest to the last person without any',
@@ -408,9 +404,7 @@ void main() {
         ..addPerson('Alice')
         ..addPerson('Bob');
       // Alice has all 3 beers; the burger is shared by everyone.
-      c.toggleSelected(idOf(c, 'Alice'));
-      c.claim('beer');
-      c.clearSelection();
+      c.tapPerson('beer', idOf(c, 'Alice'));
       String group() => buildGroupShareText(
         splits: c.splitCalculations,
         currency: 'USD',
@@ -421,71 +415,94 @@ void main() {
       expect(group(), contains('   Burger'));
 
       // Shared by both, the 3 beers are nobody's 3 beers.
-      c.toggleSelected(idOf(c, 'Alice'));
-      c.toggleSelected(idOf(c, 'Bob'));
-      c.claim('beer');
+      c.tapPerson('beer', idOf(c, 'Bob'));
       expect(group(), isNot(contains('×')));
       final bob = c.splitCalculations.firstWhere((s) => s.personName == 'Bob');
       expect(buildShareText(bob, 'USD'), isNot(contains('3x')));
     });
   });
 
-  group('claiming by person', () {
-    test('pick people, then tap what they had; tap again to undo', () async {
+  group("an item's +", () {
+    String person(int n) => 'Person $n';
+
+    test('adds someone new who had just that item', () async {
       final c = await scannedController();
-      c
-        ..addPerson('Alice')
-        ..addPerson('Bob')
-        ..addPerson('Cara');
-      expect(c.claim('burger'), isFalse); // Nobody picked.
-
-      c.toggleSelected(idOf(c, 'Alice'));
-      c.toggleSelected(idOf(c, 'Bob'));
-      expect(c.selectedPeople.map((p) => p.name), ['Alice', 'Bob']);
-      expect(c.claim('burger'), isTrue);
-      expect(c.claimersOf('burger').map((p) => p.name), ['Alice', 'Bob']);
-      expect(owed(c, 'Alice'), 10); // 5 burger + 5 beer.
-      expect(owed(c, 'Cara'), 5);
-
-      c.claim('burger'); // Both have it: unclaims.
-      expect(c.isShared('burger'), isTrue);
+      expect(c.addPersonTo('burger', person), isNull);
+      c.addPersonTo('beer', person);
+      expect(c.people.map((p) => p.name), ['Person 1', 'Person 2']);
+      // The first one, alone at the time, still has only the burger.
+      expect(c.claimersOf('burger').map((p) => p.name), ['Person 1']);
+      expect(owed(c, 'Person 1'), 10);
+      expect(owed(c, 'Person 2'), 15);
     });
 
-    test('a tap adds the picked person to the others who had it', () async {
+    test('taking them off their only item removes them again', () async {
       final c = await scannedController();
-      c
-        ..addPerson('Alice')
-        ..addPerson('Bob')
-        ..addPerson('Cara');
-      c.tapPerson('burger', idOf(c, 'Alice'));
-      c.toggleSelected(idOf(c, 'Bob'));
-      c.claim('burger');
-      expect(c.claimersOf('burger').map((p) => p.name), ['Alice', 'Bob']);
+      c.addPersonTo('burger', person);
+      final colour = c.people.single.color;
+      final id = c.people.single.id;
+      c.tapPerson('beer', id);
+      c.tapPerson('burger', id);
+      expect(c.people, hasLength(1)); // Still on the beer.
+      c.tapPerson('beer', id);
+      expect(c.people, isEmpty);
+      // The next one gets the freed colour and number.
+      c.addPersonTo('beer', person);
+      expect(c.people.single.color, colour);
+      expect(c.people.single.name, 'Person 1');
     });
 
-    test('claiming an item split by units replaces the units', () async {
+    test('but not once they have a name, or were added on purpose', () async {
       final c = await scannedController();
-      c
-        ..addPerson('Alice')
-        ..addPerson('Bob')
-        ..addPerson('Cara');
-      c.setUnits('beer', idOf(c, 'Alice'), 1);
-      c.toggleSelected(idOf(c, 'Bob'));
-      c.claim('beer');
-      expect(c.isInUnitMode('beer'), isFalse);
-      expect(c.claimersOf('beer').map((p) => p.name), ['Bob']);
+      c.addPersonTo('burger', person);
+      c.renamePerson(c.people.single.id, 'Sara');
+      c.tapPerson('burger', c.people.single.id);
+      expect(c.people.map((p) => p.name), ['Sara']);
+
+      c.addNumbered(person);
+      c.tapPerson('burger', c.people.last.id);
+      c.tapPerson('burger', c.people.last.id);
+      expect(c.people, hasLength(2));
     });
 
-    test('removing a person unpicks them', () async {
+    test('with units left, asks how many; with none given they go', () async {
       final c = await scannedController();
       c
         ..addPerson('Alice')
         ..addPerson('Bob');
-      c.toggleSelected(idOf(c, 'Alice'));
-      c.removePerson(idOf(c, 'Alice'));
-      expect(c.selectedPeople, isEmpty);
+      c.setUnits('beer', idOf(c, 'Alice'), 1);
+      final id = c.addPersonTo('beer', person);
+      expect(id, c.people.last.id);
+      c.dropIfUnused(id!);
+      expect(c.people.map((p) => p.name), ['Alice', 'Bob']);
     });
 
+    test('a new bill drops them, and keeps people with names', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPersonTo('burger', person);
+      expect(c.people, hasLength(2));
+      c.useScannedBill(sampleBill());
+      expect(c.people.map((p) => p.name), ['Alice']);
+    });
+
+    test('undo brings one back as added on an item', () async {
+      final c = await scannedController();
+      c
+        ..addPerson('Alice')
+        ..addPersonTo('burger', person);
+      final id = c.people.last.id;
+      final before = c.snapshot();
+      c.removePerson(id);
+      c.restore(before);
+      expect(c.claimersOf('burger').single.id, id);
+      c.tapPerson('burger', id);
+      expect(c.people.map((p) => p.name), ['Alice']);
+    });
+  });
+
+  group('shares', () {
     test('shares always add up to the total, largest first', () async {
       final c = await scannedController();
       c
@@ -503,17 +520,9 @@ void main() {
   group('people', () {
     String p(int n) => 'P$n';
 
-    test('the group starts with P1, only when empty', () async {
-      final c = await scannedController();
-      c.addNumberedIfEmpty(p);
-      c.addNumberedIfEmpty(p);
-      expect(c.people.map((p) => p.name), ['P1']);
-      expect(c.isPlaceholder(c.people.single.id), isTrue);
-    });
-
     test('+ adds the next number, skipping taken ones', () async {
       final c = await scannedController();
-      c.addNumberedIfEmpty(p);
+      c.addNumbered(p);
       c.addPerson('Sara');
       c.addNumbered(p);
       c.addNumbered(p);
@@ -529,12 +538,33 @@ void main() {
 
     test('undo brings back a numbered person as numbered', () async {
       final c = await scannedController();
-      c.addNumberedIfEmpty(p);
+      c.addNumbered(p);
       c.addNumbered(p);
       final snapshot = c.snapshot();
       c.removePerson(idOf(c, 'P2'));
       c.restore(snapshot);
       expect(c.isPlaceholder(idOf(c, 'P2')), isTrue);
+    });
+
+    test('taking a name away gives back a number', () async {
+      final c = await scannedController();
+      c
+        ..addNumbered(p)
+        ..addPerson('Sara');
+      final id = idOf(c, 'Sara');
+      c.unnamePerson(id, p);
+      expect(c.people.map((p) => p.name), ['P1', 'P2']);
+      expect(c.isPlaceholder(id), isTrue);
+    });
+
+    test('colours repeat only after all eight are used', () async {
+      final c = await scannedController();
+      for (var i = 0; i < 16; i++) {
+        c.addNumbered(p);
+      }
+      final colours = c.people.map((p) => p.color).toList();
+      expect(colours.take(8).toSet(), hasLength(8));
+      expect(colours.skip(8).toSet(), hasLength(8));
     });
 
     test('renaming checks for a taken name', () async {

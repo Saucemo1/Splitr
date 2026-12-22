@@ -85,6 +85,28 @@ void main() {
           expect(tester.takeException(), isNull);
           await scrollThrough(tester);
         });
+
+        testWidgets(
+          '$language, ${width.round()} wide, text at $scale: nine people, '
+          'then the people sheet',
+          (tester) async {
+            final controller = await pumpBill(
+              tester,
+              textScale: scale,
+              width: width,
+              language: language,
+            );
+            for (var i = 0; i < 7; i++) {
+              controller.addPersonTo('burger', (n) => 'Person $n');
+            }
+            controller.setUnits('beer', controller.people.first.id, 1);
+            await tester.pumpAndSettle();
+            await scrollThrough(tester);
+            await tester.tap(find.byType(FloatingActionButton));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     }
   }
@@ -145,7 +167,7 @@ void main() {
 
   testWidgets('the face letters stay the size of the circle', (tester) async {
     await pumpBill(tester, textScale: 2.0, width: 402);
-    final letters = tester.widget<Text>(find.text('S').first);
+    final letters = tester.widget<Text>(find.text('Sa').first);
     expect(letters.textScaler, TextScaler.noScaling);
   });
 }

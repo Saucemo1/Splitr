@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -42,6 +41,7 @@ class BillSnapshot {
     required this.selectedForSumming,
     required this.expandedSplitCards,
     required this.placeholderIds,
+    required this.addedOnItem,
   });
 
   final ParsedBill? bill;
@@ -54,6 +54,7 @@ class BillSnapshot {
   final List<String> selectedForSumming;
   final Set<String> expandedSplitCards;
   final Set<String> placeholderIds;
+  final Set<String> addedOnItem;
 }
 
 /// Holds the state of one bill split and the rules for changing it:
@@ -62,12 +63,10 @@ class BillSnapshot {
 /// The screen only renders this state and forwards user actions here, so
 /// the rules can be tested without building any widgets.
 class BillSplitController extends ChangeNotifier {
-  BillSplitController({BillScanner? scanner, Random? random})
-    : _scanner = scanner ?? OnDeviceScanner().scan,
-      _random = random ?? Random();
+  BillSplitController({BillScanner? scanner})
+    : _scanner = scanner ?? OnDeviceScanner().scan;
 
   final BillScanner _scanner;
-  final Random _random;
   int _nextId = 0;
 
   File? _imageFile;
@@ -83,13 +82,12 @@ class BillSplitController extends ChangeNotifier {
   final List<Person> _people = [];
   String? _addPersonError;
 
-  /// People picked at the top of the list: tapping an item then marks it
-  /// as theirs (or unmarks it). Empty when nobody is picked.
-  final Set<String> _selected = {};
-
-  /// People added by headcount ("Person 3"), which a smaller headcount may
-  /// remove again; people with typed names are never removed that way.
+  /// People nobody has named yet; they go by a number ("Person 3").
   final Set<String> _placeholderIds = {};
+
+  /// Unnamed people an item's + added. They're here only for what they had:
+  /// taking them off their last item, or a new bill, removes them again.
+  final Set<String> _addedOnItem = {};
 
   bool _hasShared = false;
 
@@ -238,14 +236,6 @@ class BillSplitController extends ChangeNotifier {
     ];
   }
 
-  /// The picked people, in the order they were added.
-  List<Person> get selectedPeople => [
-    for (final p in _people)
-      if (_selected.contains(p.id)) p,
-  ];
-
-  bool isSelected(String personId) => _selected.contains(personId);
-
   /// Whether this bill's split has been shared yet.
   bool get hasShared => _hasShared;
 
@@ -255,7 +245,7 @@ class BillSplitController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether the person was added by headcount rather than by name.
+  /// Whether nobody has named this person yet.
   bool isPlaceholder(String personId) => _placeholderIds.contains(personId);
 
   /// Everyone's share, largest first.
@@ -488,7 +478,9 @@ class BillSplitController extends ChangeNotifier {
     _parsedBill = bill;
     _uploadState = UploadState.ready;
     _hasShared = false;
-    _selected.clear();
+    _people.removeWhere((p) => _addedOnItem.contains(p.id));
+    _placeholderIds.removeAll(_addedOnItem);
+    _addedOnItem.clear();
     _originalScannedItems = List<BillItem>.from(bill.items);
     _itemAssignments = {for (final item in bill.items) item.id: <String>[]};
     _invalidate();
@@ -542,30 +534,17 @@ class BillSplitController extends ChangeNotifier {
       return false;
     }
 
-    final usedColors = _people.map((p) => p.color).toSet();
-    final available = PersonColors.colorNames
-        .where((c) => !usedColors.contains(c))
-        .toList();
-    final palette = available.isNotEmpty ? available : PersonColors.colorNames;
-
-    _people.add(
-      Person(
-        id: 'p${_nextId++}',
-        name: name,
-        color: palette[_random.nextInt(palette.length)],
-      ),
+    // The first colour the fewest people have, so colours stay apart as
+    // long as they last and someone re-added gets theirs back.
+    int uses(String color) => _people.where((p) => p.color == color).length;
+    final color = PersonColors.colorNames.reduce(
+      (best, c) => uses(c) < uses(best) ? c : best,
     );
+
+    _people.add(Person(id: 'p${_nextId++}', name: name, color: color));
     _addPersonError = null;
     _recalculate();
     return true;
-  }
-
-  /// Adds [name] as the first person when nobody has been added yet, so a
-  /// new bill starts with the phone's owner.
-  /// Starts the group with one unnamed person ("P1") for whoever is
-  /// splitting, if nobody has been added yet.
-  void addNumberedIfEmpty(String Function(int number) nameFor) {
-    if (_people.isEmpty) addNumbered(nameFor);
   }
 
   /// Renames a person; false (and [addPersonError]) if the name is taken.
@@ -582,28 +561,64 @@ class BillSplitController extends ChangeNotifier {
     }
     _people[index] = _people[index].copyWith(name: name);
     _placeholderIds.remove(personId);
+    _addedOnItem.remove(personId);
     _addPersonError = null;
     _recalculate();
     return true;
   }
 
-  /// Adds the next unnamed person, named by [nameFor] (such as "P3"):
+  /// Takes a person's name away: they go by a number again.
+  void unnamePerson(String personId, String Function(int number) nameFor) {
+    final index = _people.indexWhere((p) => p.id == personId);
+    if (index < 0 || isPlaceholder(personId)) return;
+    _people[index] = _people[index].copyWith(
+      name: _freeNumber(nameFor, from: index + 1),
+    );
+    _placeholderIds.add(personId);
+    _addPersonError = null;
+    _recalculate();
+  }
+
+  /// The first name from [nameFor], counting up from [from], nobody has.
+  String _freeNumber(String Function(int) nameFor, {required int from}) {
+    var number = from;
+    // Give up rather than loop if [nameFor] keeps returning taken names.
+    while (number < from + 1000 &&
+        _people.any(
+          (p) => p.name.toLowerCase() == nameFor(number).toLowerCase(),
+        )) {
+      number++;
+    }
+    return nameFor(number);
+  }
+
+  /// Adds the next unnamed person, named by [nameFor] (such as "Person 3"):
   /// numbered after the group's size, skipping numbers already taken.
   /// They can be named later; until then they go by their number.
   bool addNumbered(String Function(int number) nameFor) {
-    var number = _people.length + 1;
-    // Give up rather than loop if [nameFor] keeps returning taken names.
-    for (var tries = 0; tries < 1000; tries++) {
-      if (!_people.any(
-        (p) => p.name.toLowerCase() == nameFor(number).toLowerCase(),
-      )) {
-        break;
-      }
-      number++;
+    if (!addPerson(_freeNumber(nameFor, from: _people.length + 1))) {
+      return false;
     }
-    if (!addPerson(nameFor(number))) return false;
     _placeholderIds.add(_people.last.id);
     return true;
+  }
+
+  /// An item's +: someone new had it. Returns their id when the screen
+  /// should ask how many units they had, as [tapPerson] does.
+  String? addPersonTo(String itemId, String Function(int number) nameFor) {
+    if (itemById(itemId) == null || !addNumbered(nameFor)) return null;
+    final id = _people.last.id;
+    _addedOnItem.add(id);
+    return tapPerson(itemId, id) ? id : null;
+  }
+
+  /// Removes someone an item's + added once they're on no item at all.
+  void dropIfUnused(String personId) {
+    if (!_addedOnItem.contains(personId)) return;
+    final onAnItem =
+        _itemAssignments.values.any((a) => a is List && a.contains(personId)) ||
+        _unitAssignments.values.any((units) => (units[personId] ?? 0) > 0);
+    if (!onAnItem) removePerson(personId);
   }
 
   void clearAddPersonError() {
@@ -615,8 +630,8 @@ class BillSplitController extends ChangeNotifier {
   void removePerson(String personId) {
     _people.removeWhere((p) => p.id == personId);
     _selectedForSumming.remove(personId);
-    _selected.remove(personId);
     _placeholderIds.remove(personId);
+    _addedOnItem.remove(personId);
 
     _itemAssignments = {
       for (final entry in _itemAssignments.entries)
@@ -646,50 +661,12 @@ class BillSplitController extends ChangeNotifier {
   // Assigning items
   // ---------------------------------------------------------------------------
 
-  /// Picks or unpicks a person at the top of the list.
-  void toggleSelected(String personId) {
-    if (!_selected.remove(personId)) _selected.add(personId);
-    notifyListeners();
-  }
-
-  void clearSelection() {
-    if (_selected.isEmpty) return;
-    _selected.clear();
-    notifyListeners();
-  }
-
-  /// With people picked, a tap on an item marks it as theirs, or unmarks it
-  /// if they all have it already. An item claimed by everyone, or by
-  /// nobody, is shared. Returns false when nobody is picked.
-  bool claim(String itemId) {
-    if (_selected.isEmpty || itemById(itemId) == null) return false;
-    final picked = _selected.toList();
-    final claimers = isInUnitMode(itemId)
-        ? <String>[]
-        : List<String>.from(costAssignmentFor(itemId));
-    _unitAssignments.remove(itemId);
-    _itemUnitModes.remove(itemId);
-    if (picked.every(claimers.contains)) {
-      claimers.removeWhere(picked.contains);
-    } else {
-      for (final id in picked) {
-        if (!claimers.contains(id)) claimers.add(id);
-      }
-    }
-    _itemAssignments[itemId] = _normalized(claimers);
-    _recalculate();
-    return true;
-  }
-
-  /// Everyone named is the same as shared, which also takes in anyone
-  /// added later.
-  List<String> _normalized(List<String> claimers) =>
-      _people.isNotEmpty && _people.every((p) => claimers.contains(p.id))
-      ? <String>[]
-      : claimers;
-
-  /// Handles a tap on a person's chip under an item. Returns true when the
+  /// Handles a tap on a person's circle on an item. Returns true when the
   /// screen should open the unit selector for that person instead.
+  ///
+  /// Ticking everyone keeps them as ticked, rather than making the item
+  /// "shared": people are added as the bill is split, and someone added
+  /// later must not end up paying for it.
   bool tapPerson(String itemId, String personId) {
     final item = itemById(itemId);
     if (item == null) return false;
@@ -700,6 +677,7 @@ class BillSplitController extends ChangeNotifier {
         _unitAssignments[itemId]!.remove(personId);
         if (totalAssignedUnits(itemId) == 0) _itemUnitModes[itemId] = false;
         _recalculate();
+        dropIfUnused(personId);
         return false;
       }
 
@@ -719,8 +697,9 @@ class BillSplitController extends ChangeNotifier {
 
     final selection = List<String>.from(costAssignmentFor(itemId));
     if (!selection.remove(personId)) selection.add(personId);
-    _itemAssignments[itemId] = _normalized(selection);
+    _itemAssignments[itemId] = selection;
     _recalculate();
+    dropIfUnused(personId);
     return false;
   }
 
@@ -746,6 +725,7 @@ class BillSplitController extends ChangeNotifier {
     _autoAssignRemainingUnits(itemId);
     _itemUnitModes[itemId] = totalAssignedUnits(itemId) > 0;
     _recalculate();
+    if (newUnits <= 0) dropIfUnused(personId);
   }
 
   void _autoAssignRemainingUnits(String itemId) {
@@ -837,6 +817,7 @@ class BillSplitController extends ChangeNotifier {
     selectedForSumming: List<String>.from(_selectedForSumming),
     expandedSplitCards: Set<String>.from(_expandedSplitCards),
     placeholderIds: Set<String>.from(_placeholderIds),
+    addedOnItem: Set<String>.from(_addedOnItem),
   );
 
   /// Puts back a [snapshot]. Returns false, changing nothing, if a different
@@ -866,6 +847,9 @@ class BillSplitController extends ChangeNotifier {
     _placeholderIds
       ..clear()
       ..addAll(snapshot.placeholderIds);
+    _addedOnItem
+      ..clear()
+      ..addAll(snapshot.addedOnItem);
     _addPersonError = null;
     _invalidate();
     _recalculate();
@@ -902,8 +886,8 @@ class BillSplitController extends ChangeNotifier {
     _imageFile = null;
     _parsedBill = null;
     _people.clear();
-    _selected.clear();
     _placeholderIds.clear();
+    _addedOnItem.clear();
     _hasShared = false;
     _clearAssignments();
     _splitCalculations = [];

@@ -25,7 +25,6 @@
   "errorNoItems": "Couldn't find any items on that receipt. Try a flat, well-lit photo with the prices in view.",
   "errorNetwork": "Couldn't reach the scanner. Check your connection and try again.",
   "errorGeneric": "Something went wrong. Please try again.",
-  "personNameHint": "Enter person's name",
   "duplicateName": "A person with this name already exists.",
   "removedPerson": "Removed {name}",
   "@removedPerson": {
@@ -47,22 +46,6 @@
   "noItemsFound": "No items were found in the bill.",
   "deletedItem": "Deleted {item}",
   "@deletedItem": {
-    "placeholders": {
-      "item": {
-        "type": "String"
-      }
-    }
-  },
-  "assignToEveryone": "Assign {item} to everyone",
-  "@assignToEveryone": {
-    "placeholders": {
-      "item": {
-        "type": "String"
-      }
-    }
-  },
-  "unassignEveryone": "Unassign everyone from {item}",
-  "@unassignEveryone": {
     "placeholders": {
       "item": {
         "type": "String"
@@ -94,7 +77,7 @@
       }
     }
   },
-  "longPressTip": "Long press to assign units.",
+  "longPressTip": "Hold a circle to set how many they had.",
   "billTotal": "Bill total",
   "items": "Items",
   "total": "Total",
@@ -142,7 +125,7 @@
       }
     }
   },
-  "nothingAssignedBody": "They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.",
+  "nothingAssignedBody": "They owe nothing until items are assigned to them. Tap their circle on an item above to add it to their share.",
   "done": "Done",
   "editItem": "Edit Item",
   "itemDescription": "Item",
@@ -285,17 +268,8 @@
   "scanAgain": "Scan again",
   "addItem": "Add item",
   "manualBillEmpty": "Add each item from the receipt.",
-  "whosSplitting": "Who's splitting?",
   "addPersonButton": "Add",
-  "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
-  "@peopleCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "personNumber": "P{number}",
+  "personNumber": "Person {number}",
   "@personNumber": {
     "placeholders": {
       "number": {
@@ -303,23 +277,6 @@
       }
     }
   },
-  "tapWhatOneHad": "Tap what {name} had",
-  "@tapWhatOneHad": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "tapWhatSomeShared": "Tap what {names} shared",
-  "@tapWhatSomeShared": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      }
-    }
-  },
-  "pickPeopleHint": "Tap a person, then tap what they had. Everything else is shared.",
   "sharedByEveryone": "Shared by everyone",
   "shared": "Shared",
   "itemNames": "{item}: {names}",
@@ -338,25 +295,6 @@
   "rename": "Rename",
   "remove": "Remove",
   "viewReceiptPhoto": "View receipt photo",
-  "addSomeone": "Add someone",
-  "nameSomeone": "Name {name}",
-  "@nameSomeone": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "nameOptional": "Name (optional)",
-  "savedNames": "Saved names",
-  "removeFromGroup": "Remove {name}",
-  "@removeFromGroup": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "editSavedName": "Saved name",
   "forgetSavedName": "Remove from suggestions",
   "addSavedName": "Add {name}",
@@ -376,10 +314,6 @@
   "fixIt": "Fix it",
   "addIt": "Add it",
   "saveIt": "Save it",
-  "amountThousands": "{amount}K",
-  "amountMillions": "{amount}M",
-  "amountBillions": "{amount}B",
-  "amountTrillions": "{amount}T",
   "@quantityRange": {
     "placeholders": {
       "max": {
@@ -404,32 +338,19 @@
       }
     }
   },
-  "@amountThousands": {
+  "tapPlusHint": "Tap + for each person who had it. Everything else is shared.",
+  "whosHere": "Who's here?",
+  "addName": "Add name",
+  "someoneNew": "Someone new",
+  "sharedItemsOnly": "Shared items only",
+  "peopleAndNames": "People and names",
+  "addPersonToItem": "Add someone who had {item}",
+  "@addPersonToItem": {
     "placeholders": {
-      "amount": {
+      "item": {
         "type": "String"
       }
     }
   },
-  "@amountMillions": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "@amountBillions": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "@amountTrillions": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  }
+  "noPeopleYet": "Tap + on an item, or the person button to split it evenly."
 }

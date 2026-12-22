@@ -10,19 +10,20 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Automatic receipt camera: on iPhone XS / XR and later, the camera reads the receipt live and shows its total floating over the viewfinder. When everything matches (the items add up to the subtotal, and the subtotal with taxes and charges to the total) it finishes by itself and builds the list from what it read: items, quantities, prices, taxes and total. No button to press; it asks to fit the whole receipt in the frame while the sums don't match, and to hold the phone steady only when it shakes.
 
 ### Changed
+- Splitting starts on the items, with nobody to set up first. Every item has a circle for each person and a +: + adds someone new who had it, and tapping a circle ticks them on or off. An item nobody is ticked on is shared by everyone. The "Who's splitting?" card is gone.
+- Names are optional. The round person button opens "Who's here?" to name, add or remove people, with names from earlier bills one tap away. Unnamed people are a colour on the items and "Person 2" in everyone's share and the shared message.
+- Circles show two letters of a name: "Ma" for Maya, "MA" for Maya Ali, and never the same pair twice.
+- With six or more people an item shows only who had it, and opens to show everyone.
+- "Shared" and units nobody has yet are under the item's price.
 - The bill no longer notes that its items are less than the receipt.
-- An opened item shows only the people to tap: the "Who had it" heading and its list of names ("Shared by everyone") are gone.
 - No note when the items add up to more than the receipt's subtotal. The "less than the receipt" warning stays, since that usually means an item is missing.
 - Arabic: «الاستمرار في الفاتورة الحالية» for keeping the current bill.
 - Sliding an item toward the start of the line now shows Edit and Delete side by side at its end, like Mail. They pull out of the card like a liquid drop, split apart and settle as two card-style buttons, Edit in orange and Delete in red. The slide stops once both show, and nothing happens until one is tapped; a long swipe no longer deletes. In Arabic the slide goes the other way and Delete stays the outer button.
 - Item cards sit closer together, and the "Items" title above them is gone.
-- "Shared" on an item is only a label now: tapping it no longer opens the item (with someone picked it still claims the item, like the rest of the card).
 - The undo bar after deleting an item or removing a person has rounded ends and fades away after 2 seconds. Fixed: it used to stay on screen until something replaced it.
 - Reworded Arabic text across the app ("تعيين" for assigning, "رجوع" for undo, "تم حذف" after a delete, and more). The camera now asks to point at the receipt, not just its total, and the hint says "Tap a person".
-- A picked face's ring no longer touches the name under it: the names (and "Add" and saved names) sit a little lower.
-- Very large text sizes no longer break the bill page. Text grows with the phone's setting up to twice the normal size; from about 150% the total sits under the item count, "Scan again" and "From photos" stack, "Who's splitting?" wraps between words with the people button under it, and each item puts "Shared" and its price under its name. The faces' letters keep their size, and names under them grow up to 130%.
+- Very large text sizes no longer break the bill page. Text grows with the phone's setting up to twice the normal size; from about 150% the total sits under the item count, "Scan again" and "From photos" stack, and each item puts its price under its name. The letters in the circles keep their size.
 - Pressing a button no longer shows Android's ripple. As on iOS, words, icons and faces fade while held, cards darken slightly and filled buttons a bit more, and they come back when let go.
-- Fixed: scrolling back up with the people card pinned, a strip of the card in the page no longer shows under the pinned one.
 - Fixed: editing an item now turns the parts you changed orange again (its name, its quantity and price line, and its total). It never did after the screen was split into parts.
 - The item sheet puts quantity and price side by side, shows the line total as you type, and points out each problem under its own field instead of one message for all.
 - A price can use a comma as the decimal mark ("5,50"), as comma-decimal keyboards type it.

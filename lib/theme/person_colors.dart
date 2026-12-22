@@ -44,15 +44,17 @@ class PersonColors {
     },
   };
 
+  /// In the order people get them: the first few are the furthest apart,
+  /// since an unnamed person is only a colour.
   static const List<String> colorNames = [
-    'Lavender',
+    'Coral',
+    'Lilac',
+    'Sky',
+    'Peach',
+    'Sage',
     'Rose',
     'Mint',
-    'Peach',
-    'Sky',
-    'Lilac',
-    'Sage',
-    'Coral',
+    'Lavender',
   ];
 
   static Map<String, Color> getColorTheme(String colorName) {

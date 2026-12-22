@@ -84,9 +84,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorGeneric => 'Something went wrong. Please try again.';
 
   @override
-  String get personNameHint => 'Enter person\'s name';
-
-  @override
   String get duplicateName => 'A person with this name already exists.';
 
   @override
@@ -111,16 +108,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String assignToEveryone(String item) {
-    return 'Assign $item to everyone';
-  }
-
-  @override
-  String unassignEveryone(String item) {
-    return 'Unassign everyone from $item';
-  }
-
-  @override
   String personUnits(String name, int count, int total) {
     return '$name, $count of $total';
   }
@@ -131,7 +118,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get longPressTip => 'Long press to assign units.';
+  String get longPressTip => 'Hold a circle to set how many they had.';
 
   @override
   String get billTotal => 'Bill total';
@@ -200,7 +187,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nothingAssignedBody =>
-      'They owe nothing until items are assigned to them. Tap their name on an item above to add it to their share.';
+      'They owe nothing until items are assigned to them. Tap their circle on an item above to add it to their share.';
 
   @override
   String get done => 'Done';
@@ -397,40 +384,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBillEmpty => 'Add each item from the receipt.';
 
   @override
-  String get whosSplitting => 'Who\'s splitting?';
-
-  @override
   String get addPersonButton => 'Add';
 
   @override
-  String peopleCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count people',
-      one: '1 person',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String personNumber(int number) {
-    return 'P$number';
+    return 'Person $number';
   }
-
-  @override
-  String tapWhatOneHad(String name) {
-    return 'Tap what $name had';
-  }
-
-  @override
-  String tapWhatSomeShared(String names) {
-    return 'Tap what $names shared';
-  }
-
-  @override
-  String get pickPeopleHint =>
-      'Tap a person, then tap what they had. Everything else is shared.';
 
   @override
   String get sharedByEveryone => 'Shared by everyone';
@@ -457,25 +416,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewReceiptPhoto => 'View receipt photo';
-
-  @override
-  String get addSomeone => 'Add someone';
-
-  @override
-  String nameSomeone(String name) {
-    return 'Name $name';
-  }
-
-  @override
-  String get nameOptional => 'Name (optional)';
-
-  @override
-  String get savedNames => 'Saved names';
-
-  @override
-  String removeFromGroup(String name) {
-    return 'Remove $name';
-  }
 
   @override
   String get editSavedName => 'Saved name';
@@ -522,22 +462,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveIt => 'Save it';
 
   @override
-  String amountThousands(String amount) {
-    return '${amount}K';
+  String get tapPlusHint =>
+      'Tap + for each person who had it. Everything else is shared.';
+
+  @override
+  String get whosHere => 'Who\'s here?';
+
+  @override
+  String get addName => 'Add name';
+
+  @override
+  String get someoneNew => 'Someone new';
+
+  @override
+  String get sharedItemsOnly => 'Shared items only';
+
+  @override
+  String get peopleAndNames => 'People and names';
+
+  @override
+  String addPersonToItem(String item) {
+    return 'Add someone who had $item';
   }
 
   @override
-  String amountMillions(String amount) {
-    return '${amount}M';
-  }
-
-  @override
-  String amountBillions(String amount) {
-    return '${amount}B';
-  }
-
-  @override
-  String amountTrillions(String amount) {
-    return '${amount}T';
-  }
+  String get noPeopleYet =>
+      'Tap + on an item, or the person button to split it evenly.';
 }

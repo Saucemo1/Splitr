@@ -658,8 +658,8 @@ void main() {
     expect(controller.parsedBill?.grandTotal, 19.8);
     expect(controller.parsedBill?.items, hasLength(2));
     expect(controller.error, isNull);
-    // Straight to the split: the items, with "Me" already in the group.
-    expect(find.text("Who's splitting?"), findsOneWidget);
-    expect(controller.people.map((p) => p.name), ['P1']);
+    // Straight to the items, with nobody to set up first.
+    expect(find.textContaining('Tap + for each person'), findsOneWidget);
+    expect(controller.people, isEmpty);
   });
 }
