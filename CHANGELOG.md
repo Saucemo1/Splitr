@@ -16,6 +16,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Circles show two letters of a name: "Ma" for Maya, "MA" for Maya Ali, and never the same pair twice.
 - With six or more people an item shows only who had it, and opens to show everyone.
 - "Shared" and units nobody has yet are under the item's price.
+- The receipt camera keeps reading until everything adds up, however long that takes, instead of giving up after about 10 seconds and using a photo or a partial reading. Once it matches, a soft light sweeps down the view and "Reading the receipt…" shows while it takes the receipt's picture.
 - The bill no longer notes that its items are less than the receipt.
 - The camera could read a receipt forever without finding its total: it hands over whole columns of text at once, which were treated as single lines. They are now split into lines.
 - A total printed inside a box is read (its edges came through as extra characters), and receipts held at an angle to the camera are straightened like photos.
@@ -61,6 +62,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - Splitting an item by units: someone's units can be raised after all are given out (they come from the one other person who has some, and the sheet says so), and someone set to none stays at none.
 - Editing an item: changes apply when saved, not on every key (typing 12 passed through 1, which lost who had what), closing the sheet drops them, and it opens with the item as last edited instead of as scanned. Fixing only a name no longer moves an uneven total by a cent.
 - Changing an item's quantity: more units can be given after raising it, which was ignored and could crash. Lowering it keeps the item with the people who had it instead of charging everyone.
+- With large text, the unit sheet scrolls and its title wraps instead of being cut off.
 - Holding + or − in the unit sheet no longer adds or removes one more on release.
 - The bill's total matches the receipt's printed total when the receipt rounds its item prices, and everyone's share adds up to it. It was a few cents short.
 - The camera could stay black after a receipt it couldn't read: the earlier camera was sometimes never stopped, and kept the camera from the next one. The scan screen also closes now if taking its photo fails in an unexpected way.

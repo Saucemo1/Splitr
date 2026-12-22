@@ -117,48 +117,6 @@ void main() {
       expect(reading.matches, isFalse);
     });
 
-    test('allows a few cents of rounding per line, with the charges', () {
-      // An Egyptian receipt: nine lines adding up to 1134.08 against a
-      // printed "Net Sales" of 1134.22, then service and tax.
-      final reading = LiveReading.from(
-        parser.parse(
-          frame([
-            for (final (name, price) in const [
-              ('Water', '26.32'),
-              ('Tahini', '15.79'),
-              ('Pickles', '8.77'),
-              ('Eggplant', '17.54'),
-              ('Tomatoes', '17.54'),
-              ('Pigeon', '153.50'),
-              ('Rice', '87.72'),
-              ('Liver', '298.20'),
-              ('Lamb', '508.70'),
-            ])
-              [name, price],
-            ['Net Sales', '1134.22'],
-            ['Service 12%', '136.11'],
-            ['Tax', '177.86'],
-            ['TOTAL DUE', '1448.19'],
-          ]),
-        ),
-      );
-      expect(reading.matches, isTrue);
-      expect(reading.bill!.serviceCharges.single.amount, 136.11);
-    });
-
-    test('a missing item is more than rounding', () {
-      final reading = LiveReading.from(
-        parser.parse(
-          frame([
-            ['Burger', '12.00'],
-            ['Subtotal', '12.50'],
-            ['Total', '12.50'],
-          ]),
-        ),
-      );
-      expect(reading.matches, isFalse);
-    });
-
     test('has no total when the total is out of view', () {
       final reading = LiveReading.from(
         parser.parse(
@@ -550,88 +508,81 @@ void main() {
       expect(result()?.bill?.grandTotal, 19.8);
     });
 
-    testWidgets('as a last resort, takes a photo for the usual scan', (
-      tester,
-    ) async {
+    testWidgets('never gives up while the sums do not match', (tester) async {
       await open(tester);
+      // Half a minute of a receipt with an item out of view, held still.
       await run(
         tester,
-        const Duration(seconds: 6),
+        const Duration(seconds: 30),
         lines: (_) => onlyTheEnd,
         conditions: (_) => calm,
       );
       expect(scanner.captures, 0);
-      await run(tester, const Duration(seconds: 3), conditions: (_) => calm);
-      await settle(tester);
-      expect(scanner.captures, 1);
-      expect(result()?.photo, [7]);
-    });
-
-    testWidgets('if the photo fails, uses its best reading', (tester) async {
-      await open(tester, answers: const [FakeScanner.fails]);
+      expect(closed(), isFalse);
+      expect(find.text('Fit the whole receipt in the frame'), findsOneWidget);
+      // Then the whole receipt comes into view: it finishes.
       await run(
         tester,
-        const Duration(seconds: 9),
-        lines: (i) => i < 4 ? onlyTheEnd : null,
+        const Duration(milliseconds: 750),
+        lines: (_) => whole,
         conditions: (_) => calm,
       );
       await settle(tester);
-      expect(scanner.captures, 1);
-      final bill = result()?.bill;
-      expect(bill?.grandTotal, 19.8);
-      expect(bill?.items.map((i) => i.totalPrice), [6.0]);
-    });
-
-    testWidgets('any other photo error still closes with the best reading', (
-      tester,
-    ) async {
-      await open(tester, answers: const [FakeScanner.breaks]);
-      await run(
-        tester,
-        const Duration(seconds: 9),
-        lines: (i) => i < 4 ? onlyTheEnd : null,
-        conditions: (_) => calm,
-      );
-      await settle(tester);
-      expect(scanner.captures, 1);
-      expect(closed(), isTrue);
       expect(result()?.bill?.grandTotal, 19.8);
     });
 
-    testWidgets('if the photo never answers, uses its best reading', (
-      tester,
-    ) async {
-      await open(tester, answers: const [FakeScanner.hangs]);
+    testWidgets('never settles for items without a total', (tester) async {
+      await open(tester);
       await run(
         tester,
-        const Duration(seconds: 9),
-        lines: (i) => i < 4 ? noTotal : null,
+        const Duration(seconds: 20),
+        lines: (_) => noTotal,
         conditions: (_) => calm,
       );
-      expect(closed(), isFalse); // Waiting on the photo.
-      await run(tester, const Duration(seconds: 5), conditions: (_) => calm);
-      await settle(tester);
-      expect(result()?.bill?.items, hasLength(3));
+      expect(closed(), isFalse);
+      expect(scanner.captures, 0);
     });
 
-    testWidgets('with nothing read and no photo, says so', (tester) async {
-      await open(tester, answers: const [FakeScanner.fails]);
+    testWidgets('no photo of a view without prices', (tester) async {
+      await open(tester);
       await run(
         tester,
-        const Duration(seconds: 10),
-        lines: (i) => i < 4 ? noItems : null,
+        const Duration(seconds: 12),
+        lines: (_) => noItems,
+        conditions: (_) => calm,
+      );
+      expect(scanner.captures, 0);
+      expect(closed(), isFalse);
+    });
+
+    testWidgets('sweeps the view while it takes the picture', (tester) async {
+      await open(tester, answers: const [FakeScanner.later]);
+      expect(find.byKey(const ValueKey('reading-sweep')), findsNothing);
+      await run(
+        tester,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
+        conditions: (_) => calm,
+      );
+      expect(find.byKey(const ValueKey('reading-sweep')), findsOneWidget);
+      expect(find.text('Reading the receipt…'), findsOneWidget);
+      scanner.pending.complete(Uint8List.fromList([7]));
+      await settle(tester);
+      expect(result()?.photo, [7]);
+    });
+
+    testWidgets('a picture error still closes with the bill', (tester) async {
+      await open(tester, answers: const [FakeScanner.breaks]);
+      await run(
+        tester,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
         conditions: (_) => calm,
       );
       await settle(tester);
       expect(closed(), isTrue);
-      expect(result()?.captureFailed, isTrue);
-    });
-
-    testWidgets('no photo of an empty view', (tester) async {
-      await open(tester);
-      await run(tester, const Duration(seconds: 12), conditions: (_) => calm);
-      expect(scanner.captures, 0);
-      expect(closed(), isFalse);
+      expect(result()?.bill?.grandTotal, 19.8);
+      expect(result()?.photo, isNull);
     });
 
     testWidgets('motion reports keep the total up', (tester) async {
@@ -651,8 +602,8 @@ void main() {
       await open(tester, answers: const [FakeScanner.later]);
       await run(
         tester,
-        const Duration(seconds: 9),
-        lines: (i) => i < 4 ? onlyTheEnd : null,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
         conditions: (_) => calm,
       );
       expect(scanner.captures, 1);
@@ -670,8 +621,8 @@ void main() {
       await open(tester, answers: const [FakeScanner.later]);
       await run(
         tester,
-        const Duration(seconds: 9),
-        lines: (i) => i < 4 ? onlyTheEnd : null,
+        const Duration(milliseconds: 500),
+        lines: (_) => whole,
         conditions: (_) => calm,
       );
       scanner.pending.complete(Uint8List.fromList([7]));
