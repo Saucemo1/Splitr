@@ -109,10 +109,14 @@ class LiveReading {
         bill.discounts.fold(0.0, (a, c) => a + c.amount);
     final total = bill.grandTotal;
     final subtotal = bill.subtotal;
+    // Some receipts round each line, so their items miss the printed
+    // subtotal by a few cents (1134.08 against 1134.22 on nine lines).
+    // Two cents a line is allowed; a missed item is more than that.
+    final rounding = 0.02 * bill.items.length + 0.005;
     final matches =
         total != null &&
         bill.items.isNotEmpty &&
-        (subtotal == null || near(items, subtotal)) &&
+        (subtotal == null || (items - subtotal).abs() <= rounding) &&
         near((subtotal ?? items) + extras, total);
     return LiveReading(
       total: total,
