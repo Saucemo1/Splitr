@@ -113,6 +113,48 @@ void main() {
       expect(reading.matches, isFalse);
     });
 
+    test('allows a few cents of rounding per line, with the charges', () {
+      // An Egyptian receipt: nine lines adding up to 1134.08 against a
+      // printed "Net Sales" of 1134.22, then service and tax.
+      final reading = LiveReading.from(
+        parser.parse(
+          frame([
+            for (final (name, price) in const [
+              ('Water', '26.32'),
+              ('Tahini', '15.79'),
+              ('Pickles', '8.77'),
+              ('Eggplant', '17.54'),
+              ('Tomatoes', '17.54'),
+              ('Pigeon', '153.50'),
+              ('Rice', '87.72'),
+              ('Liver', '298.20'),
+              ('Lamb', '508.70'),
+            ])
+              [name, price],
+            ['Net Sales', '1134.22'],
+            ['Service 12%', '136.11'],
+            ['Tax', '177.86'],
+            ['TOTAL DUE', '1448.19'],
+          ]),
+        ),
+      );
+      expect(reading.matches, isTrue);
+      expect(reading.bill!.serviceCharges.single.amount, 136.11);
+    });
+
+    test('a missing item is more than rounding', () {
+      final reading = LiveReading.from(
+        parser.parse(
+          frame([
+            ['Burger', '12.00'],
+            ['Subtotal', '12.50'],
+            ['Total', '12.50'],
+          ]),
+        ),
+      );
+      expect(reading.matches, isFalse);
+    });
+
     test('has no total when the total is out of view', () {
       final reading = LiveReading.from(
         parser.parse(

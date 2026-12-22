@@ -250,7 +250,9 @@ class ReceiptTextParser {
     var rowMiddle = 0.0;
     for (final line in sorted) {
       final y = middle(line);
-      if (rows.isNotEmpty && y - rowMiddle <= near) {
+      if (rows.isNotEmpty &&
+          y - rowMiddle <= near &&
+          !rows.last.any((l) => _stacked(l, line))) {
         final row = rows.last..add(line);
         rowMiddle += (y - rowMiddle) / row.length;
       } else {
@@ -265,24 +267,44 @@ class ReceiptTextParser {
   static List<List<TextLine>> _rowsByOverlap(List<TextLine> lines) {
     final sorted = [...lines]..sort((a, b) => a.centerY.compareTo(b.centerY));
     final rows = <List<TextLine>>[];
+    // On a tilted photo a row's boxes step down across the page, so the
+    // line's middle is compared with the whole row so far, not only its
+    // first box. It must still overlap the first box, so rows don't creep
+    // into the next one. And a row never has two lines in one column:
+    // the camera's boxes are tall, and "Tax" under "Service 12%" would
+    // otherwise join its row.
+    bool fits(List<TextLine> row, TextLine line) {
+      final anchor = row.first;
+      final rowBottom = row.map((l) => l.bottom).reduce(max);
+      return line.centerY >= anchor.top &&
+          line.centerY <= rowBottom &&
+          line.top < anchor.bottom &&
+          !row.any((l) => _stacked(l, line));
+    }
+
     for (final line in sorted) {
-      final row = rows.isEmpty ? null : rows.last;
-      final anchor = row?.first;
-      // On a tilted photo a row's boxes step down across the page, so the
-      // line's middle is compared with the whole row so far, not only its
-      // first box. It must still overlap the first box, so rows don't
-      // creep into the next one.
-      final rowBottom = row?.map((l) => l.bottom).reduce(max);
-      if (anchor != null &&
-          line.centerY >= anchor.top &&
-          line.centerY <= rowBottom! &&
-          line.top < anchor.bottom) {
-        row!.add(line);
-      } else {
+      // The row just started may be the one below this line's own (a
+      // stacked line opened it), so the one before is tried as well.
+      final candidates = [
+        for (final row in rows.reversed.take(2))
+          if (fits(row, line)) row,
+      ];
+      if (candidates.isEmpty) {
         rows.add([line]);
+      } else {
+        double gap(List<TextLine> row) =>
+            (row.first.centerY - line.centerY).abs();
+        candidates.reduce((a, b) => gap(a) <= gap(b) ? a : b).add(line);
       }
     }
     return rows;
+  }
+
+  /// Whether two lines share a column: one above the other, not side by
+  /// side.
+  static bool _stacked(TextLine a, TextLine b) {
+    final overlap = min(a.right, b.right) - max(a.left, b.left);
+    return overlap > 0.3 * min(a.width, b.width);
   }
 
   /// The receipt's tilt, as how far a row drops per unit across (in the

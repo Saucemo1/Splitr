@@ -256,6 +256,28 @@ void main() {
     expect(bill.grandTotal, 1448.19);
   });
 
+  test('lines in one column stay in their own rows', () {
+    // From the camera, whose boxes are tall: "Tax" sits just under
+    // "Service12%" and overlapped its row, which became one service
+    // charge "Service12% Tax 136.11" of 177.86.
+    final bill = ReceiptTextParser(random: Random(1)).parse(const [
+      TextLine('Burger', 0.28, 0.40, 0.45, 0.43),
+      TextLine('1134.22', 0.55, 0.40, 0.63, 0.43),
+      TextLine('Net Sales', 0.28, 0.60, 0.38, 0.635),
+      TextLine('1134.22', 0.55, 0.60, 0.63, 0.635),
+      TextLine('Service12%', 0.28, 0.650, 0.41, 0.690),
+      TextLine('136.11', 0.556, 0.655, 0.633, 0.688),
+      TextLine('Tax', 0.28, 0.672, 0.33, 0.705),
+      TextLine('177.86', 0.560, 0.677, 0.629, 0.709),
+      TextLine('TOTAL DUE 1448.19', 0.28, 0.77, 0.67, 0.80),
+    ]);
+    expect(bill.serviceCharges.map((c) => (c.description, c.amount)), [
+      ('Service12%', 136.11),
+    ]);
+    expect(bill.taxes.map((c) => c.amount), [177.86]);
+    expect(bill.grandTotal, 1448.19);
+  });
+
   test('a one-decimal number in a header is not a price', () {
     final rows = ['Table 4.5', 'Soup  6.5'];
     final bill = ReceiptTextParser(random: Random(1)).parse([
