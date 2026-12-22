@@ -38,6 +38,10 @@ import CoreMotion
 ///   `capture`, a JPEG of the receipt at full resolution.
 final class LiveReceiptScanner: NSObject, FlutterPlugin, FlutterStreamHandler {
   static weak var active: LiveScannerPlatformView?
+
+  /// The scanner holding the camera. Only one can: if an earlier one was
+  /// never stopped, a new viewfinder stays black.
+  @MainActor static weak var running: DataScannerViewController?
   static var sink: FlutterEventSink?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -123,13 +127,18 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
     scanner.view.frame = container.bounds
     scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     container.addSubview(scanner.view)
+    // The scanner and sensors are held here, not through self: Flutter can
+    // let go of this object before its view leaves the screen, and the
+    // camera must still be stopped then, or the next viewfinder is black.
+    let scanner = scanner, sensors = sensors
     container.onWindowChange = { [weak self] inWindow in
       if inWindow {
         self?.start()
       } else {
-        self?.scanner.stopScanning()
-        self?.sensors.stop()
-        self?.detachFromParent()
+        MainActor.assumeIsolated {
+          Self.stop(scanner)
+          sensors.stop()
+        }
       }
     }
   }
@@ -163,8 +172,12 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
       return
     }
+    if let other = LiveReceiptScanner.running, other !== scanner {
+      Self.stop(other)
+    }
     do {
       try scanner.startScanning()
+      LiveReceiptScanner.running = scanner
       sensors.start()
     } catch {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
@@ -174,18 +187,32 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
   /// The scanner's view is shown inside Flutter's, but the scanner itself
   /// must also be a child of Flutter's view controller: the camera needs
   /// its appear and disappear calls to take photos.
+  /// Stops a scanner and takes it off Flutter's view controller.
+  @MainActor static func stop(_ scanner: DataScannerViewController) {
+    scanner.stopScanning()
+    if scanner.parent != nil {
+      scanner.willMove(toParent: nil)
+      scanner.removeFromParent()
+    }
+    if LiveReceiptScanner.running === scanner { LiveReceiptScanner.running = nil }
+  }
+
+  deinit {
+    let scanner = scanner, sensors = sensors
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated {
+        Self.stop(scanner)
+        sensors.stop()
+      }
+    }
+  }
+
   private func attachToParent() {
     guard scanner.parent == nil,
       let parent = container.window?.rootViewController
     else { return }
     parent.addChild(scanner)
     scanner.didMove(toParent: parent)
-  }
-
-  private func detachFromParent() {
-    guard scanner.parent != nil else { return }
-    scanner.willMove(toParent: nil)
-    scanner.removeFromParent()
   }
 
   func capture(_ result: @escaping FlutterResult) {
@@ -250,20 +277,55 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
     lastSent = Date()
     let size = scanner.view.bounds.size
     guard size.width > 0, size.height > 0 else { return }
-    let lines: [[String: Any]] = items.compactMap { item in
-      guard case .text(let text) = item else { return nil }
-      let b = text.bounds
-      let xs = [b.topLeft.x, b.topRight.x, b.bottomLeft.x, b.bottomRight.x]
-      let ys = [b.topLeft.y, b.topRight.y, b.bottomLeft.y, b.bottomRight.y]
-      return [
-        "text": text.transcript,
+    let lines: [[String: Any]] = items.flatMap { item -> [[String: Any]] in
+      guard case .text(let text) = item else { return [] }
+      return Self.lines(of: text.transcript, in: text.bounds, size: size)
+    }
+    LiveReceiptScanner.sink?(["lines": lines])
+  }
+}
+
+extension LiveScannerPlatformView {
+  /// One entry per printed line of a recognized block, as the photo reader
+  /// sends them: the camera may group several lines into one block, which
+  /// is split evenly down its outline. Each line carries its slope (how far
+  /// it drops per unit across, in the view's 0–1 coordinates), so a receipt
+  /// held at an angle is straightened as a photo's is.
+  nonisolated static func lines(
+    of transcript: String,
+    in b: RecognizedItem.Bounds,
+    size: CGSize
+  ) -> [[String: Any]] {
+    let texts = transcript
+      .split(whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    guard !texts.isEmpty else { return [] }
+    func mix(_ a: CGPoint, _ c: CGPoint, _ t: CGFloat) -> CGPoint {
+      CGPoint(x: a.x + (c.x - a.x) * t, y: a.y + (c.y - a.y) * t)
+    }
+    let run = (b.topRight.x - b.topLeft.x) / size.width
+    let slope: Double? = abs(run) >= 0.05
+      ? Double(((b.topRight.y - b.topLeft.y) / size.height) / run)
+      : nil
+    let count = CGFloat(texts.count)
+    return texts.enumerated().map { index, text in
+      let t0 = CGFloat(index) / count, t1 = CGFloat(index + 1) / count
+      let corners = [
+        mix(b.topLeft, b.bottomLeft, t0), mix(b.topRight, b.bottomRight, t0),
+        mix(b.topLeft, b.bottomLeft, t1), mix(b.topRight, b.bottomRight, t1),
+      ]
+      let xs = corners.map(\.x), ys = corners.map(\.y)
+      var line: [String: Any] = [
+        "text": text,
         "left": Double(xs.min()! / size.width),
         "top": Double(ys.min()! / size.height),
         "right": Double(xs.max()! / size.width),
         "bottom": Double(ys.max()! / size.height),
       ]
+      if let slope, abs(slope) < 0.6 { line["slope"] = slope }
+      return line
     }
-    LiveReceiptScanner.sink?(["lines": lines])
   }
 }
 

@@ -65,6 +65,9 @@ class FakeScanner extends LiveReceiptScanner {
   static const hangs = 'hangs';
   static const later = 'later';
 
+  /// An error that isn't the plugin's own.
+  static const breaks = 'breaks';
+
   /// Answers a [later] capture.
   final pending = Completer<Uint8List?>();
 
@@ -83,6 +86,7 @@ class FakeScanner extends LiveReceiptScanner {
     if (answer == fails) {
       return Future.error(PlatformException(code: 'capture-failed'));
     }
+    if (answer == breaks) return Future.error(StateError('camera stopped'));
     if (answer == hangs) return Completer<Uint8List?>().future;
     if (answer == later) return pending.future;
     return Future.value(Uint8List.fromList([7]));
@@ -110,6 +114,48 @@ void main() {
       final reading = LiveReading.from(parser.parse(onlyTheEnd));
       expect(reading.total, 19.8);
       expect(reading.itemsTotal, 6.0);
+      expect(reading.matches, isFalse);
+    });
+
+    test('allows a few cents of rounding per line, with the charges', () {
+      // An Egyptian receipt: nine lines adding up to 1134.08 against a
+      // printed "Net Sales" of 1134.22, then service and tax.
+      final reading = LiveReading.from(
+        parser.parse(
+          frame([
+            for (final (name, price) in const [
+              ('Water', '26.32'),
+              ('Tahini', '15.79'),
+              ('Pickles', '8.77'),
+              ('Eggplant', '17.54'),
+              ('Tomatoes', '17.54'),
+              ('Pigeon', '153.50'),
+              ('Rice', '87.72'),
+              ('Liver', '298.20'),
+              ('Lamb', '508.70'),
+            ])
+              [name, price],
+            ['Net Sales', '1134.22'],
+            ['Service 12%', '136.11'],
+            ['Tax', '177.86'],
+            ['TOTAL DUE', '1448.19'],
+          ]),
+        ),
+      );
+      expect(reading.matches, isTrue);
+      expect(reading.bill!.serviceCharges.single.amount, 136.11);
+    });
+
+    test('a missing item is more than rounding', () {
+      final reading = LiveReading.from(
+        parser.parse(
+          frame([
+            ['Burger', '12.00'],
+            ['Subtotal', '12.50'],
+            ['Total', '12.50'],
+          ]),
+        ),
+      );
       expect(reading.matches, isFalse);
     });
 
@@ -534,6 +580,22 @@ void main() {
       final bill = result()?.bill;
       expect(bill?.grandTotal, 19.8);
       expect(bill?.items.map((i) => i.totalPrice), [6.0]);
+    });
+
+    testWidgets('any other photo error still closes with the best reading', (
+      tester,
+    ) async {
+      await open(tester, answers: const [FakeScanner.breaks]);
+      await run(
+        tester,
+        const Duration(seconds: 9),
+        lines: (i) => i < 4 ? onlyTheEnd : null,
+        conditions: (_) => calm,
+      );
+      await settle(tester);
+      expect(scanner.captures, 1);
+      expect(closed(), isTrue);
+      expect(result()?.bill?.grandTotal, 19.8);
     });
 
     testWidgets('if the photo never answers, uses its best reading', (
