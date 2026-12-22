@@ -63,11 +63,18 @@ class BillSummaryCard extends StatelessWidget {
             isTotal: true,
             isOrange: hasEdits,
           ),
-          if (bill.subtotal != null) ...[
+          // Items over the receipt's subtotal get no line: the edits or the
+          // misread price already show in the items above.
+          if (bill.subtotal case final subtotal?
+              when !_itemsOverReceipt(
+                totals.itemsTotal,
+                subtotal,
+                hasEdits,
+              )) ...[
             const SizedBox(height: 8),
             _ReceiptCheck(
               itemsTotal: totals.itemsTotal,
-              receiptSubtotal: bill.subtotal!,
+              receiptSubtotal: subtotal,
               hasEdits: hasEdits,
               money: money,
             ),
@@ -77,6 +84,9 @@ class BillSummaryCard extends StatelessWidget {
     );
   }
 }
+
+bool _itemsOverReceipt(double itemsTotal, double subtotal, bool hasEdits) =>
+    !hasEdits && ((itemsTotal - subtotal) * 100).round() > 0;
 
 /// Compares the items with the subtotal printed on the receipt, so a missed
 /// or misread item shows up before anyone pays.
@@ -116,9 +126,9 @@ class _ReceiptCheck extends StatelessWidget {
         l10n.itemsLessThanReceipt(money(-difference), money(receiptSubtotal)),
       ),
       _ => (
-        Icons.info_outline,
-        Colors.orange.shade800,
-        l10n.itemsMoreThanReceipt(money(difference), money(receiptSubtotal)),
+        Icons.edit_outlined,
+        colors.onSurfaceVariant,
+        l10n.editedReceiptSaid(money(receiptSubtotal)),
       ),
     };
 

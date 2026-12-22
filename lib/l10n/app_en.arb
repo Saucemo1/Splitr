@@ -118,17 +118,6 @@
       }
     }
   },
-  "itemsMoreThanReceipt": "Items are {difference} more than the receipt ({subtotal}). Check for a misread price.",
-  "@itemsMoreThanReceipt": {
-    "placeholders": {
-      "difference": {
-        "type": "String"
-      },
-      "subtotal": {
-        "type": "String"
-      }
-    }
-  },
   "notAssignedYet": "{amount} not assigned yet",
   "@notAssignedYet": {
     "placeholders": {
@@ -343,7 +332,6 @@
   "pickPeopleHint": "Tap a person, then tap what they had. Everything else is shared.",
   "sharedByEveryone": "Shared by everyone",
   "shared": "Shared",
-  "whoHadIt": "Who had it",
   "itemNames": "{item}: {names}",
   "@itemNames": {
     "placeholders": {

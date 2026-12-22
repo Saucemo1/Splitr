@@ -46,7 +46,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيُحذف كل ما في الفاتورة الحالية: الأصناف والأشخاص وما تم تعيينه.';
 
   @override
-  String get keepBill => 'متابعة بالفاتورة الحالية';
+  String get keepBill => 'الاستمرار في الفاتورة الحالية';
 
   @override
   String get startOver => 'البدء من جديد';
@@ -150,11 +150,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String itemsLessThanReceipt(String difference, String subtotal) {
     return 'الأصناف أقل من الفاتورة ($subtotal) بـ $difference. قد ينقص صنف.';
-  }
-
-  @override
-  String itemsMoreThanReceipt(String difference, String subtotal) {
-    return 'الأصناف أكثر من الفاتورة ($subtotal) بـ $difference. تحقّق من أسعار الأصناف.';
   }
 
   @override
@@ -450,9 +445,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get shared => 'مشترك';
-
-  @override
-  String get whoHadIt => 'طلب هذا الصنف';
 
   @override
   String itemNames(String item, String names) {

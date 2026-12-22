@@ -156,11 +156,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String itemsMoreThanReceipt(String difference, String subtotal) {
-    return 'Items are $difference more than the receipt ($subtotal). Check for a misread price.';
-  }
-
-  @override
   String notAssignedYet(String amount) {
     return '$amount not assigned yet';
   }
@@ -443,9 +438,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shared => 'Shared';
-
-  @override
-  String get whoHadIt => 'Who had it';
 
   @override
   String itemNames(String item, String names) {
