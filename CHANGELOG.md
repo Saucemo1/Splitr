@@ -54,6 +54,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
 
 ### Fixed
+- The camera could stay black after a receipt it couldn't read: the earlier camera was sometimes never stopped, and kept the camera from the next one. The scan screen also closes now if taking its photo fails in an unexpected way.
 - A line just under another ("Tax" under "Service 12%") is no longer pulled into its row, which turned both into one wrong charge and lost the other amount.
 - The camera finishes on receipts whose lines are rounded a few cents away from the printed subtotal. It used to give up and fall back to a partial reading, which could leave out the service charge.
 - Receipts with "Qty  U.P  Item  Total" columns and Arabic names: the total on the right is the price, quantities are read, and totals printed with one decimal ("153.5") are no longer mistaken for the quantity. "Net Sales" is read as the subtotal and "Service12%" as the service charge.

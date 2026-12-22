@@ -232,6 +232,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       debugPrint('Live scan: picture failed: ${error.code} ${error.message}');
     } on TimeoutException {
       debugPrint('Live scan: picture timed out');
+    } catch (error) {
+      // Anything else still closes the screen, rather than leave it
+      // waiting on a camera that has stopped.
+      debugPrint('Live scan: picture failed: $error');
     }
     if (!mounted || _closing) return;
     _close(LiveScanResult.bill(match, photo: photo));
@@ -249,6 +253,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       debugPrint('Live scan: photo failed: ${error.code} ${error.message}');
     } on TimeoutException {
       debugPrint('Live scan: photo timed out');
+    } catch (error) {
+      // Anything else still closes the screen, rather than leave it
+      // waiting on a camera that has stopped.
+      debugPrint('Live scan: photo failed: $error');
     }
     if (!mounted || _closing) return; // Closed while it was tried.
     if (photo != null) return _close(LiveScanResult.photo(photo));
