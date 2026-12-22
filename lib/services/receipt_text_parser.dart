@@ -184,7 +184,12 @@ class ReceiptTextParser {
       } else {
         // A zero total can still be an item whose total Vision misread
         // ("00.00" for "100.00") when its unit price and quantity are there.
-        final item = _item(label, amount, 'item-$seed-${items.length}');
+        final item = _item(
+          label,
+          amount,
+          'item-$seed-${items.length}',
+          priceAtEnd: found.atEnd,
+        );
         if (item.totalPrice > 0) items.add(item);
       }
     }
@@ -524,10 +529,42 @@ class ReceiptTextParser {
     return readings;
   }
 
-  static BillItem _item(String label, double total, String id) {
+  static BillItem _item(
+    String label,
+    double total,
+    String id, {
+    bool priceAtEnd = false,
+  }) {
     var description = label;
     var quantity = 1;
     double? unitPrice;
+
+    // Quantity, unit price and name, then the total on the right:
+    // "2.00  13.1  مياه معدنيه  26.32". The unit price may be rounded to
+    // one decimal, so quantity × unit price only has to come within a
+    // tenth per unit of the total.
+    if (priceAtEnd) {
+      final qtyFirst = RegExp(
+        '^(\\d{1,2})[.,]00?\\s+$_money\\s*(\\d+(?:[.,]\\d{1,3})?)\\s+(.*$_letter.*)\$',
+      ).firstMatch(description);
+      if (qtyFirst != null) {
+        final count = int.parse(qtyFirst.group(1)!);
+        final unit = _toDouble(qtyFirst.group(2)!);
+        if (count > 0 &&
+            unit > 0 &&
+            (count * unit - total).abs() <= count * 0.1 + 0.005) {
+          return BillItem(
+            id: id,
+            description: _clean(qtyFirst.group(3)!),
+            quantity: count,
+            unitPrice: count > 1
+                ? ((total / count) * 1000).round() / 1000
+                : null,
+            totalPrice: total,
+          );
+        }
+      }
+    }
 
     // Arabic receipts with total, unit price and quantity columns, read
     // left to right: the total is already taken, the label is
@@ -722,7 +759,7 @@ class ReceiptTextParser {
   // Keywords. Arabic ones are written in the folded form _forMatching gives,
   // and without \b, which doesn't work for Arabic letters.
   static final _subtotal = RegExp(
-    r'sub\s*-?\s*total|net\s+total|sous[\s-]?total|zwischensumme|subtotale|'
+    r'sub\s*-?\s*total|net\s+total|net\s+sales|sous[\s-]?total|zwischensumme|subtotale|'
     'فرعي|قبل الضريبه|قبل الضريبة',
   );
   static final _total = RegExp(
@@ -736,7 +773,8 @@ class ReceiptTextParser {
     'ضريبه|ضريبة|الضريبه|الضريبة|القيمه المضافه|القيمة المضافة',
   );
   static final _service = RegExp(
-    r'\b(service|svc|serv\.?\s*chg|gratuity|tip|tips|servizio|servicio|servi[cç]o|bedienung|trinkgeld|pourboire|propina|mancia)\b|'
+    // "Service12%": the rate can be stuck to the word.
+    r'\b(service|svc|serv\.?\s*chg|gratuity|tip|tips|servizio|servicio|servi[cç]o|bedienung|trinkgeld|pourboire|propina|mancia)(?![a-z])|'
     'خدمه|خدمة|بقشيش|اكراميه|اكرامية',
   );
   static final _discount = RegExp(
@@ -754,7 +792,9 @@ class ReceiptTextParser {
 }
 
 /// A price found at one end of a row, and the text beside it.
-typedef _FoundAmount = ({double amount, String label});
+/// A row's price and the rest of the row; [atEnd] when the price was
+/// the row's last number (left-to-right columns).
+typedef _FoundAmount = ({double amount, String label, bool atEnd});
 
 /// Regexes for a price at the end of a row (`Beer  12.50`) or, as Arabic
 /// receipts are laid out, at the start once the row is read left to right
@@ -772,6 +812,12 @@ class _AmountPatterns {
         '(?<minus>[-−])?(?:$currency\\s*)?$number\\s*(?:$currency)?\\s*(?<trail>-)?';
     _atEnd = RegExp('$price\\s*(?:[A-Z*]{1,2})?\\s*\$');
     _atStart = RegExp('^\\s*$price(?=\\s|\$)');
+    // Some receipts drop a trailing zero ("153.5" for 153.50). Only taken
+    // at the end of a row that also has a name and another number, so a
+    // stray "4.5" in a header isn't read as a price.
+    _oneDecimalAtEnd = RegExp(
+      '(?<![\\d.,])(?<whole>\\d+)[.,](?<cents>\\d)(?![\\d.,])\\s*\$',
+    );
   }
 
   static final _cache = <int, _AmountPatterns>{};
@@ -781,15 +827,38 @@ class _AmountPatterns {
 
   late final RegExp _atEnd;
   late final RegExp _atStart;
+  late final RegExp _oneDecimalAtEnd;
 
   _FoundAmount? find(String row) {
     final end = _atEnd.firstMatch(row);
     if (end != null) {
-      return (amount: _value(end), label: row.substring(0, end.start).trim());
+      return (
+        amount: _value(end),
+        label: row.substring(0, end.start).trim(),
+        atEnd: true,
+      );
+    }
+    final short = _oneDecimalAtEnd.firstMatch(row);
+    if (short != null) {
+      final label = row.substring(0, short.start).trim();
+      if (ReceiptTextParser._hasLetters(label) &&
+          RegExp(r'\d[.,]\d').hasMatch(label)) {
+        return (
+          amount: ReceiptTextParser._toDouble(
+            '${short.namedGroup('whole')}.${short.namedGroup('cents')}0',
+          ),
+          label: label,
+          atEnd: true,
+        );
+      }
     }
     final start = _atStart.firstMatch(row);
     if (start != null) {
-      return (amount: _value(start), label: row.substring(start.end).trim());
+      return (
+        amount: _value(start),
+        label: row.substring(start.end).trim(),
+        atEnd: false,
+      );
     }
     return null;
   }
