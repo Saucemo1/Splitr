@@ -2,7 +2,7 @@
 
 All notable changes to this app are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow `pubspec.yaml`.
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-22
 
 ### Added
 - "Privacy policy" at the bottom of the home screen opens the policy in the browser.
