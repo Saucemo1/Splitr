@@ -65,6 +65,9 @@ class FakeScanner extends LiveReceiptScanner {
   static const hangs = 'hangs';
   static const later = 'later';
 
+  /// An error that isn't the plugin's own.
+  static const breaks = 'breaks';
+
   /// Answers a [later] capture.
   final pending = Completer<Uint8List?>();
 
@@ -83,6 +86,7 @@ class FakeScanner extends LiveReceiptScanner {
     if (answer == fails) {
       return Future.error(PlatformException(code: 'capture-failed'));
     }
+    if (answer == breaks) return Future.error(StateError('camera stopped'));
     if (answer == hangs) return Completer<Uint8List?>().future;
     if (answer == later) return pending.future;
     return Future.value(Uint8List.fromList([7]));
@@ -576,6 +580,22 @@ void main() {
       final bill = result()?.bill;
       expect(bill?.grandTotal, 19.8);
       expect(bill?.items.map((i) => i.totalPrice), [6.0]);
+    });
+
+    testWidgets('any other photo error still closes with the best reading', (
+      tester,
+    ) async {
+      await open(tester, answers: const [FakeScanner.breaks]);
+      await run(
+        tester,
+        const Duration(seconds: 9),
+        lines: (i) => i < 4 ? onlyTheEnd : null,
+        conditions: (_) => calm,
+      );
+      await settle(tester);
+      expect(scanner.captures, 1);
+      expect(closed(), isTrue);
+      expect(result()?.bill?.grandTotal, 19.8);
     });
 
     testWidgets('if the photo never answers, uses its best reading', (

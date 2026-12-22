@@ -38,6 +38,10 @@ import CoreMotion
 ///   `capture`, a JPEG of the receipt at full resolution.
 final class LiveReceiptScanner: NSObject, FlutterPlugin, FlutterStreamHandler {
   static weak var active: LiveScannerPlatformView?
+
+  /// The scanner holding the camera. Only one can: if an earlier one was
+  /// never stopped, a new viewfinder stays black.
+  @MainActor static weak var running: DataScannerViewController?
   static var sink: FlutterEventSink?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -123,13 +127,18 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
     scanner.view.frame = container.bounds
     scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     container.addSubview(scanner.view)
+    // The scanner and sensors are held here, not through self: Flutter can
+    // let go of this object before its view leaves the screen, and the
+    // camera must still be stopped then, or the next viewfinder is black.
+    let scanner = scanner, sensors = sensors
     container.onWindowChange = { [weak self] inWindow in
       if inWindow {
         self?.start()
       } else {
-        self?.scanner.stopScanning()
-        self?.sensors.stop()
-        self?.detachFromParent()
+        MainActor.assumeIsolated {
+          Self.stop(scanner)
+          sensors.stop()
+        }
       }
     }
   }
@@ -163,8 +172,12 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
       return
     }
+    if let other = LiveReceiptScanner.running, other !== scanner {
+      Self.stop(other)
+    }
     do {
       try scanner.startScanning()
+      LiveReceiptScanner.running = scanner
       sensors.start()
     } catch {
       LiveReceiptScanner.sink?(["error": "camera-unavailable"])
@@ -174,18 +187,32 @@ final class LiveScannerPlatformView: NSObject, FlutterPlatformView, DataScannerV
   /// The scanner's view is shown inside Flutter's, but the scanner itself
   /// must also be a child of Flutter's view controller: the camera needs
   /// its appear and disappear calls to take photos.
+  /// Stops a scanner and takes it off Flutter's view controller.
+  @MainActor static func stop(_ scanner: DataScannerViewController) {
+    scanner.stopScanning()
+    if scanner.parent != nil {
+      scanner.willMove(toParent: nil)
+      scanner.removeFromParent()
+    }
+    if LiveReceiptScanner.running === scanner { LiveReceiptScanner.running = nil }
+  }
+
+  deinit {
+    let scanner = scanner, sensors = sensors
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated {
+        Self.stop(scanner)
+        sensors.stop()
+      }
+    }
+  }
+
   private func attachToParent() {
     guard scanner.parent == nil,
       let parent = container.window?.rootViewController
     else { return }
     parent.addChild(scanner)
     scanner.didMove(toParent: parent)
-  }
-
-  private func detachFromParent() {
-    guard scanner.parent != nil else { return }
-    scanner.willMove(toParent: nil)
-    scanner.removeFromParent()
   }
 
   func capture(_ result: @escaping FlutterResult) {
