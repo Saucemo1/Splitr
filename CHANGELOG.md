@@ -49,6 +49,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - AI receipt scanning and its backend. Receipts are read only on the phone, so nothing about a bill leaves the device; the app no longer includes Firebase and is about a third smaller.
 
 ### Fixed
+- Receipts photographed at a slight angle no longer pair prices with the wrong item. This mostly affected Arabic receipts, whose names and prices sit at opposite edges.
 - Receipts picked from your photos are read at full size. They were shrunk to about 810 × 1080 first, which misread small print and long receipts.
 - A bill read by the automatic camera now keeps a picture of the receipt, shown in the bill card and full screen like a photo's.
 - A photo that can't be read no longer throws away the bill being split: the error shows over it, and "Try again" reads the failed photo again.
