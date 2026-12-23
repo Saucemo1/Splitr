@@ -22,7 +22,7 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - The + and − for quantities no longer look switched off when they work.
 - Adding an item to an Arabic receipt no longer switches the app back to Arabic after English was chosen.
 
-## [2.0.1] - Unreleased
+## [2.0.1] - 2026-12-23
 
 ### Fixed
 - "From photos" reads receipts far better. It now straightens the receipt, zooms in on it and turns sideways photos upright, and reads again another way until the items and total agree, as the camera does.
