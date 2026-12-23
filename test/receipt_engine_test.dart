@@ -114,6 +114,219 @@ void main() {
     }
   });
 
+  group('photos whose prices could slide onto the next name', () {
+    // The sums agree either way: only the names tell. Each was read with
+    // prices one or two rows off before the tilt search.
+    const names = {
+      'saudi_side_view.tsv': {
+        'شاي': 10.0,
+        'شاورما دجاج': 25.5,
+        'فلافل': 8.0,
+        'عصير برتقال': 12.0,
+      },
+      'thirty_items_side_view.tsv': {
+        'Iced Latte': 4.75,
+        'Cappuccino': 4.25,
+        'Avocado Toast': 9.5,
+        'Turkey Club': 11.75,
+        'Greek Salad': 9.75,
+      },
+      'egypt_from_above.tsv': {
+        'Foul plate': 275.0,
+        'Pickles': 24.0,
+        'Balady Bread': 30.0,
+      },
+    };
+    final photos = savedReceipts('test/fixtures/photo');
+
+    for (final MapEntry(key: file, value: prices) in names.entries) {
+      test('$file keeps each price with its name, or says it is unsure', () {
+        final bill = ReceiptTextParser(
+          fallbackCurrency: currencyOf(file),
+          random: Random(1),
+        ).parse(photos[file]!, thorough: true);
+        if (!ReceiptTextParser.isSure(bill)) return;
+        for (final MapEntry(key: name, value: price) in prices.entries) {
+          expect(
+            bill.items.singleWhere((i) => i.description == name).totalPrice,
+            price,
+            reason: name,
+          );
+        }
+      });
+    }
+
+    test('the side view of the Saudi receipt is read for sure', () {
+      final bill = ReceiptTextParser(
+        fallbackCurrency: 'SAR',
+        random: Random(1),
+      ).parse(photos['saudi_side_view.tsv']!, thorough: true);
+      expect(ReceiptTextParser.isSure(bill), isTrue);
+      expect(bill.items, hasLength(4));
+    });
+  });
+
+  test('unit price and quantity printed with an Arabic name', () {
+    // From a tiny photo (250 pixels wide): dots and signs lost, the 1 of
+    // 135.00 lost, and bread listed as "Cover".
+    final bill = ReceiptTextParser(fallbackCurrency: 'EGP', random: Random(1))
+        .parse(
+          savedReceipts('test/fixtures/photo')['egypt_sums_with_names.tsv']!,
+          thorough: true,
+        );
+    expect(ReceiptTextParser.isSure(bill), isTrue, reason: summary(bill));
+    expect(bill.subtotal, 812);
+    expect(bill.grandTotal, 925.68); // Read as 926.68.
+    expect(bill.items.map((i) => (i.quantity, i.totalPrice)), [
+      (2, 26.0),
+      (1, 56.0), // Its "8.00×7" can't be made out here.
+      (3, 105.0),
+      (2, 70.0),
+      (3, 105.0),
+      (1, 25.0),
+      (2, 50.0),
+      (3, 135.0),
+      (3, 75.0),
+      (1, 35.0),
+      (1, 35.0),
+      (1, 95.0),
+    ]);
+    for (final item in bill.items) {
+      expect(item.description, isNot(matches(RegExp(r'[()*\d]'))));
+    }
+  });
+
+  test('a count of covers is not an item, a cover charge is', () {
+    final bill = parse(
+      receipt([
+        ['Covers: 4'],
+        ['Cover', '20.00'],
+        ['Soup', '30.00'],
+        ['Total', '50.00'],
+      ]),
+    );
+    expect(bill.items.map((i) => i.description), ['Cover', 'Soup']);
+  });
+
+  group('receipts printed as a table', () {
+    /// Rows of cells, each at the left edge of its column.
+    List<TextLine> table(List<double> columns, List<List<String>> rows) => [
+      for (final (i, row) in rows.indexed)
+        for (final (c, cell) in row.indexed)
+          if (cell.isNotEmpty)
+            TextLine(
+              cell,
+              columns[c],
+              0.05 + i * 0.04,
+              columns[c] + 0.12,
+              0.07 + i * 0.04,
+            ),
+    ];
+    List<(int, String, double)> items(ParsedBill bill) => [
+      for (final i in bill.items) (i.quantity, i.description, i.totalPrice),
+    ];
+    const rightToLeft = [0.05, 0.25, 0.42, 0.65];
+
+    test('right to left, whole prices, a weight and a row of sums', () {
+      final bill = parse(
+        table(rightToLeft, [
+          ['', '', 'طاولة', '18'],
+          ['الاجمالى', 'الكمية', 'السعر', 'اسم الصنف'],
+          ['15', '1', '15', 'بطاطس'],
+          ['180', '0.75', '240', 'كفته'],
+          ['37.5', '0.25', '150', 'ممبار'],
+          ['20', '2', '10', 'عصير'],
+          ['252.5', '4', '', 'إجمالى'],
+          ['', '', '25.25', 'خدمة'],
+          ['المطلوب سداده'],
+          ['277.75'],
+        ]),
+        currency: 'EGP',
+      );
+      expect(items(bill), [
+        (1, 'بطاطس', 15.0),
+        (1, 'كفته', 180.0),
+        (1, 'ممبار', 37.5),
+        (2, 'عصير', 20.0),
+      ]);
+      expect(bill.serviceCharges.single.amount, 25.25);
+      expect(bill.grandTotal, 277.75);
+      expect(ReceiptTextParser.isSure(bill), isTrue);
+    });
+
+    test('left to right, with "3 x" after the name and tax included', () {
+      final bill = parse(
+        table(
+          const [0.05, 0.6, 0.85],
+          [
+            ['الصنف', 'السعر', 'اجمالى'],
+            ['رغيف 3 x', '70', '210'],
+            ['ليمون 1 x', '25', '25'],
+            ['اجمالى', '', '206.14'],
+            ['ضريبة', '', '28.86'],
+            ['الصافى', '', '235.00'],
+          ],
+        ),
+      );
+      expect(items(bill), [(3, 'رغيف', 210.0), (1, 'ليمون', 25.0)]);
+      expect(bill.grandTotal, 235);
+      expect(bill.taxes, isEmpty); // Already in the prices.
+    });
+
+    test('three decimals are not thousands', () {
+      final bill = parse(
+        table(rightToLeft, [
+          ['اجمالي', 'السعر', 'عدد', 'الصنف'],
+          ['70.000', '35.000', '2', 'كفته'],
+          ['10.000', '5.000', '2', 'جبنه'],
+          ['80.00', '', '', 'الاجمالي'],
+        ]),
+      );
+      expect(items(bill), [(2, 'كفته', 70.0), (2, 'جبنه', 10.0)]);
+      expect(bill.grandTotal, 80);
+    });
+
+    test('a charge whose name was misread is still a charge', () {
+      final bill = parse(
+        table(rightToLeft, [
+          ['الاجمالى', 'الكمية', 'السعر', 'اسم الصنف'],
+          ['10.00', '1', '10.00', 'شاي'],
+          ['42.00', '2', '21.00', 'قهوة'],
+          ['52.00', '', '', 'الاجمالي'],
+          ['5.00', '', '', 'خدما'],
+          ['57.00', '', '', 'الصافي'],
+        ]),
+      );
+      expect(bill.items, hasLength(2));
+      expect(bill.grandTotal, 57);
+    });
+
+    test('a long table that misses its total does not pass for right', () {
+      final bill = parse(
+        table(rightToLeft, [
+          ['الاجمالى', 'السعر', 'الكمية', 'الصنف'],
+          for (var i = 0; i < 80; i++) ['10.00', '5.00', '2', 'شاي'],
+          ['900.00', '', '', 'الاجمالي'],
+        ]),
+      );
+      expect(bill.items, hasLength(80));
+      expect(ReceiptTextParser.isSure(bill), isFalse);
+    });
+
+    test('a price is never taken for a quantity', () {
+      final bill = parse(
+        table(rightToLeft, [
+          ['الاجمالى', 'السعر', 'الكمية', 'الصنف'],
+          ['54.00', '27.00', '2', 'بطاطس'],
+          ['5.00', '5.00', '1', 'بيبسي'],
+          ['30.63', '49.00', '', 'جبنه'], // Its weight was not read.
+          ['89.63', '', '', 'الاجمالي'],
+        ]),
+      );
+      expect(bill.items.map((i) => i.quantity), [2, 1, 1]);
+    });
+  });
+
   group('frames recorded from the live camera', () {
     // DataScanner returns whole columns as one block; the app splits them
     // into lines, evenly, so rows of different columns only nearly align.

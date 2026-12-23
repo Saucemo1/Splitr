@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../models/bill_models.dart';
 
+part 'receipt_table.dart';
+
 /// One line of text found on a receipt photo, with its box in image
 /// coordinates from 0 to 1 (top-left origin).
 class TextLine {
@@ -75,7 +77,11 @@ class ReceiptTextParser {
   /// A receipt states its own sums, so a reading that matches them is
   /// almost certainly right, and one that doesn't is never preferred over
   /// the usual reading without doing better.
-  ParsedBill parse(List<TextLine> lines) {
+  ///
+  /// A [thorough] reading also searches for the tilt when none of the usual
+  /// ways gives a sure answer ([isSure]). It takes longer: for a photo, not
+  /// for the camera's frames, which come several times a second.
+  ParsedBill parse(List<TextLine> lines, {bool thorough = false}) {
     final seed = _random.nextInt(1 << 32);
     final arabicDigits = usesArabicDigits(lines.map((l) => l.text).join());
     ParsedBill? best;
@@ -86,26 +92,87 @@ class ReceiptTextParser {
     // Keeps [bill] if it beats the best so far; true once it adds up.
     // A [risky] reading counts only when it adds up.
     bool consider(ParsedBill bill, {bool risky = false}) {
-      final value = score(bill);
-      if (risky && value < _trusted) return false;
+      var value = score(bill);
+      if (risky && value < trusted) return false;
+      // One item equal to the total proves little: a reading that lost all
+      // the others says the same. It stands only if no other does better.
+      final lone = bill.items.length == 1 && value >= trusted;
+      if (lone) value = 120;
       if (value > bestScore + 1e-9) {
         best = bill;
         bestScore = value;
       }
-      return value >= _trusted && best == bill && !(_repaired[bill] ?? false);
+      return best == bill && !lone && isSure(bill);
     }
 
-    for (final rows in _rowReadings(lines)) {
+    // A table states its own sums on every row, so it is tried first.
+    final currency = detectCurrency(lines.map((l) => l.text).join('\n'));
+    final readings = _rowReadings(lines).toList();
+    final searched = thorough ? _searchedReadings(lines).toList() : null;
+    final tables = <ParsedBill>[];
+    final tried = <String>{};
+    for (final lined in [...readings, ...?searched?.take(12)]) {
+      for (final table in _ReceiptTable.of(
+        lined,
+        decimals: _threeDecimalCurrencies.contains(currency) ? 3 : 2,
+      )) {
+        if (!tried.add(table.rows.join('\n'))) continue;
+        final read = _read(table.rows, false, seed, currency: currency);
+        for (final bill in [read, ?_allIncluded(read)]) {
+          _proofs[bill] = table.proofs;
+          if (table.proofs > 1 && bill.items.length > 1 && isSure(bill)) {
+            return bill;
+          }
+          tables.add(bill);
+        }
+      }
+    }
+
+    for (final lined in readings) {
+      final rows = _joinRows(lined);
       if (!seen.add(rows.join('\n'))) continue; // Same as an earlier way.
       groupings.add(rows);
       for (final startFirst in const [false, true]) {
         final bill = _read(rows, arabicDigits, seed, startFirst: startFirst);
-        // The first reading that adds up and looks clean stands.
-        if (consider(bill)) return bill;
+        // The first reading that adds up and looks clean stands, unless
+        // another that does so too leaves fewer names and prices alone:
+        // then this one has slid prices onto the names next to theirs.
+        if (consider(bill)) {
+          if (!thorough) return bill;
+          for (final lined in searched!.map(_joinRows)) {
+            if (lined.length >= rows.length) continue;
+            for (final startFirst in const [false, true]) {
+              final other = _read(
+                lined,
+                arabicDigits,
+                seed,
+                startFirst: startFirst,
+              );
+              if (isSure(other)) return other;
+            }
+          }
+          return bill;
+        }
+        if (_allIncluded(bill) case final included?
+            when bill.items.length > 1 && consider(included, risky: true)) {
+          return best!;
+        }
         // Tax already in the prices ("VAT incl. 8.33"), not added on top.
         if (bill.taxes.isNotEmpty &&
             consider(_taxIncluded(bill), risky: true)) {
           return best!;
+        }
+      }
+    }
+    for (final bill in tables) {
+      if (consider(bill)) return bill;
+    }
+    if (thorough) {
+      for (final (i, rows) in searched!.map(_joinRows).indexed) {
+        if (!seen.add(rows.join('\n'))) continue;
+        for (final startFirst in const [false, true]) {
+          final bill = _read(rows, arabicDigits, seed, startFirst: startFirst);
+          if (consider(bill, risky: i > 0)) return bill;
         }
       }
     }
@@ -144,38 +211,108 @@ class ReceiptTextParser {
     source: bill.source,
   );
 
+  /// [bill] with every charge already in the prices, when its items alone
+  /// come to the total. Null when they don't, or there is no charge.
+  static ParsedBill? _allIncluded(ParsedBill bill) {
+    final charges = [
+      ...bill.taxes,
+      ...bill.serviceCharges,
+      ...bill.otherCharges,
+    ];
+    final total = bill.grandTotal;
+    if (charges.isEmpty || total == null) return null;
+    final items =
+        bill.items.fold(0.0, (a, i) => a + i.totalPrice) -
+        bill.discounts.fold(0.0, (a, c) => a + c.amount);
+    if ((items - total).abs() > 0.005) return null;
+    return ParsedBill(
+      items: bill.items,
+      discounts: bill.discounts,
+      taxes: const [],
+      serviceCharges: const [],
+      otherCharges: const [],
+      grandTotal: total,
+      currency: bill.currency,
+      source: bill.source,
+    );
+  }
+
   /// The ways to split the text into rows, the usual one first, built
   /// only as they are needed.
-  static Iterable<List<String>> _rowReadings(List<TextLine> lines) sync* {
+  static Iterable<List<List<TextLine>>> _rowReadings(
+    List<TextLine> lines,
+  ) sync* {
     if (lines.isEmpty) {
       yield const [];
       return;
     }
     final skew = receiptSkew(lines);
-    yield _joinRows(
-      skew == 0 ? _rowsByOverlap(lines) : _rowsByMiddle(lines, skew),
-    );
+    yield skew == 0 ? _rowsByOverlap(lines) : _rowsByMiddle(lines, skew);
     // Each line by its middle alone: the camera's boxes are tall and
     // overlap the rows above and below.
-    yield _joinRows(_rowsByMiddle(lines, skew));
-    yield _joinRows(_rowsByMiddle(lines, skew, near: 0.4));
-    yield _joinRows(_rowsByMiddle(lines, skew, near: 0.9));
+    yield _rowsByMiddle(lines, skew);
+    yield _rowsByMiddle(lines, skew, near: 0.4);
+    yield _rowsByMiddle(lines, skew, near: 0.9);
+    // Bent paper, or a photo taken from the side: the tilt changes across
+    // the receipt, so each line is levelled by the tilt around it.
+    for (final curved in const [false, true]) {
+      final bend = _bend(lines, curved: curved);
+      if (bend == null) continue;
+      yield _rowsByMiddle(lines, skew, level: bend);
+      yield _rowsByMiddle(lines, skew, level: bend, near: 0.4);
+      yield _rowsByMiddle(lines, skew, level: bend, near: 0.9);
+    }
     // The tilt as measured, unrefined, and none at all.
     final measured = _measuredSkew(lines);
-    if (measured != skew) yield _joinRows(_rowsByMiddle(lines, measured));
+    if (measured != skew) yield _rowsByMiddle(lines, measured);
     if (skew != 0) {
-      yield _joinRows(_rowsByOverlap(lines));
-      yield _joinRows(_rowsByMiddle(lines, 0));
+      yield _rowsByOverlap(lines);
+      yield _rowsByMiddle(lines, 0);
     }
     // By the spacing between lines, not their height: when the boxes are
     // taller than the rows are apart, every height-based way joins rows.
     final pitch = _linePitch(lines, skew);
     if (pitch != null) {
-      yield _joinRows(_rowsByMiddle(lines, skew, within: pitch * 0.45));
+      yield _rowsByMiddle(lines, skew, within: pitch * 0.45);
     }
     // Lines stacked in one column allowed in a row (a name printed over
     // two lines beside one price).
-    yield _joinRows(_rowsByOverlap(lines, allowStacked: true));
+    yield _rowsByOverlap(lines, allowStacked: true);
+  }
+
+  /// Rows for every likely tilt and spread, the ones that line the most
+  /// boxes up first. For photos whose lines carry no slope to go by, or a
+  /// wrong one (Arabic lines often do).
+  static Iterable<List<List<TextLine>>> _searchedReadings(
+    List<TextLine> lines,
+  ) sync* {
+    if (lines.length < 6) return;
+    final heights = [for (final l in lines) l.bottom - l.top]..sort();
+    final near = heights[heights.length ~/ 4] * 0.3;
+    final found = <({double Function(TextLine) level, int lined})>[];
+    for (var tilt = -18; tilt <= 18; tilt++) {
+      for (var spread = -3; spread <= 3; spread++) {
+        final (a, b) = (tilt * 0.02, spread * 0.1);
+        double level(TextLine l) {
+          final x = l.centerX - 0.5;
+          return 0.5 + (l.centerY - 0.5 - a * x) / (1 + b * x);
+        }
+
+        final ys = [for (final l in lines) level(l)]..sort();
+        var lined = 0;
+        for (var i = 1; i < ys.length; i++) {
+          if (ys[i] - ys[i - 1] < near) lined++;
+        }
+        found.add((level: level, lined: lined));
+      }
+    }
+    found.sort((a, b) => b.lined.compareTo(a.lined));
+    // A tilt that lines up fewer rows than another has slid some prices
+    // past their names, however well the sums agree.
+    final most = found.first.lined;
+    for (final way in found.where((w) => w.lined == most).take(60)) {
+      yield _rowsByMiddle(lines, 0, level: way.level);
+    }
   }
 
   /// How far apart the rows are: the commonest step between the middles of
@@ -198,12 +335,18 @@ class ReceiptTextParser {
     return steps[steps.length ~/ 2];
   }
 
+  /// Whether [bill] adds up as it was read, with nothing filled in or
+  /// swapped to make it. When prices slide onto the names next to them the
+  /// sums can still agree, but a price is left without a name.
+  static bool isSure(ParsedBill bill) =>
+      score(bill) >= trusted && !(_repaired[bill] ?? false);
+
   /// A score this high means the reading adds up with nothing odd in it.
-  static const _trusted = 1000.0;
+  static const trusted = 1000.0;
 
   /// How well a reading agrees with itself: its items with its subtotal,
   /// its subtotal and charges with its total, and no prices left inside
-  /// names (a sign two rows were joined). Higher is better; [_trusted] or
+  /// names (a sign two rows were joined). Higher is better; [trusted] or
   /// more means it all adds up.
   static double score(ParsedBill bill) {
     double sum(Iterable<double> v) => v.fold(0.0, (a, b) => a + b);
@@ -230,8 +373,10 @@ class ReceiptTextParser {
         subtotal == null || (items - subtotal).abs() <= rounding;
     final totalAgrees =
         total != null && ((subtotal ?? items) + extras - total).abs() < 0.005;
-    if (subtotalAgrees && totalAgrees) value += _trusted;
+    if (subtotalAgrees && totalAgrees) value += trusted;
     if (_repaired[bill] ?? false) value -= 10;
+    // Never enough to pass for adding up.
+    value += 15 * min(_proofs[bill] ?? 0, 20);
     if (total != null) value += 100;
     if (subtotal != null) value += 50;
     if (subtotal != null) value -= 200 * miss(items, subtotal);
@@ -260,9 +405,10 @@ class ReceiptTextParser {
     int seed, {
     bool startFirst = false,
     bool wholeNumbers = false,
+    String? currency,
   }) {
     final rows = [for (final r in rawRows) withoutRules(normalizeDigits(r))];
-    final currency = detectCurrency(rows.join('\n'));
+    currency ??= detectCurrency(rows.join('\n'));
     final amounts = _AmountPatterns.forDecimals(
       _threeDecimalCurrencies.contains(currency) ? 3 : 2,
       startFirst: startFirst,
@@ -282,6 +428,8 @@ class ReceiptTextParser {
     // elsewhere): items before the subtotal, charges after it.
     final unnamed = <({double amount, int at, String label})>[];
     final unnamedCharges = <double>[];
+    // For each item, what the "unit × quantity" in its row could be.
+    final multiplied = <List<_Multiplied>>[];
 
     double sum(Iterable<double> values) => values.fold(0.0, (a, b) => a + b);
 
@@ -372,6 +520,10 @@ class ReceiptTextParser {
         serviceCharges.add(
           Charge(description: _chargeName(label), amount: amount.abs()),
         );
+      } else if (_delivery.hasMatch(words)) {
+        otherCharges.add(
+          Charge(description: _chargeName(label), amount: amount.abs()),
+        );
       } else if (amount < 0 || _discount.hasMatch(words)) {
         discounts.add(
           Charge(description: _chargeName(label), amount: amount.abs()),
@@ -388,7 +540,8 @@ class ReceiptTextParser {
           }
         }
         continue;
-      } else if (_isNoise(label)) {
+      } else if (_noise.hasMatch(_forMatching(label)) ||
+          (wholeNumbers && _isHeadcount(label))) {
         continue;
       } else if (afterSubtotal) {
         otherCharges.add(
@@ -403,18 +556,45 @@ class ReceiptTextParser {
           'item-$seed-${items.length}',
           priceAtEnd: found.atEnd,
         );
-        if (item.totalPrice > 0) items.add(item);
+        if (item.totalPrice > 0) {
+          items.add(item);
+          multiplied.add(_multiplied(label));
+        }
       }
     }
 
-    // The items short by exactly what some unnamed prices come to: those
-    // are the items. Only when one set of them fits, never a guess.
     final arabic = RegExp('[\u0621-\u064A]').hasMatch(rows.join());
     double extras() =>
         sum(
           [...taxes, ...serviceCharges, ...otherCharges].map((c) => c.amount),
         ) -
         sum(discounts.map((c) => c.amount));
+    // A price that lost its first digit ("35.00" for 135.00), next to a
+    // "45.00×3" that says so: put right when that is exactly what the
+    // items are short of, and only one item could be.
+    final owed = subtotal ?? (total == null ? null : total - extras());
+    if (owed != null) {
+      final short = owed - sum(items.map((i) => i.totalPrice));
+      final fits = [
+        for (final (index, readings) in multiplied.indexed)
+          if (short.abs() > 0.005)
+            for (final m in readings)
+              if ((m.total - items[index].totalPrice - short).abs() < 0.005)
+                (index, m),
+      ];
+      if (fits.map((f) => f.$1).toSet().length == 1) {
+        final (index, m) = fits.first;
+        items[index] = BillItem(
+          id: items[index].id,
+          description: items[index].description,
+          quantity: m.count,
+          unitPrice: m.count > 1 ? m.unit : null,
+          totalPrice: m.total,
+        );
+      }
+    }
+    // The items short by exactly what some unnamed prices come to: those
+    // are the items. Only when one set of them fits, never a guess.
     var fixed = false;
     final itemsShort = subtotal ?? (total == null ? null : total - extras());
     if (itemsShort != null && unnamed.isNotEmpty) {
@@ -463,6 +643,20 @@ class ReceiptTextParser {
       }
     }
 
+    // Items and subtotal agree, and the total is one lookalike digit away
+    // from what they and the charges come to (926.68 for 925.68). A charge
+    // that is the percentage it says ("VAT 14%") proves the sum.
+    if (subtotal case final base?
+        when total != null &&
+            (sum(items.map((i) => i.totalPrice)) - base).abs() < 0.005 &&
+            _oneDigitMisread(total, base + extras())) {
+      total = ((base + extras()) * 1000).round() / 1000;
+      fixed |= ![...taxes, ...serviceCharges].any((c) {
+        final rate = RegExp(r'(\d+(?:[.,]\d+)?)\s*%').firstMatch(c.description);
+        return rate != null &&
+            (base * _toDouble(rate.group(1)!) / 100 - c.amount).abs() < 0.011;
+      });
+    }
     final before = [subtotal, total, ...items.map((i) => i.totalPrice)];
     final repaired = _repairZerosAndEights(
       items: items,
@@ -489,6 +683,19 @@ class ReceiptTextParser {
     );
     if (fixed || !listEquals(before, after)) _repaired[bill] = true;
     return bill;
+  }
+
+  /// Whether [read] is [real] with one digit taken for another that looks
+  /// like it in small or faint print.
+  static bool _oneDigitMisread(double read, double real) {
+    const alike = {'56', '08', '38', '68', '17', '35', '89', '06', '58'};
+    final (a, b) = (read.toStringAsFixed(3), real.toStringAsFixed(3));
+    if (a.length != b.length) return false;
+    final off = [
+      for (var i = 0; i < a.length; i++)
+        if (a[i] != b[i]) ([a[i], b[i]]..sort()).join(),
+    ];
+    return off.length == 1 && alike.contains(off.single);
   }
 
   /// The one set of [values] (by index, in order) whose sum is within
@@ -542,16 +749,19 @@ class ReceiptTextParser {
   /// kept only when no reading agrees without one.
   static final _repaired = Expando<bool>();
 
+  /// How many rows of a table multiplied out (price × quantity = total).
+  static final _proofs = Expando<int>();
+
   /// Joins lines that sit on the same row (a name and its price) into one
   /// string, left to right, top to bottom.
   static List<String> groupIntoRows(List<TextLine> lines) =>
-      _rowReadings(lines).first;
+      _joinRows(_rowReadings(lines).first);
 
   static List<String> _joinRows(List<List<TextLine>> rows) {
     return [
       for (final row in rows)
         (row..sort((a, b) => a.left.compareTo(b.left)))
-            .map((l) => l.text.trim())
+            .map((l) => _Row._unsmudged(l.text.trim()))
             .where((t) => t.isNotEmpty)
             .join('  '),
     ].where((r) => r.isNotEmpty).toList();
@@ -567,8 +777,10 @@ class ReceiptTextParser {
     double skew, {
     double near = 0.6,
     double? within,
+    double Function(TextLine)? level,
   }) {
-    double middle(TextLine l) => l.centerY - skew * (l.centerX - 0.5);
+    final middle =
+        level ?? (TextLine l) => l.centerY - skew * (l.centerX - 0.5);
     // A line's own height, without the extra a tilt adds to a wide box.
     final heights = [
       for (final l in lines)
@@ -695,6 +907,88 @@ class ReceiptTextParser {
       }
     }
     return measured.abs() < 0.01 ? 0 : measured;
+  }
+
+  /// Where each line's row crosses the middle of the photo, when the tilt
+  /// isn't the same all over: rows fan out when the photo is taken from the
+  /// side (the tilt changes down the page), and bow when the paper bends
+  /// ([curved]: it changes across the page as well).
+  ///
+  /// The tilt is fitted to the lines' own slopes, wider lines counting for
+  /// more, leaving out the ones far off the rest. Null when too few lines
+  /// carry a slope.
+  static double Function(TextLine)? _bend(
+    List<TextLine> lines, {
+    required bool curved,
+  }) {
+    var used = [
+      for (final l in lines)
+        if (l.slope case final s? when s.abs() < 0.6)
+          (y: l.centerY - 0.5, x: l.centerX - 0.5, slope: s, weight: l.width),
+    ];
+    final terms = curved ? 3 : 2;
+    var fit = const <double>[];
+    for (var round = 0; round < 3; round++) {
+      if (used.length < terms + 3) return null;
+      // Weighted least squares: slope = a + b·y (+ c·x), with a slight pull
+      // of b and c towards 0, so a few lines close together can't swing it.
+      final m = [for (var i = 0; i < terms; i++) List.filled(terms + 1, 0.0)];
+      for (final l in used) {
+        final row = [1.0, l.y, if (curved) l.x];
+        for (var i = 0; i < terms; i++) {
+          for (var j = 0; j < terms; j++) {
+            m[i][j] += l.weight * row[i] * row[j];
+          }
+          m[i][terms] += l.weight * row[i] * l.slope;
+        }
+      }
+      for (var i = 1; i < terms; i++) {
+        m[i][i] += 0.002;
+      }
+      final solved = _solve(m);
+      if (solved == null) return null;
+      fit = solved;
+      double off(({double y, double x, double slope, double weight}) l) =>
+          (l.slope - fit[0] - fit[1] * l.y - (curved ? fit[2] * l.x : 0)).abs();
+      final offs = used.map(off).toList()..sort();
+      final limit = max(offs[offs.length ~/ 2] * 3, 0.01);
+      used = [
+        for (final l in used)
+          if (off(l) <= limit) l,
+      ];
+    }
+    final [a, b, ...rest] = fit;
+    final c = rest.isEmpty ? 0.0 : rest.first;
+    return (l) {
+      final x = l.centerX - 0.5;
+      final spread = 1 + b * x;
+      if (spread < 0.2) return l.centerY;
+      return 0.5 + (l.centerY - 0.5 - a * x - c * x * x / 2) / spread;
+    };
+  }
+
+  /// Solves a small set of linear equations (each row its factors, then its
+  /// answer); null when they have no single solution.
+  static List<double>? _solve(List<List<double>> m) {
+    final n = m.length;
+    for (var i = 0; i < n; i++) {
+      var pivot = i;
+      for (var j = i + 1; j < n; j++) {
+        if (m[j][i].abs() > m[pivot][i].abs()) pivot = j;
+      }
+      if (m[pivot][i].abs() < 1e-9) return null;
+      final swapped = m[i];
+      m[i] = m[pivot];
+      m[pivot] = swapped;
+      for (var j = 0; j < n; j++) {
+        if (j == i) continue;
+        final factor = m[j][i] / m[i][i];
+        for (var k = i; k <= n; k++) {
+          m[j][k] -= factor * m[i][k];
+        }
+      }
+    }
+    return [for (var i = 0; i < n; i++) m[i][n] / m[i][i]];
   }
 
   /// Whether the receipt prints its numbers in Arabic-Indic digits (٠–٩)
@@ -907,7 +1201,23 @@ class ReceiptTextParser {
     String id, {
     bool priceAtEnd = false,
   }) {
-    var description = label;
+    // "(فول بالزيت (35.00×3" beside 105.00: unit price and quantity printed
+    // with the name. Taken only when they come to the total.
+    for (final m in _multiplied(label)) {
+      if ((m.total - total).abs() > 0.005) continue;
+      final name = _withoutSums(label);
+      if (!_hasLetters(name)) break;
+      return BillItem(
+        id: id,
+        description: name,
+        quantity: m.count,
+        unitPrice: m.count > 1 ? m.unit : null,
+        totalPrice: total,
+      );
+    }
+    var description = _sums.hasMatch(label) && _hasLetters(_withoutSums(label))
+        ? _withoutSums(label)
+        : label;
     var quantity = 1;
     double? unitPrice;
 
@@ -1034,6 +1344,79 @@ class ReceiptTextParser {
     );
   }
 
+  /// A sum printed with a name: digits and signs held by a bracket
+  /// ("(35.00×3", "13.00*2)"), however badly read.
+  static final _sums = RegExp(
+    r'\((?=[^()]*\d[^()]*\d)[\d\s.,•·*xX×+\-]+\)?|(?<![^\s)])[\d.,•·*xX×+\-][\d\s.,•·*xX×+\-V]*\)|'
+    r'(?<=\s)\d[\d\s.,•·]*[*xX×][\d\s.,•·*]*(?=\s|$)|(?<=\([^()]*\s)\d[\d.,\s]{3,}\s*$',
+  );
+
+  /// [label] without its sums, and without the brackets left open by them.
+  static String _withoutSums(String label) {
+    var name = label.replaceAll(_sums, ' ');
+    if ('('.allMatches(name).length != ')'.allMatches(name).length) {
+      name = name.replaceAll(RegExp('[()]'), ' ');
+    }
+    return _clean(name);
+  }
+
+  /// What the sum printed with a name could say. Small print loses its
+  /// dots and signs ("3500*3" or "350003" for 35.00×3), and either number
+  /// may come first, so every way to read it is given; the caller keeps the
+  /// one the prices prove.
+  static List<_Multiplied> _multiplied(String label) {
+    final found = <_Multiplied>[];
+    void add(String unit, String count) {
+      final n = int.tryParse(count);
+      final digits = int.tryParse(unit);
+      if (n == null || digits == null || n < 1 || n > 99) return;
+      // Two decimals, or three when a dot was read as another zero.
+      for (final value in {
+        digits / 100,
+        if (unit.endsWith('0')) digits / 1000,
+      }) {
+        if (value < 0.25) continue;
+        final total = (value * n * 1000).round() / 1000;
+        found.add((unit: value, count: n, total: total));
+      }
+    }
+
+    String digitsOf(String text) => text.replaceAll(RegExp(r'\D'), '');
+    for (final match in _sums.allMatches(label)) {
+      final text = match.group(0)!;
+      final parts = text
+          .split(RegExp('[*xX×]'))
+          .map(digitsOf)
+          .where((p) => p.isNotEmpty)
+          .toList();
+      // "8 .. *7": the cents were too faint to read, only their dots are
+      // left, and they show which number is the price.
+      final faint = RegExp(
+        r'(\d{1,3})\s*[.•·]{1,3}\s*[.•·]*\s*[*xX×•]\s*(\d{1,2})\)?\s*$',
+      ).firstMatch(text);
+      if (faint != null) {
+        final unit = double.parse(faint.group(1)!);
+        final count = int.parse(faint.group(2)!);
+        if (unit > 0 && count > 0) {
+          found.add((unit: unit, count: count, total: unit * count));
+        }
+      }
+      if (parts.length == 2) {
+        for (final (unit, count) in [
+          (parts[0], parts[1]),
+          (parts[1], parts[0]),
+        ]) {
+          if (unit.length >= 3 && count.length <= 2) add(unit, count);
+        }
+      } else if (parts.length == 1 && parts.single.length >= 4) {
+        final all = parts.single;
+        add(all.substring(0, all.length - 1), all.substring(all.length - 1));
+        add(all.substring(1), all.substring(0, 1));
+      }
+    }
+    return found;
+  }
+
   static double _toDouble(String text) {
     final digits = text.replaceAll(RegExp(r'[^\d.,]'), '');
     final lastSep = digits.lastIndexOf(RegExp(r'[.,]'));
@@ -1068,7 +1451,7 @@ class ReceiptTextParser {
       'ضريبة', 'الضريبة', 'القيمة', 'المضافة', 'خدمة', 'الخدمة', 'رسوم', //
       'خصم', 'الخصم', 'تخفيض', 'المجموع', 'الفرعي', 'الإجمالي', 'إجمالي',
       'الصافي', 'المطلوب', 'المستحق', 'بقشيش', 'إكرامية', 'شامل', 'التوصيل',
-      'توصيل', 'نقدا', 'الباقي', 'المدفوع',
+      'توصيل', 'نقدا', 'الباقي', 'المدفوع', 'النهائي',
     ])
       _skeleton(word): word,
   };
@@ -1077,7 +1460,7 @@ class ReceiptTextParser {
   /// only there compare equal.
   static String _skeleton(String word) {
     const groups = {
-      'ب': 'ٮ', 'ت': 'ٮ', 'ث': 'ٮ', 'ن': 'ٮ', 'ي': 'ٮ', 'ى': 'ٮ', //
+      'ب': 'ٮ', 'ت': 'ٮ', 'ث': 'ٮ', 'ن': 'ٮ', 'ي': 'ٮ', 'ى': 'ٮ', 'ئ': 'ٮ', //
       'ج': 'ح', 'خ': 'ح', 'ذ': 'د', 'ز': 'ر', 'ش': 'س', 'ض': 'ص',
       'ظ': 'ط', 'غ': 'ع', 'ق': 'ف', 'ة': 'ه', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا',
     };
@@ -1096,7 +1479,13 @@ class ReceiptTextParser {
 
   static bool _hasLetters(String text) => RegExp('$_letter{2,}').hasMatch(text);
 
-  static bool _isNoise(String text) => _noise.hasMatch(_forMatching(text));
+  static bool _isNoise(String text) =>
+      _noise.hasMatch(_forMatching(text)) || _isHeadcount(text);
+
+  /// "Guests: 4", "Covers 4". With a real price it is something bought: the
+  /// cover charge, bread on Egyptian receipts.
+  static bool _isHeadcount(String text) =>
+      RegExp(r'\b(guests?|covers?)\b').hasMatch(_forMatching(text));
 
   /// A Latin or Arabic letter.
   static const _letter = '[A-Za-zÀ-ÿ\u0621-\u064A]';
@@ -1147,13 +1536,14 @@ class ReceiptTextParser {
   // Keywords. Arabic ones are written in the folded form _forMatching gives,
   // and without \b, which doesn't work for Arabic letters.
   static final _subtotal = RegExp(
-    r'sub\s*-?\s*total|net\s+total|net\s+sales|sous[\s-]?total|zwischensumme|subtotale|'
+    r'sub\s*-?\s*total|^taxable\b|net\s+total|net\s+sales|^net\s*:?$|sous[\s-]?total|zwischensumme|subtotale|'
     'فرعي|قبل الضريبه|قبل الضريبة',
   );
   static final _total = RegExp(
-    r'\b(grand\s+total|total|amount\s+due|balance\s+due|total\s+due|to\s+pay|summe|gesamt|totale|importe)\b|'
+    r'\b(grand\s+total|total|amount\s+due|balance\s+due|please\s+pay|gross\s+amount|ukupno|toplam|total\s+due|to\s+pay|summe|gesamt|totale|importe)\b|'
     // "المجمو ع": Vision sometimes splits the word before its last letter.
-    'اجمالي|الاجمالي|المجمو\\s?ع|النهائي|الصافي|المطلوب|المستحق',
+    // "الاجما", "المجموخ": the end of the word lost or misread.
+    'اجمالي|الاجما|جمالي|المجمو|الجموع|النهائي|الصافي|مطلوب|المستحق',
   );
   static final _inclusive = RegExp('incl|شامل|يشمل|متضمن');
   static final _tax = RegExp(
@@ -1165,6 +1555,7 @@ class ReceiptTextParser {
     r'\b(service|svc|serv\.?\s*chg|gratuity|tip|tips|servizio|servicio|servi[cç]o|bedienung|trinkgeld|pourboire|propina|mancia)(?![a-z])|'
     'خدمه|خدمة|بقشيش|اكراميه|اكرامية',
   );
+  static final _delivery = RegExp(r'^extra\s*:?$|\bdeliv[ea]ry\b|توصيل');
   static final _discount = RegExp(
     r'\b(discount|disc|promo|coupon|voucher|reduction|rabatt|happy\s+hour)\b|'
     'خصم|الخصم|تخفيض',
@@ -1174,10 +1565,13 @@ class ReceiptTextParser {
     'نقدا|نقدي|نقد|الباقي|المتبقي|(?:^|\\s)مدي(?:\\s|\$)|فيزا|ماستر|بطاقه|بطاقة|شبكه|شبكة|المدفوع|مدفوع|الدفع',
   );
   static final _noise = RegExp(
-    r'\b(table|guests?|covers?|server|cashier|order|check|chk|invoice|receipt|tel|phone|www|thank)\b|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}:\d{2}|'
+    r'\b(table|server|cashier|order|check|chk|invoice|receipt|tel|phone|www|thank)\b|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}:\d{2}|'
     'طاوله|طاولة|فاتوره|فاتورة|رقم|التاريخ|الوقت|الكاشير|هاتف|جوال|شكرا|العنوان|سجل تجاري',
   );
 }
+
+/// A unit price, how many, and what they come to.
+typedef _Multiplied = ({double unit, int count, double total});
 
 /// A price found at one end of a row, and the text beside it.
 /// A row's price and the rest of the row; [atEnd] when the price was

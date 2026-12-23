@@ -1,3 +1,4 @@
+import CoreImage
 import Flutter
 import UIKit
 import Vision
@@ -406,10 +407,25 @@ final class Links: NSObject, FlutterPlugin {
 }
 
 /// Reads the text on a receipt photo with Apple Vision, on the phone and for
-/// free. Returns one entry per line of text Vision found, with its box in
-/// image coordinates from 0 to 1, top-left origin:
-/// `[{"text", "left", "top", "right", "bottom"}]`.
-/// Dart (lib/services/receipt_text_parser.dart) turns the lines into a bill.
+/// free: method channel `splitr/text_recognition`, `recognizeText` with
+/// `{"image", "way", "turn", "area"}`.
+///
+/// One reading of a photo is often not enough: the receipt may be small in
+/// it, bent, or photographed from the side. So Dart
+/// (lib/services/on_device_scanner.dart) asks again, a different `way` each
+/// time, until the bill adds up:
+/// - `photo`: the photo as it is. Also finds which way up the text is.
+/// - `page`: only the receipt, straightened and enlarged.
+/// - `area`: only the part of the photo with text (`area`, as left, top,
+///   right, bottom from 0 to 1), enlarged.
+/// - `…-arabic`: the same, read as Arabic first; `area-arabic` is sharpened
+///   as well.
+///
+/// Returns `{"turn", "lines"}`: the quarter turns that make the text
+/// upright, to be sent back with the next way, and one entry per line of
+/// text, `{"text", "left", "top", "right", "bottom", "slope"}`, its box from
+/// 0 to 1 with a top-left origin. `lines` is empty when that way can't be
+/// used on this photo.
 final class ReceiptTextRecognizer: NSObject, FlutterPlugin {
   static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(
@@ -417,6 +433,29 @@ final class ReceiptTextRecognizer: NSObject, FlutterPlugin {
       binaryMessenger: registrar.messenger()
     )
     registrar.addMethodCallDelegate(ReceiptTextRecognizer(), channel: channel)
+    DispatchQueue.global(qos: .utility).async { warmUp() }
+  }
+
+  private static let context = CIContext()
+
+  /// Reads a word in each language, so the first receipt doesn't wait while
+  /// iOS gets its text reader ready (over 20 seconds after an install).
+  private static func warmUp() {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let size = CGSize(width: 600, height: 200)
+    let picture = UIGraphicsImageRenderer(size: size, format: format).image { page in
+      UIColor.white.setFill()
+      page.fill(CGRect(origin: .zero, size: size))
+      ("Total 12.50" as NSString).draw(
+        at: CGPoint(x: 40, y: 20), withAttributes: [.font: UIFont.systemFont(ofSize: 48)])
+      ("المجموع ١٢٫٥٠" as NSString).draw(
+        at: CGPoint(x: 40, y: 110), withAttributes: [.font: UIFont.systemFont(ofSize: 48)])
+    }
+    guard let cgImage = picture.cgImage else { return }
+    for arabicFirst in [false, true] {
+      _ = try? recognize(CIImage(cgImage: cgImage), arabicFirst: arabicFirst)
+    }
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -424,46 +463,184 @@ final class ReceiptTextRecognizer: NSObject, FlutterPlugin {
       result(FlutterMethodNotImplemented)
       return
     }
+    let arguments = call.arguments as? [String: Any]
     guard
-      let data = (call.arguments as? FlutterStandardTypedData)?.data,
+      let data = (arguments?["image"] as? FlutterStandardTypedData)?.data,
       let image = UIImage(data: data),
       let cgImage = image.cgImage
     else {
       result(FlutterError(code: "bad-image", message: "The receipt image could not be read.", details: nil))
       return
     }
+    let way = arguments?["way"] as? String ?? "photo"
+    let turn = arguments?["turn"] as? Int ?? 0
+    let area = arguments?["area"] as? [Double]
     let orientation = CGImagePropertyOrientation(image.imageOrientation)
 
     DispatchQueue.global(qos: .userInitiated).async {
-      let request = VNRecognizeTextRequest()
-      request.recognitionLevel = .accurate
-      if #available(iOS 16.0, *) {
-        request.automaticallyDetectsLanguage = true
-      }
-      let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation)
       do {
-        try handler.perform([request])
-        let lines: [[String: Any]] = (request.results ?? []).compactMap { observation in
-          guard let candidate = observation.topCandidates(1).first else { return nil }
-          // Vision boxes are normalised with a bottom-left origin.
-          let box = observation.boundingBox
-          var line: [String: Any] = [
-            "text": candidate.string,
-            "left": Double(box.minX),
-            "top": Double(1 - box.maxY),
-            "right": Double(box.maxX),
-            "bottom": Double(1 - box.minY),
-          ]
-          if let slope = Self.slope(of: candidate) { line["slope"] = slope }
-          return line
-        }
-        DispatchQueue.main.async { result(lines) }
+        let photo = Self.atOrigin(CIImage(cgImage: cgImage).oriented(orientation))
+        let answer = try Self.read(photo, way: way, turn: turn, area: area)
+        DispatchQueue.main.async { result(answer) }
       } catch {
         DispatchQueue.main.async {
           result(FlutterError(code: "recognition-failed", message: error.localizedDescription, details: nil))
         }
       }
     }
+  }
+
+  private static func read(_ photo: CIImage, way: String, turn: Int, area: [Double]?) throws -> [String: Any] {
+    let arabic = way.hasSuffix("-arabic")
+    if way == "photo" {
+      // A thumbnail-sized photo reads better enlarged. The Arabic way takes
+      // it as it is, in case this one was not better.
+      let small = max(photo.extent.width, photo.extent.height) < 1500
+      let photo = small ? enlarged(photo) : photo
+      // Checked again after turning: on a sideways photo the first answer
+      // can be a half turn off.
+      var turn = 0
+      var seen = try recognize(photo, arabicFirst: false)
+      for _ in 0..<2 {
+        let more = quarterTurns(seen, in: turned(photo, by: turn).extent.size)
+        if more == 0 { break }
+        turn = (turn + more) % 4
+        seen = try recognize(turned(photo, by: turn), arabicFirst: false)
+      }
+      return ["turn": turn, "lines": lines(of: seen)]
+    }
+    let upright = turned(photo, by: turn)
+    let picture: CIImage?
+    switch way {
+    case "page", "page-arabic": picture = try page(in: upright).map(enlarged)
+    case "area", "area-arabic":
+      picture = crop(upright, to: area).map(enlarged).map { arabic ? sharpened($0) : $0 }
+    default: picture = upright
+    }
+    guard let picture else { return ["turn": turn, "lines": [[String: Any]]()] }
+    return ["turn": turn, "lines": lines(of: try recognize(picture, arabicFirst: arabic))]
+  }
+
+  private static func recognize(_ picture: CIImage, arabicFirst: Bool) throws -> [VNRecognizedTextObservation] {
+    guard let cgImage = context.createCGImage(picture, from: picture.extent) else { return [] }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    let known = (try? request.supportedRecognitionLanguages()) ?? []
+    if arabicFirst, let arabic = known.first(where: { $0.hasPrefix("ar") }) {
+      request.recognitionLanguages = [arabic, "en-US"]
+    } else {
+      request.automaticallyDetectsLanguage = true
+    }
+    try VNImageRequestHandler(cgImage: cgImage).perform([request])
+    return request.results ?? []
+  }
+
+  private static func lines(of observations: [VNRecognizedTextObservation]) -> [[String: Any]] {
+    observations.compactMap { observation in
+      guard let candidate = observation.topCandidates(1).first else { return nil }
+      // Vision boxes are normalised with a bottom-left origin.
+      let box = observation.boundingBox
+      var line: [String: Any] = [
+        "text": candidate.string,
+        "left": Double(box.minX),
+        "top": Double(1 - box.maxY),
+        "right": Double(box.maxX),
+        "bottom": Double(1 - box.minY),
+      ]
+      if let slope = slope(of: candidate) { line["slope"] = slope }
+      return line
+    }
+  }
+}
+
+/// Getting the photo ready for each way of reading it.
+extension ReceiptTextRecognizer {
+  private static func atOrigin(_ picture: CIImage) -> CIImage {
+    picture.transformed(by: CGAffineTransform(
+      translationX: -picture.extent.minX, y: -picture.extent.minY))
+  }
+
+  /// The quarter turns that make the text upright, from the way most of it
+  /// runs: a line's corners follow the letters, whichever way up they are.
+  private static func quarterTurns(_ observations: [VNRecognizedTextObservation], in size: CGSize) -> Int {
+    var votes = [0.0, 0.0, 0.0, 0.0]
+    for line in observations {
+      let across = Double((line.topRight.x - line.topLeft.x) * size.width)
+      let up = Double((line.topRight.y - line.topLeft.y) * size.height)
+      let length = (across * across + up * up).squareRoot()
+      if abs(across) >= abs(up) {
+        votes[across >= 0 ? 0 : 2] += length
+      } else {
+        votes[up >= 0 ? 1 : 3] += length
+      }
+    }
+    return votes.indices.max { votes[$0] < votes[$1] || (votes[$0] == votes[$1] && $0 > $1) } ?? 0
+  }
+
+  private static func turned(_ picture: CIImage, by turn: Int) -> CIImage {
+    switch turn {
+    case 1: return atOrigin(picture.oriented(.right))
+    case 2: return atOrigin(picture.oriented(.down))
+    case 3: return atOrigin(picture.oriented(.left))
+    default: return picture
+    }
+  }
+
+  /// The receipt itself, cut out along its edges and straightened; nil when
+  /// no sheet of paper stands out.
+  private static func page(in picture: CIImage) throws -> CIImage? {
+    let request = VNDetectDocumentSegmentationRequest()
+    try VNImageRequestHandler(ciImage: picture).perform([request])
+    guard let sheet = request.results?.first, sheet.confidence > 0.5 else { return nil }
+    let size = picture.extent.size
+    func corner(_ point: CGPoint) -> CIVector {
+      CIVector(x: point.x * size.width, y: point.y * size.height)
+    }
+    let flat = picture.applyingFilter("CIPerspectiveCorrection", parameters: [
+      "inputTopLeft": corner(sheet.topLeft),
+      "inputTopRight": corner(sheet.topRight),
+      "inputBottomLeft": corner(sheet.bottomLeft),
+      "inputBottomRight": corner(sheet.bottomRight),
+    ])
+    guard flat.extent.width >= 50, flat.extent.height >= 50, !flat.extent.isInfinite else { return nil }
+    return atOrigin(flat)
+  }
+
+  private static func crop(_ picture: CIImage, to area: [Double]?) -> CIImage? {
+    guard let area, area.count == 4 else { return nil }
+    let size = picture.extent.size
+    let part = CGRect(
+      x: area[0] * size.width,
+      y: (1 - area[3]) * size.height,
+      width: (area[2] - area[0]) * size.width,
+      height: (area[3] - area[1]) * size.height
+    ).intersection(picture.extent)
+    guard !part.isNull, part.width >= 50, part.height >= 50 else { return nil }
+    return atOrigin(picture.cropped(to: part))
+  }
+
+  /// Small print reads far better enlarged: up to 3000 pixels on the long
+  /// side, and at most three times.
+  private static func enlarged(_ picture: CIImage) -> CIImage {
+    let longSide = max(picture.extent.width, picture.extent.height)
+    let scale = min(3, 3000 / max(longSide, 1))
+    guard scale > 1 else { return picture }
+    return atOrigin(picture.applyingFilter("CILanczosScaleTransform", parameters: [
+      kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1,
+    ]))
+  }
+
+  /// Without color, and with darker, crisper print.
+  private static func sharpened(_ picture: CIImage) -> CIImage {
+    picture
+      .applyingFilter("CIColorControls", parameters: [
+        kCIInputSaturationKey: 0, kCIInputContrastKey: 1.25,
+      ])
+      .clampedToExtent()
+      .applyingFilter("CIUnsharpMask", parameters: [
+        kCIInputRadiusKey: 3, kCIInputIntensityKey: 0.7,
+      ])
+      .cropped(to: picture.extent)
   }
 }
 
