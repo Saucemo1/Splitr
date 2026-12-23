@@ -19,6 +19,7 @@ void main() {
       final calls = <MethodCall>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'version') return null;
         calls.add(call);
         return true;
       });

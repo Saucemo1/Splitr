@@ -12,11 +12,13 @@ import '../../theme/fruits.dart';
 import '../../ui/end_amount.dart';
 import '../../ui/paper.dart';
 import '../../ui/press_fade.dart';
+import '../../ui/slip_dialog.dart';
 import '../../ui/text_size.dart';
 import '../../widgets/item_editor.dart';
-import '../../widgets/unit_selector_sheet.dart';
+import '../../widgets/unit_selector.dart';
 import 'bill_totals.dart';
 import 'item_editing.dart';
+import 'language_button.dart';
 import 'person_face.dart';
 import 'receipt_photo.dart';
 import 'tips_line.dart';
@@ -36,11 +38,15 @@ class ReceiptSection extends StatelessWidget {
     super.key,
     required this.controller,
     required this.editing,
+    required this.onScan,
     required this.onHome,
   });
 
   final BillSplitController controller;
   final ItemEditing editing;
+
+  /// Scans another receipt, which replaces this one.
+  final VoidCallback onScan;
 
   /// Goes back to the home screen, where bills start.
   final VoidCallback onHome;
@@ -57,7 +63,7 @@ class ReceiptSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
-          _TopLine(photo: controller.imageFile, onHome: onHome),
+          _TopLine(photo: controller.imageFile, onScan: onScan, onHome: onHome),
           const _Rule(),
           if (items.isNotEmpty) ...[
             TipsLine([
@@ -155,27 +161,44 @@ class _Rule extends StatelessWidget {
   );
 }
 
-/// The way back to the home screen, and the receipt's photo if there is one.
+/// The receipt's photo if there is one, then a new scan, the way back to the
+/// home screen and the language. They keep their places in Arabic, so the
+/// globe doesn't move when the language is switched.
 class _TopLine extends StatelessWidget {
-  const _TopLine({required this.photo, required this.onHome});
+  const _TopLine({
+    required this.photo,
+    required this.onScan,
+    required this.onHome,
+  });
 
   final File? photo;
+  final VoidCallback onScan;
   final VoidCallback onHome;
 
   @override
   Widget build(BuildContext context) {
     final photo = this.photo;
+    final color = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 18, 8),
+      padding: const EdgeInsets.fromLTRB(18, 0, 6, 8),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        textDirection: TextDirection.ltr,
         children: [
-          TextButton.icon(
-            onPressed: onHome,
-            icon: const Icon(Icons.home_outlined),
-            label: Text(context.l10n.home),
-          ),
           if (photo != null) ReceiptThumbnail(photo),
+          const Spacer(),
+          IconButton(
+            onPressed: onScan,
+            tooltip: context.l10n.scanReceipt,
+            color: color,
+            icon: const Icon(Icons.photo_camera_outlined),
+          ),
+          IconButton(
+            onPressed: onHome,
+            tooltip: context.l10n.home,
+            color: color,
+            icon: const Icon(Icons.home_outlined),
+          ),
+          const LanguageButton(),
         ],
       ),
     );
@@ -607,14 +630,9 @@ void showUnitSelector(
   final initialUnits = controller.unitsFor(itemId, personId);
   final totalAssigned = controller.totalAssignedUnits(itemId);
 
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    sheetAnimationStyle: const AnimationStyle(
-      duration: Duration(milliseconds: 200),
-    ),
-    builder: (context) => UnitSelectorSheet(
+  showSlip<void>(
+    context,
+    builder: (context) => UnitSelector(
       item: current,
       person: person,
       initials: initialsOf(controller)[personId] ?? '',

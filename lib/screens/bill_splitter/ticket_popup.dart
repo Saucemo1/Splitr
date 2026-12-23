@@ -8,9 +8,11 @@ import '../../models/bill_models.dart';
 import '../../services/bill_processor.dart';
 import '../../services/split_share_text.dart';
 import '../../services/ticket_lines.dart';
+import '../../theme/app_theme.dart';
 import '../../ui/app_store_code.dart';
 import '../../ui/end_amount.dart';
 import '../../ui/paper.dart';
+import '../../ui/slip_dialog.dart';
 import '../../ui/splitr_logo.dart';
 import '../../ui/widget_picture.dart';
 import 'person_face.dart';
@@ -26,7 +28,7 @@ Future<void> showTicket(
     (s) => s.personId == person.id,
   );
   final currency = controller.parsedBill!.currency;
-  final initials = initialsOf(controller)[person.id] ?? '';
+  final initials = initialsOf(controller);
   final lines = ticketLines(
     split,
     currency,
@@ -37,7 +39,11 @@ Future<void> showTicket(
     context,
     paper: ({required scrolls}) => TicketPaper(
       scrolls: scrolls,
-      face: PersonFace(person: person, initials: initials, size: 64),
+      face: PersonFace(
+        person: person,
+        initials: initials[person.id] ?? '',
+        size: 64,
+      ),
       title: person.name,
       amount: BillProcessor.formatCurrency(split.totalOwed, currency),
       lines: [
@@ -47,6 +53,8 @@ Future<void> showTicket(
           TicketRow(
             label: line.label,
             detail: line.detail,
+            sharers: line.sharers,
+            initials: initials,
             amount: BillProcessor.formatCurrency(line.amount, currency),
           ),
       ],
@@ -122,7 +130,7 @@ Future<void> _show(
   required VoidCallback onSent,
 }) => showDialog<void>(
   context: context,
-  barrierColor: const Color(0xB3171233),
+  barrierColor: slipBarrier,
   builder: (_) => _TicketPopup(
     paper: paper,
     button: button,
@@ -473,12 +481,18 @@ class TicketRow extends StatelessWidget {
     this.face,
     required this.label,
     this.detail,
+    this.sharers = const [],
+    this.initials = const {},
     this.amount,
   });
 
   final Widget? face;
   final String label;
   final String? detail;
+
+  /// Whose faces come after the detail, with their [initials].
+  final List<Person> sharers;
+  final Map<String, String> initials;
   final String? amount;
 
   @override
@@ -498,8 +512,19 @@ class TicketRow extends StatelessWidget {
               children: [
                 Text(label, style: const TextStyle(fontSize: 15.5)),
                 if (detail != null && detail.isNotEmpty)
-                  Text(
-                    detail,
+                  Text.rich(
+                    TextSpan(
+                      text: detail,
+                      children: [
+                        if (sharers.isNotEmpty) ...[
+                          const TextSpan(text: ' '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: _Sharers(sharers, initials),
+                          ),
+                        ],
+                      ],
+                    ),
                     style: TextStyle(
                       fontSize: 13,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -518,6 +543,66 @@ class TicketRow extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Who shared an item: three faces at most, then "+4" for the rest.
+class _Sharers extends StatelessWidget {
+  const _Sharers(this.people, this.initials);
+
+  static const _most = 3;
+  static const _size = 20.0;
+
+  final List<Person> people;
+  final Map<String, String> initials;
+
+  @override
+  Widget build(BuildContext context) {
+    final more = people.length - _most;
+    return Semantics(
+      label: [for (final p in people) p.name].join(context.l10n.listSeparator),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 3,
+          children: [
+            for (final person in people.take(_most))
+              PersonFace(
+                person: person,
+                initials: initials[person.id] ?? '',
+                size: _size,
+              ),
+            if (more > 0)
+              Container(
+                height: _size,
+                constraints: const BoxConstraints(minWidth: _size),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(_size / 2),
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    '+$more',
+                    textDirection: TextDirection.ltr,
+                    // It stays the faces' size whatever the text size.
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPurple,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

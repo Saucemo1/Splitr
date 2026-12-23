@@ -8,9 +8,11 @@ import 'package:permission_handler/permission_handler.dart';
 import '../controllers/bill_split_controller.dart';
 import '../l10n/l10n.dart';
 import '../models/bill_models.dart';
+import '../services/app_update.dart';
 import '../services/app_language.dart';
 import '../services/live_receipt_scanner.dart';
 import '../services/recent_names.dart';
+import '../ui/slip_dialog.dart';
 import '../widgets/alert_message.dart';
 import '../ui/paper.dart';
 import 'bill_splitter/home_page.dart';
@@ -35,10 +37,14 @@ class BillSplitterScreen extends StatefulWidget {
     this.controller,
     this.liveScanner = const LiveReceiptScanner(),
     this.recentNames,
+    this.update,
   });
 
   /// Names from earlier bills; kept in a file on the phone unless given.
   final RecentNames? recentNames;
+
+  /// Supplied by tests; the screen creates its own otherwise.
+  final AppUpdate? update;
 
   /// Supplied by tests; the screen creates its own otherwise.
   final BillSplitController? controller;
@@ -55,6 +61,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
       widget.controller ?? BillSplitController();
   final _imagePicker = ImagePicker();
   late final RecentNames _recentNames = widget.recentNames ?? FileRecentNames();
+  late final AppUpdate _update = widget.update ?? AppUpdate();
+  late final AppLifecycleListener _lifecycle;
   final _editing = ItemEditing();
   ParsedBill? _lastBill;
   Object? _lastReceipt;
@@ -66,6 +74,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void initState() {
     super.initState();
     _controller.addListener(_reportNewBill);
+    _lifecycle = AppLifecycleListener(onResume: _update.check);
+    _update.check();
   }
 
   /// Tells the app's language about each newly scanned receipt, so an
@@ -73,7 +83,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void _reportNewBill() {
     final bill = _controller.parsedBill;
     // An item added by hand goes on the receipt that is already out.
-    if (!identical(_controller.receipt, _lastReceipt)) {
+    final isNew = !identical(_controller.receipt, _lastReceipt);
+    if (isNew) {
       _lastReceipt = _controller.receipt;
       _editing.close();
       _printing = true;
@@ -84,7 +95,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     }
     if (!mounted || identical(bill, _lastBill)) return;
     _lastBill = bill;
-    AppLanguageScope.read(context)?.receiptScanned(bill);
+    AppLanguageScope.read(context)?.receiptScanned(bill, isNew: isNew);
   }
 
   void _showPeople() {
@@ -95,6 +106,8 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
   void dispose() {
     _controller.removeListener(_reportNewBill);
     _editing.dispose();
+    _lifecycle.dispose();
+    if (widget.update == null) _update.dispose();
     if (widget.controller == null) {
       _controller.dispose();
     }
@@ -114,7 +127,10 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
         maxWidth: maxPhotoSide,
         maxHeight: maxPhotoSide,
       );
-      if (image != null) await _controller.useImage(File(image.path));
+      if (image == null) return;
+      // On a bill, everything on it makes way for the new receipt.
+      _controller.reset();
+      await _controller.useImage(File(image.path));
     } catch (error) {
       final message = error.toString();
       if (message.contains('camera') || message.contains('permission')) {
@@ -142,7 +158,9 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     if (result.cameraUnavailable) return _showCameraPermissionDialog();
     final bill = result.bill;
     if (bill != null) {
-      _controller.useScannedBill(bill);
+      _controller
+        ..reset()
+        ..useScannedBill(bill);
       final photo = result.photo;
       if (photo != null) {
         _controller.attachPhoto(await _savePhoto(photo), to: bill);
@@ -165,68 +183,69 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     _editing.add(_controller);
   }
 
+  bool get _billIsEmpty =>
+      _controller.billItems.isEmpty && _controller.people.isEmpty;
+
   /// Leaves the bill for the home screen. An empty one just goes.
   void _goHome() {
-    if (_controller.billItems.isEmpty && _controller.people.isEmpty) {
+    if (_billIsEmpty) {
       _controller.reset();
     } else {
       _confirmReset();
     }
   }
 
+  /// Opens the camera from a bill. The bill stays until a new receipt has
+  /// been taken, so closing the camera loses nothing.
+  Future<void> _scanAnother() async {
+    if (!_billIsEmpty && !await _confirmNewBill()) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    await _pickImage(ImageSource.camera);
+  }
+
   void _showCameraPermissionDialog() {
     if (!mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.cameraPermissionTitle),
-        content: Text(
-          context.l10n.cameraPermissionBody,
-          style: const TextStyle(fontSize: 16),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              openAppSettings();
-            },
-            child: Text(context.l10n.openSettings),
-          ),
-        ],
+    final l10n = context.l10n;
+    showSlip<void>(
+      context,
+      builder: (context) => SlipDialog(
+        title: l10n.cameraPermissionTitle,
+        text: l10n.cameraPermissionBody,
+        action: l10n.openSettings,
+        onAction: () {
+          Navigator.of(context).pop();
+          openAppSettings();
+        },
+        other: l10n.notNow,
+        onOther: () => Navigator.of(context).pop(),
       ),
     );
   }
 
   /// Reset wipes the receipt, people and every assignment, so ask first.
   Future<void> _confirmReset() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(context.l10n.newBillTitle),
-        content: Text(context.l10n.newBillBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.l10n.keepBill),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: Text(context.l10n.startOver),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
+    if (await _confirmNewBill() && mounted) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       _controller.reset();
     }
+  }
+
+  Future<bool> _confirmNewBill() async {
+    final l10n = context.l10n;
+    final confirmed = await showSlip<bool>(
+      context,
+      builder: (context) => SlipDialog(
+        title: l10n.newBillTitle,
+        text: l10n.newBillBody,
+        action: l10n.startOver,
+        onAction: () => Navigator.of(context).pop(true),
+        actionClears: true,
+        other: l10n.keepBill,
+        onOther: () => Navigator.of(context).pop(false),
+      ),
+    );
+    return confirmed == true;
   }
 
   @override
@@ -234,7 +253,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
     // Dark clock and battery on the pale background.
     value: SystemUiOverlayStyle.dark,
     child: ListenableBuilder(
-      listenable: Listenable.merge([_controller, _editing]),
+      listenable: Listenable.merge([_controller, _editing, _update]),
       builder: (context, _) {
         final hasBill =
             _controller.parsedBill != null &&
@@ -250,6 +269,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                     onScan: () => _pickImage(ImageSource.camera),
                     onFromPhotos: () => _pickImage(ImageSource.gallery),
                     onTypeIn: _typeItIn,
+                    onUpdate: _update.available ? _update.open : null,
                     notice: _buildNotice(context),
                   ),
           ),
@@ -308,9 +328,6 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                         onPressed: _confirmReset,
                         icon: const Icon(Icons.refresh),
                         label: Text(context.l10n.startNewBill),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(context).colorScheme.error,
-                        ),
                       ),
                     ),
                   ],
@@ -328,6 +345,7 @@ class _BillSplitterScreenState extends State<BillSplitterScreen> {
                     ReceiptSection(
                       controller: _controller,
                       editing: _editing,
+                      onScan: _scanAnother,
                       onHome: _goHome,
                     ),
                   ],

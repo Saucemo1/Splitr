@@ -407,13 +407,14 @@ class ReceiptTextParser {
     bool wholeNumbers = false,
     String? currency,
   }) {
-    final rows = [for (final r in rawRows) withoutRules(normalizeDigits(r))];
+    var rows = [for (final r in rawRows) withoutRules(normalizeDigits(r))];
     currency ??= detectCurrency(rows.join('\n'));
     final amounts = _AmountPatterns.forDecimals(
       _threeDecimalCurrencies.contains(currency) ? 3 : 2,
       startFirst: startFirst,
       wholeNumbers: wholeNumbers,
     );
+    (rawRows, rows) = _joinWrapped(rawRows, rows, amounts);
 
     final items = <BillItem>[];
     final discounts = <Charge>[];
@@ -683,6 +684,83 @@ class ReceiptTextParser {
     );
     if (fixed || !listEquals(before, after)) _repaired[bill] = true;
     return bill;
+  }
+
+  /// A row that starts with its quantity: "4 FRIED KOFTE".
+  static final _counted = RegExp('^\\d{1,2}\\s*[xX×]?\\s+(?=\\S*$_letter)');
+
+  /// Whether [row] is one of the receipt's sums, not an item.
+  static bool _isSum(String row) {
+    final words = _forMatching(fixKnownWords(row));
+    return [
+      _subtotal,
+      _total,
+      _tax,
+      _service,
+      _delivery,
+      _discount,
+      _payment,
+    ].any((p) => p.hasMatch(words));
+  }
+
+  /// Whether most items on the receipt start with their quantity, so a row
+  /// that doesn't is the rest of the one above.
+  static bool _startsWithCounts(List<String> rows, _AmountPatterns amounts) {
+    var counted = 0, priced = 0;
+    for (final row in rows) {
+      if (_subtotal.hasMatch(_forMatching(row))) break;
+      final label = amounts.find(row)?.label;
+      if (label == null || !_hasLetters(label) || _isSum(label)) continue;
+      priced++;
+      if (_counted.hasMatch(label)) counted++;
+    }
+    return counted >= 3 && counted >= priced * 0.6;
+  }
+
+  /// The rows with names printed over two lines joined to their price:
+  /// "4 FRIED KOFTE @" above "140.00  560.00", and "1 BEEF" above
+  /// "CASSEROLE  1950.00" on a receipt whose items start with a quantity.
+  static (List<String>, List<String>) _joinWrapped(
+    List<String> rawRows,
+    List<String> rows,
+    _AmountPatterns amounts,
+  ) {
+    final counts = _startsWithCounts(rows, amounts);
+    final raw = <String>[], joined = <String>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final count = _counted.firstMatch(row);
+      final next = i + 1 < rows.length ? amounts.find(rows[i + 1]) : null;
+      if (count != null &&
+          next != null &&
+          next.atEnd &&
+          next.amount > 0 &&
+          amounts.find(row) == null &&
+          !_isNoise(row) &&
+          !_isSum(row)) {
+        final unit =
+            RegExp('^$_money\\s*\\d+[.,]\\d{2,3}\$').hasMatch(next.label)
+            ? _toDouble(next.label)
+            : null;
+        final n = int.parse(RegExp(r'^\d+').stringMatch(row)!);
+        final wrapped = unit != null
+            ? (n * unit - next.amount).abs() < 0.005
+            : counts &&
+                  _hasLetters(next.label) &&
+                  !_counted.hasMatch(next.label) &&
+                  !_isNoise(next.label) &&
+                  !_isSum(next.label);
+        if (wrapped) {
+          raw.add('${rawRows[i]} ${rawRows[i + 1]}');
+          joined.add('$row ${rows[i + 1]}');
+          i++;
+          continue;
+        }
+      }
+      raw.add(rawRows[i]);
+      joined.add(row);
+    }
+    return (raw, joined);
   }
 
   /// Whether [read] is [real] with one digit taken for another that looks
@@ -1045,11 +1123,17 @@ class ReceiptTextParser {
     for (final (pattern, code) in _arabicCurrencies) {
       if (pattern.hasMatch(upper)) return code;
     }
+    // A code printed with the prices ("14,281.01EGP") says more than a
+    // sign: an "@" is often read as "€".
+    final codes = _currencyCodes.join('|');
+    final priced = RegExp(
+      '\\d[.,]\\d{2,3}[ \\t]*($codes)\\b|\\b($codes)[ \\t]*\\d+(?:[.,]\\d{3})*[.,]\\d{2}',
+    ).firstMatch(upper);
+    if (priced != null) return priced.group(1) ?? priced.group(2)!;
     if (upper.contains('€')) return 'EUR';
     if (upper.contains('£')) return 'GBP';
     if (upper.contains('₹')) return 'INR';
-    final code = RegExp(r'\b(' + _currencyCodes.join('|') + r')\b')
-        .firstMatch(upper);
+    final code = RegExp('\\b($codes)\\b').firstMatch(upper);
     if (code != null) return code.group(1)!;
     String prefer(List<String> family, String otherwise) =>
         family.contains(fallbackCurrency) ? fallbackCurrency : otherwise;
@@ -1220,6 +1304,27 @@ class ReceiptTextParser {
         : label;
     var quantity = 1;
     double? unitPrice;
+
+    // "2 WATER @ 40.00" beside 80.00, also when the "@" was read as "8" or
+    // "€": sure when the quantity and unit price come to the total.
+    final each = RegExp(
+      '^(\\d{1,2})\\s*[xX×]?\\s+(.*$_letter.*?)\\s+(?:[@€©®08]\\s+)?$_money\\s*(\\d+[.,]\\d{2,3})\$',
+    ).firstMatch(description);
+    if (each != null) {
+      final count = int.parse(each.group(1)!);
+      final unit = _toDouble(each.group(3)!);
+      if (count > 1 && (count * unit - total).abs() < 0.005) {
+        return BillItem(
+          id: id,
+          description: _clean(
+            each.group(2)!.replaceFirst(RegExp(r'\s*[@€©®]\s*$'), ''),
+          ),
+          quantity: count,
+          unitPrice: unit,
+          totalPrice: total,
+        );
+      }
+    }
 
     // Quantity, unit price and name, then the total on the right:
     // "2.00  13.1  مياه معدنيه  26.32". The unit price may be rounded to

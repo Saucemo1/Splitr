@@ -12,6 +12,7 @@ import '../../ui/splitr_logo.dart';
 import 'language_button.dart';
 import 'privacy_button.dart';
 import 'receipt_photo.dart';
+import 'update_line.dart';
 
 /// The first screen: a blank receipt feeds out of the printer, and the ways
 /// to start a bill are its lines. While a photo is read, it's on the paper
@@ -23,6 +24,7 @@ class HomePage extends StatelessWidget {
     required this.onScan,
     required this.onFromPhotos,
     required this.onTypeIn,
+    this.onUpdate,
     this.notice,
   });
 
@@ -30,6 +32,9 @@ class HomePage extends StatelessWidget {
   final VoidCallback onScan;
   final VoidCallback onFromPhotos;
   final VoidCallback onTypeIn;
+
+  /// Opens the App Store. Null when there is no newer version.
+  final VoidCallback? onUpdate;
 
   /// An error to show above the paper.
   final Widget? notice;
@@ -49,7 +54,17 @@ class HomePage extends StatelessWidget {
                 Column(
                   children: [
                     const SizedBox(height: 14),
-                    const SplitrLogo(height: 60),
+                    const Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: Center(child: SplitrLogo(height: 60)),
+                        ),
+                        // On the right in Arabic too.
+                        Positioned(right: 6, child: LanguageButton()),
+                      ],
+                    ),
                     const SizedBox(height: 18),
                     if (notice != null)
                       Padding(
@@ -85,6 +100,7 @@ class HomePage extends StatelessWidget {
                                           onScan: onScan,
                                           onFromPhotos: onFromPhotos,
                                           onTypeIn: onTypeIn,
+                                          onUpdate: onUpdate,
                                         ),
                                 ),
                               ),
@@ -103,7 +119,7 @@ class HomePage extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Column(children: [LanguageButton(), PrivacyButton()]),
+                  child: PrivacyButton(),
                 ),
               ],
             ),
@@ -148,11 +164,13 @@ class _Start extends StatelessWidget {
     required this.onScan,
     required this.onFromPhotos,
     required this.onTypeIn,
+    required this.onUpdate,
   });
 
   final VoidCallback onScan;
   final VoidCallback onFromPhotos;
   final VoidCallback onTypeIn;
+  final VoidCallback? onUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +207,7 @@ class _Start extends StatelessWidget {
         const DashedRule(),
         _LineButton(l10n.typeItIn, onTap: onTypeIn),
         const DashedRule(),
+        if (onUpdate case final onUpdate?) UpdateLine(onTap: onUpdate),
       ],
     );
   }
@@ -503,7 +522,6 @@ class _ReadingPhotoState extends State<_ReadingPhoto>
             ),
             TextButton(
               onPressed: widget.onCancel,
-              style: TextButton.styleFrom(foregroundColor: colors.error),
               child: Text(context.l10n.cancel),
             ),
           ],

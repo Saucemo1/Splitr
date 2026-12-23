@@ -2,6 +2,26 @@
 
 All notable changes to this app are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow `pubspec.yaml`.
 
+## [Unreleased]
+
+### Added
+- When the App Store has a newer version, the home receipt says so on its last line, with a button that opens it. It asks Apple for the latest version number and sends nothing about the bill.
+- The bill has a camera button for scanning another receipt. It asks first, and the bill stays if the camera is closed.
+- The language can be switched on the bill too, without losing anything, and the app remembers it the next time it opens.
+
+### Changed
+- Pop-ups are slips of receipt paper with one big button, and say what they do in plainer words.
+- Buttons are purple, and red only when something is cleared or removed. Red and purple words are darker, so they are easier to read.
+- A person's picture says what each shared item cost and shows who shared it, in place of "÷ 2", and "2 of 4" when they had some of several.
+- The language button is a globe at the top right of both screens, and the privacy policy is alone at the bottom of the home screen.
+- On the bill, Home is an icon between the camera and the globe, and the receipt's photo is on the left.
+
+### Fixed
+- Item names printed over two lines keep their price and their whole name, and "4 KOFTE @" above "140.00  560.00" is read as four.
+- A receipt in pounds no longer turns into euros when its "@" is read as "€".
+- The + and − for quantities no longer look switched off when they work.
+- Adding an item to an Arabic receipt no longer switches the app back to Arabic after English was chosen.
+
 ## [2.0.1] - 2026-12-23
 
 ### Fixed

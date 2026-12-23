@@ -161,4 +161,32 @@ void main() {
     final letters = tester.widget<Text>(find.text('Sa').first);
     expect(letters.textScaler, TextScaler.noScaling);
   });
+
+  for (final (language, home, keep) in [
+    ('en', 'Home', 'Keep this bill'),
+    ('ar', 'الرئيسية', 'الاحتفاظ بالفاتورة'),
+  ]) {
+    for (final scale in [1.0, 3.1]) {
+      testWidgets('the new-bill slip fits ($language, text ×$scale)', (
+        tester,
+      ) async {
+        final controller = await pumpBill(
+          tester,
+          textScale: scale,
+          width: 320,
+          language: language,
+        );
+        await tester.tap(find.byTooltip(home));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text(keep));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(keep));
+        await tester.pumpAndSettle();
+        expect(find.text(keep), findsNothing);
+        expect(controller.parsedBill, isNotNull);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

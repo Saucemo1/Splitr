@@ -10,9 +10,6 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get switchLanguage => 'العربية';
-
-  @override
   String get switchLanguageLabel => 'Switch to Arabic';
 
   @override
@@ -27,11 +24,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open that image. Please try another one.';
 
   @override
-  String get cameraPermissionTitle => 'Camera Permission Required';
+  String get cameraPermissionTitle => 'Splitr needs the camera';
 
   @override
-  String get cameraPermissionBody =>
-      'To take photos of bills, please allow camera access in Settings.';
+  String get cameraPermissionBody => 'Turn it on in Settings to scan receipts.';
 
   @override
   String get cancel => 'Cancel';
@@ -43,8 +39,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newBillTitle => 'Start a new bill?';
 
   @override
-  String get newBillBody =>
-      'This clears the receipt, the people and everything assigned.';
+  String get newBillBody => 'Everything on this bill will be cleared.';
 
   @override
   String get keepBill => 'Keep this bill';
@@ -118,6 +113,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String priceSharedBy(String price) {
+    return '$price shared by';
+  }
+
+  @override
+  String someOfUnits(int count, int all, String price) {
+    return '$count of $all · $price each';
+  }
+
+  @override
   String get longPressTip => 'Hold a circle to set how many';
 
   @override
@@ -164,7 +169,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tax => 'Tax';
 
   @override
-  String get serviceFee => 'Service Fee';
+  String get serviceFee => 'Service';
 
   @override
   String get otherCharges => 'Other Charges';
@@ -230,28 +235,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveChanges => 'Save Changes';
 
   @override
-  String get assignUnits => 'Assign Units';
+  String howManyHad(String name) {
+    return 'How many did $name have?';
+  }
+
+  @override
+  String unitsOnBill(String item, int count) {
+    return '$item · $count on the bill';
+  }
+
+  @override
+  String unitsLeft(int count) {
+    return '$count left';
+  }
+
+  @override
+  String get noUnitsLeft => 'None left';
+
+  @override
+  String get notNow => 'Not now';
 
   @override
   String unassignedUnits(int remaining, int total) {
     return 'Unassigned: $remaining / $total';
   }
-
-  @override
-  String remainingUnits(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Remaining to assign: $count units',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get allUnitsAssigned => 'All units assigned!';
-
-  @override
-  String get assign => 'Assign';
 
   @override
   String shareHeader(String name) {
@@ -354,6 +361,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicy => 'Privacy policy';
 
   @override
+  String get newStamp => 'NEW';
+
+  @override
+  String get updateAvailable => 'A new version is available';
+
+  @override
+  String get updateAction => 'Update';
+
+  @override
   String get fromPhotos => 'From photos';
 
   @override
@@ -423,7 +439,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewReceiptPhoto => 'View receipt photo';
 
   @override
-  String get editSavedName => 'Saved name';
+  String get editSavedName => 'Edit name';
 
   @override
   String get forgetSavedName => 'Remove from suggestions';

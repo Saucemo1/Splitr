@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:split_the_check/ui/slip_dialog.dart';
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/models/bill_models.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
@@ -265,7 +266,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final plus = find.descendant(
-      of: find.byType(BottomSheet),
+      of: find.byType(SlipDialog),
       matching: find.byIcon(Icons.add),
     );
     final hold = await tester.startGesture(tester.getCenter(plus));
@@ -273,7 +274,7 @@ void main() {
     await hold.up();
     await tester.pump();
     expect(find.text('1 taken from Ben'), findsOneWidget);
-    await tester.tap(find.text('Assign'));
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(units(c), {'Ann': 4, 'Ben': 1});
     expect(tester.takeException(), isNull);
@@ -404,7 +405,7 @@ void main() {
       await save(tester);
       expect(c.claimersOf('w').map((p) => p.name), ['Ann']);
       await tapOn('Ben'); // Straight on, no unit sheet for a single item.
-      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(SlipDialog), findsNothing);
       expect(c.claimersOf('w').map((p) => p.name), ['Ann', 'Ben']);
       await tapOn('Ann');
       expect(c.claimersOf('w').map((p) => p.name), ['Ben']);
@@ -418,7 +419,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.longPress(circle('Ben'));
       await tester.pumpAndSettle();
-      expect(find.text('Assign Units'), findsOneWidget);
+      expect(find.textContaining('How many did'), findsOneWidget);
     });
 
     for (final (from, to) in [(1, 4), (5, 2), (5, 12)]) {
@@ -442,11 +443,11 @@ void main() {
 
         await tester.longPress(find.byKey(ValueKey('w_${idOf(c, 'Ann')}')));
         await settle();
-        expect(find.text('Assign Units'), findsOneWidget);
+        expect(find.textContaining('How many did'), findsOneWidget);
         await tester.tap(
           find.descendant(
-            of: find.byType(BottomSheet),
-            matching: find.byIcon(Icons.close),
+            of: find.byType(SlipDialog),
+            matching: find.text('Cancel'),
           ),
         );
         await settle();

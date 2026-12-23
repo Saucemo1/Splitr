@@ -7,6 +7,7 @@ import 'package:share_plus_platform_interface/share_plus_platform_interface.dart
 import 'package:split_the_check/controllers/bill_split_controller.dart';
 import 'package:split_the_check/l10n/app_localizations.dart';
 import 'package:split_the_check/models/bill_models.dart';
+import 'package:split_the_check/screens/bill_splitter/person_face.dart';
 import 'package:split_the_check/screens/bill_splitter/ticket_popup.dart';
 import 'package:split_the_check/screens/bill_splitter_screen.dart';
 import 'package:split_the_check/services/recent_names.dart';
@@ -129,7 +130,7 @@ void main() {
     }
   });
 
-  test('lines say how many, and between how many', () {
+  test('lines say how many, or the full price and who shared it', () {
     final c = splitBetween(3, _bill(3));
     final first = c.people.first.id;
     c.setUnits('i1', first, 1); // 2 × 5.50
@@ -139,11 +140,55 @@ void main() {
       sharersOf: c.sharersOf,
       l10n: en,
     );
-    String? detail(int item) =>
-        lines.firstWhere((l) => l.label == 'Dish number $item').detail;
-    expect(detail(1), '÷ 3');
-    expect(detail(2), '1 × 5.50');
-    expect(detail(3), '3 × 4.00 ÷ 3');
+    TicketLine line(int item) =>
+        lines.firstWhere((l) => l.label == 'Dish number $item');
+    expect(line(1).detail, '10.00 shared by');
+    expect(line(1).sharers, c.people);
+    expect(line(2).detail, '1 of 2 · 5.50 each');
+    expect(line(2).sharers, isEmpty);
+    expect(line(3).detail, '12.00 shared by');
+
+    // Their own face comes first.
+    final last = c.people.last;
+    final theirs = ticketLines(
+      c.splitCalculations.firstWhere((s) => s.personId == last.id),
+      'EGP',
+      sharersOf: c.sharersOf,
+      l10n: en,
+    );
+    expect(theirs.first.sharers.first, last);
+    expect(theirs.first.sharers, hasLength(3));
+
+    // All of them are theirs.
+    c.setUnits('i1', first, 2);
+    expect(
+      ticketLines(
+        c.splitCalculations.firstWhere((s) => s.personId == first),
+        'EGP',
+        sharersOf: c.sharersOf,
+        l10n: en,
+      ).firstWhere((l) => l.label == 'Dish number 2').detail,
+      '2 × 5.50',
+    );
+  });
+
+  testWidgets('a ticket shows three faces, then a number for the rest', (
+    tester,
+  ) async {
+    final c = splitBetween(7, _bill(1));
+    await pump(tester, c);
+    final ticket = find.byKey(ValueKey('ticket_${c.people.first.id}'));
+    await tester.ensureVisible(ticket);
+    await tester.pumpAndSettle();
+    await tester.tap(ticket);
+    await tester.pumpAndSettle();
+    final row = find.widgetWithText(TicketRow, 'Dish number 1');
+    expect(
+      find.descendant(of: row, matching: find.byType(PersonFace)),
+      findsNWidgets(3),
+    );
+    expect(find.descendant(of: row, matching: find.text('+4')), findsOne);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('pulling a ticket off opens it; a small pull does not', (
@@ -179,7 +224,7 @@ void main() {
       matching: find.text('Dish number 50'),
     );
     expect(last.hitTestable(), findsNothing);
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 12; i++) {
       await tester.drag(
         find.byKey(const ValueKey('ticket-lines')),
         const Offset(0, -500),

@@ -5,6 +5,7 @@ import 'l10n/l10n.dart';
 
 import 'screens/bill_splitter_screen.dart';
 import 'services/app_language.dart';
+import 'services/app_update.dart';
 import 'theme/app_theme.dart';
 import 'ui/text_size.dart';
 
@@ -21,7 +22,7 @@ void main() async {
 
   // Catch any errors during app initialization
   try {
-    runApp(const BillSplitterApp());
+    runApp(BillSplitterApp(language: await loadAppLanguage()));
   } catch (error, stackTrace) {
     debugPrint('App initialization error: $error');
     debugPrint('Stack trace: $stackTrace');
@@ -55,13 +56,21 @@ void main() async {
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 class BillSplitterApp extends StatefulWidget {
-  const BillSplitterApp({super.key, this.language, this.controller});
+  const BillSplitterApp({
+    super.key,
+    this.language,
+    this.controller,
+    this.update,
+  });
 
-  /// Supplied by tests; the app creates its own otherwise.
+  /// With the language picked last time; otherwise the app creates its own.
   final AppLanguage? language;
 
   /// Supplied by tests; the screen creates its own otherwise.
   final BillSplitController? controller;
+
+  /// Supplied by tests; the screen creates its own otherwise.
+  final AppUpdate? update;
 
   @override
   State<BillSplitterApp> createState() => _BillSplitterAppState();
@@ -114,7 +123,10 @@ class _BillSplitterAppState extends State<BillSplitterApp>
         ...GlobalMaterialLocalizations.delegates,
       ],
       theme: AppTheme.softLight,
-      home: BillSplitterScreen(controller: widget.controller),
+      home: BillSplitterScreen(
+        controller: widget.controller,
+        update: widget.update,
+      ),
       debugShowCheckedModeBanner: false,
       // Add error handling for widget tree errors
       builder: (context, widget) {

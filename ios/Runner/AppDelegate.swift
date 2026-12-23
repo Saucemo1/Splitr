@@ -390,6 +390,13 @@ final class Links: NSObject, FlutterPlugin {
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "version" {
+      result([
+        "app": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+        "system": UIDevice.current.systemVersion,
+      ])
+      return
+    }
     guard call.method == "open" else {
       result(FlutterMethodNotImplemented)
       return
