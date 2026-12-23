@@ -196,6 +196,59 @@ void main() {
     }
   });
 
+  test('names over two lines, on a receipt that is short of an item', () {
+    // Its items come to 1200.00 less than its printed subtotal, so no
+    // reading adds up: the right one has to be told by its names and
+    // prices. An "@" was read as "€", and the prices are in EGP.
+    final bill = ReceiptTextParser(fallbackCurrency: 'USD', random: Random(1))
+        .parse(
+          savedReceipts('test/fixtures/photo')['egypt_wrapped_names.tsv']!,
+          thorough: true,
+        );
+    expect(bill.items.map((i) => (i.quantity, i.description, i.totalPrice)), [
+      (2, 'WATER SMALL', 80.0),
+      (1, 'HIX MEZZE PLATTER', 550.0), // As the phone read it.
+      (1, 'HUMMUS WITH MINCED MEAT', 395.0),
+      (4, 'FRIED ICLI KOFTE', 560.0),
+      (1, 'PITA WITH SUJUK', 475.0),
+      (1, 'SURPRISE IN CASSEROLE', 1500.0),
+      (1, 'ALI NAZIK', 950.0),
+      (1, 'BELEN STYLE BEEF CASSEROLE 2', 1950.0),
+      (1, 'TRILECE', 325.0),
+      (1, 'IBIZA', 325.0),
+      (1, 'Mango MAGNOLIA', 320.0),
+      (1, 'CARROT SLICE BAKLAVA', 475.0),
+      (1, 'PERDE PILAV WITH CHICKEN', 1900.0),
+      (2, 'TURKISH TEA CUP', 180.0),
+    ]);
+    expect(bill.currency, 'EGP');
+    expect(bill.subtotal, 11185);
+    expect(bill.serviceCharges.single.amount, 1342.2);
+    expect(bill.taxes.single.amount, 1753.81);
+    expect(bill.grandTotal, 14281.01);
+    expect(ReceiptTextParser.isSure(bill), isFalse);
+  });
+
+  test('the "@" before a unit price may be read as something else', () {
+    for (final at in ['@', '8', '€', '0']) {
+      final bill = parse(
+        receipt([
+          ['2 WATER $at 40.00', '80.00'],
+          ['2 COMBO B 15.00', '30.00'],
+          ['Total', '110.00 EGP'],
+        ]),
+      );
+      final water = bill.items.first;
+      expect(
+        (water.quantity, water.description, water.unitPrice),
+        (2, 'WATER', 40.0),
+        reason: at,
+      );
+      expect(bill.items.last.description, 'COMBO B', reason: at);
+      expect(bill.currency, 'EGP', reason: at);
+    }
+  });
+
   test('a count of covers is not an item, a cover charge is', () {
     final bill = parse(
       receipt([

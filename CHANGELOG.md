@@ -17,6 +17,8 @@ All notable changes to this app are recorded here. The format follows [Keep a Ch
 - On the bill, Home is an icon between the camera and the globe, and the receipt's photo is on the left.
 
 ### Fixed
+- Item names printed over two lines keep their price and their whole name, and "4 KOFTE @" above "140.00  560.00" is read as four.
+- A receipt in pounds no longer turns into euros when its "@" is read as "€".
 - The + and − for quantities no longer look switched off when they work.
 - Adding an item to an Arabic receipt no longer switches the app back to Arabic after English was chosen.
 
