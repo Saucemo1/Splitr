@@ -2,7 +2,7 @@
 
 All notable changes to this app are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow `pubspec.yaml`.
 
-## [Unreleased]
+## [2.0.1] - 2026-12-23
 
 ### Fixed
 - "From photos" reads receipts far better. It now straightens the receipt, zooms in on it and turns sideways photos upright, and reads again another way until the items and total agree, as the camera does.
